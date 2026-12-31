@@ -14,9 +14,32 @@ MotionCore не импортирует Qt. Для модуля Hics.Motion тр�
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build -j2
 ctest --test-dir build --output-on-failure
-./build/MotionLab
+./build/bin/MotionLab
 ```
 
 Нажмите кнопку под дорожкой и нажмите её повторно во время движения. В первой сцене видны координата и скорость. В режиме `--smoke` цель меняется автоматически при прохождении середины пути. В CTest используется программная отрисовка без дисплея.
 
 Это начальная версия библиотеки. Канал MotionScalar показывает скалярную пружину с целью в диапазоне от 0 до 1. Время в ядро передаёт вызывающая сторона. В галерее выборка выполняется по FrameAnimation только при активном движении. Полный набор сцен, общая служба кадров окна и интеграции с приложениями ещё не готовы.
+
+## Установка и независимый импорт
+
+```sh
+prefix="$PWD/stage"
+cmake --install build --prefix "$prefix"
+cmake -S examples/consumer -B build-client -G Ninja -DCMAKE_PREFIX_PATH="$prefix"
+cmake --build build-client -j2
+./build-client/consumer
+./build-client/plugin_consumer
+"$prefix/bin/MotionLab"
+```
+
+Команда `find_package(HicsMotion 1.0 REQUIRED COMPONENTS Core Quick)` предоставляет цели
+`Hics::MotionCore` и `Hics::MotionQuick`. Вариант только с ядром устанавливает компонент
+`Core` без поиска Qt. Для QML добавьте `HicsMotion_QML_IMPORT_PATH` в QQmlEngine и
+используйте `import Hics.Motion 1.0`. Установленный плагин загружает библиотеку
+относительно себя. При перемещении префикса заново настройте внешний пример,
+так как он запоминает путь к модулю во время конфигурации.
+
+Проверка из чистого каталога — `bash tests/install.sh /путь/к/новому-каталогу`.
+Сценарий переносит установку, собирает оба примера и проверяет отсутствие импорта
+без модуля. При нестандартном SDK задайте QT_BIN_DIR для qmllint.

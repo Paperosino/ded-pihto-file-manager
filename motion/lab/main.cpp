@@ -5,6 +5,7 @@
 int main(int argc, char** argv) {
     QGuiApplication app(argc, argv);
     QQmlApplicationEngine engine;
+    engine.addImportPath(QCoreApplication::applicationDirPath() + "/" LAB_IMPORTS);
     engine.loadFromModule("Hics.MotionLab", "Main");
     if (engine.rootObjects().isEmpty())
         return 1;

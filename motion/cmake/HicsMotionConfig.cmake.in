@@ -1,0 +1,10 @@
+@PACKAGE_INIT@
+include(CMakeFindDependencyMacro)
+set(HicsMotion_Core_FOUND TRUE)
+set(HicsMotion_Quick_FOUND @HICS_MOTION_QUICK@)
+if(HicsMotion_Quick_FOUND)
+    set_and_check(HicsMotion_QML_IMPORT_PATH "@PACKAGE_motion_qml_dir@")
+    find_dependency(Qt6 6.9 COMPONENTS Quick Qml)
+endif()
+include("${CMAKE_CURRENT_LIST_DIR}/HicsMotionTargets.cmake")
+check_required_components(HicsMotion)

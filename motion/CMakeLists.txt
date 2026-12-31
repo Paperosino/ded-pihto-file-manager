@@ -1,6 +1,9 @@
 cmake_minimum_required(VERSION 3.24)
 project(HicsMotion VERSION 1.0.0 LANGUAGES CXX)
 
+include(GNUInstallDirs)
+include(CMakePackageConfigHelpers)
+
 option(HICS_MOTION_QUICK "Build the Qt Quick module" ON)
 option(HICS_MOTION_LAB "Build MotionLab" ${HICS_MOTION_QUICK})
 option(HICS_MOTION_TESTS "Build standalone tests" ${PROJECT_IS_TOP_LEVEL})
@@ -10,7 +13,7 @@ add_library(Hics::MotionCore ALIAS MotionCore)
 target_compile_features(MotionCore PUBLIC cxx_std_20)
 target_include_directories(MotionCore PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-    $<INSTALL_INTERFACE:include>)
+    $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
 set_target_properties(MotionCore PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 if(HICS_MOTION_TESTS)
@@ -19,6 +22,20 @@ if(HICS_MOTION_TESTS)
     target_link_libraries(MotionCoreTests PRIVATE MotionCore)
     add_test(NAME MotionCore.numeric COMMAND MotionCoreTests)
 endif()
+
+install(TARGETS MotionCore EXPORT HicsMotionTargets ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})
+install(DIRECTORY include/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
+set(package_dir "${CMAKE_INSTALL_LIBDIR}/cmake/HicsMotion")
+set(motion_qml_dir "${CMAKE_INSTALL_LIBDIR}/qt6/qml")
+configure_package_config_file(cmake/HicsMotionConfig.cmake.in
+    "${CMAKE_CURRENT_BINARY_DIR}/HicsMotionConfig.cmake"
+    INSTALL_DESTINATION "${package_dir}" PATH_VARS motion_qml_dir)
+write_basic_package_version_file("${CMAKE_CURRENT_BINARY_DIR}/HicsMotionConfigVersion.cmake"
+    COMPATIBILITY SameMajorVersion)
+install(EXPORT HicsMotionTargets NAMESPACE Hics:: DESTINATION "${package_dir}")
+install(FILES "${CMAKE_CURRENT_BINARY_DIR}/HicsMotionConfig.cmake"
+              "${CMAKE_CURRENT_BINARY_DIR}/HicsMotionConfigVersion.cmake"
+        DESTINATION "${package_dir}")
 
 if(NOT HICS_MOTION_QUICK)
     if(HICS_MOTION_LAB)
@@ -29,19 +46,34 @@ endif()
 
 find_package(Qt6 6.9 REQUIRED COMPONENTS Core Qml Quick)
 qt_standard_project_setup(REQUIRES 6.9)
-set(QT_QML_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/qml")
-qt_add_qml_module(MotionQuick STATIC
+set(QT_QML_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/${motion_qml_dir}")
+qt_add_qml_module(MotionQuick SHARED
     URI Hics.Motion VERSION 1.0
     SOURCES src/scalar.h src/scalar.cpp)
+add_library(Hics::MotionQuick ALIAS MotionQuick)
 target_include_directories(MotionQuick PRIVATE src)
 target_link_libraries(MotionQuick PUBLIC Qt6::Quick PRIVATE MotionCore)
+
+set(module_dir "${motion_qml_dir}/Hics/Motion")
+install(TARGETS MotionQuick EXPORT HicsMotionTargets LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR})
+install(TARGETS MotionQuickplugin LIBRARY DESTINATION "${module_dir}")
+set_target_properties(MotionQuickplugin PROPERTIES INSTALL_RPATH "$ORIGIN/../../../..")
+install(FILES "${QT_QML_OUTPUT_DIRECTORY}/Hics/Motion/qmldir"
+              "${QT_QML_OUTPUT_DIRECTORY}/Hics/Motion/MotionQuick.qmltypes"
+        DESTINATION "${module_dir}")
 
 if(HICS_MOTION_LAB)
     find_package(Qt6 6.9 REQUIRED COMPONENTS QuickControls2)
     qt_add_executable(MotionLab lab/main.cpp)
     set_source_files_properties(lab/Main.qml PROPERTIES QT_RESOURCE_ALIAS Main.qml)
     qt_add_qml_module(MotionLab URI Hics.MotionLab VERSION 1.0 QML_FILES lab/Main.qml)
-    target_link_libraries(MotionLab PRIVATE Qt6::QuickControls2 MotionQuickplugin)
+    target_link_libraries(MotionLab PRIVATE Qt6::QuickControls2 Qt6::Quick)
+    add_dependencies(MotionLab MotionQuickplugin)
+    file(RELATIVE_PATH lab_imports "/${CMAKE_INSTALL_BINDIR}" "/${motion_qml_dir}")
+    target_compile_definitions(MotionLab PRIVATE LAB_IMPORTS="${lab_imports}")
+    set_target_properties(MotionLab PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/${CMAKE_INSTALL_BINDIR}")
+    install(TARGETS MotionLab RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
     if(HICS_MOTION_TESTS)
         add_test(NAME MotionLab.reverse COMMAND MotionLab --smoke)
         set_tests_properties(MotionLab.reverse PROPERTIES TIMEOUT 10
