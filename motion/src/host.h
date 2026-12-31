@@ -14,10 +14,17 @@ class MotionHost : public QQuickItem {
     QML_ELEMENT
     Q_PROPERTY(MotionPolicy::Mode policy READ policy WRITE setPolicy NOTIFY policyChanged FINAL)
     Q_PROPERTY(MotionTheme *theme READ theme WRITE setTheme NOTIFY themeChanged FINAL)
+    Q_PROPERTY(QQuickItem *visualLayer READ visualLayer CONSTANT FINAL)
+    Q_PROPERTY(int activeCount READ activeCount NOTIFY activeCountChanged FINAL)
+    Q_PROPERTY(QVariantMap frameStats READ frameStats NOTIFY frameStatsChanged FINAL)
     Q_PROPERTY(bool attached READ attached NOTIFY attachedChanged FINAL)
 
 public:
-    using QQuickItem::QQuickItem;
+    explicit MotionHost(QQuickItem *parent = nullptr);
+    QQuickItem *visualLayer() const { return layer_; }
+    int activeCount() const { return static_cast<int>(issued_ - completed_); }
+    QVariantMap frameStats() const;
+    Q_INVOKABLE void finishVisuals();
     ~MotionHost() override;
     MotionPolicy::Mode policy() const { return policy_; }
     MotionTheme *theme() const { return theme_; }
@@ -41,6 +48,8 @@ public:
 
 signals:
     void requestFinished(const QString &id, const QString &outcome);
+    void activeCountChanged();
+    void frameStatsChanged();
     void attachedChanged();
     void policyChanged();
     void themeChanged();
@@ -50,12 +59,20 @@ protected:
     virtual Time readTime() const { return hics::motion::Clock::now(); }
     void componentComplete() override;
     virtual void scheduleUpdate();
+    void geometryChange(const QRectF &geometry, const QRectF &previous) override;
 
 private:
     friend class MotionScalar;
     friend class MotionGroup;
     Time timestamp();
     std::optional<Time> frameTime_, lastTime_;
+    void notifyActivity();
+    QPointer<QQuickItem> layer_;
+    int reportedActive_ = 0;
+    quint64 frames_ = 0;
+    std::optional<Time> lastSample_;
+    double intervalMs_ = 0;
+    int sampledCount_ = 0;
     quint64 regressions_ = 0;
     QList<QPointer<MotionGroup>> groups_;
     void begin(MotionScalar *channel);

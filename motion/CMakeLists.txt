@@ -252,3 +252,12 @@ if(HICS_MOTION_TESTS)
     add_test(NAME MotionQuick.tokens COMMAND MotionTokenTests "${CMAKE_CURRENT_SOURCE_DIR}/tokens-v1.json")
     set_tests_properties(MotionQuick.tokens PROPERTIES TIMEOUT 10)
 endif()
+
+if(HICS_MOTION_TESTS)
+    qt_add_executable(MotionHostTests tests/host.cpp)
+    target_link_libraries(MotionHostTests PRIVATE Qt6::Quick)
+    add_dependencies(MotionHostTests MotionQuickplugin)
+    add_test(NAME MotionQuick.host COMMAND MotionHostTests "${QT_QML_OUTPUT_DIRECTORY}")
+    set_tests_properties(MotionQuick.host PROPERTIES TIMEOUT 10
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
+endif()

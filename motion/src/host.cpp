@@ -12,6 +12,33 @@ public:
 };
 }
 
+MotionHost::MotionHost(QQuickItem *parent) : QQuickItem(parent), layer_(new QQuickItem(this)) {
+    layer_->setEnabled(false);
+    layer_->setAcceptedMouseButtons(Qt::NoButton);
+    layer_->setAcceptTouchEvents(false);
+    layer_->setZ(1);
+}
+
+void MotionHost::geometryChange(const QRectF &geometry, const QRectF &previous) {
+    QQuickItem::geometryChange(geometry, previous);
+    if (layer_)
+        layer_->setSize(geometry.size());
+}
+
+QVariantMap MotionHost::frameStats() const {
+    return {{"frames", frames_}, {"intervalMs", intervalMs_}, {"sampledCount", sampledCount_},
+            {"clockRegressions", regressions_}};
+}
+
+void MotionHost::notifyActivity() {
+    if (closing_ || sampling_ || reportedActive_ == activeCount())
+        return;
+    reportedActive_ = activeCount();
+    if (!reportedActive_)
+        lastSample_.reset();
+    emit activeCountChanged();
+}
+
 MotionHost::~MotionHost() {
     closing_ = true;
     disconnect(themeUpdate_);
@@ -64,6 +91,7 @@ void MotionHost::deliver() {
             return;
     }
     delivering_ = false;
+    notifyActivity();
 }
 
 QString MotionHost::outcome(const QString &id) const {
@@ -118,51 +146,56 @@ void MotionHost::resolvePolicy() {
     if (closing_ || mode == policy_)
         return;
     policy_ = mode;
-    if (mode != MotionPolicy::Full) {
-        const auto channels = channels_;
-        const auto groups = groups_;
-        const auto now = timestamp();
-        QPointer<MotionHost> guard(this);
-        const bool sampling = sampling_;
-        sampling_ = true;
-        // Commit all targets before notifying observers. Handlers may reopen
-        // motion, submit a new generation or destroy another channel.
-        QList<QPointer<MotionScalar>> changedChannels;
-        QList<QPointer<MotionGroup>> changedGroups;
-        for (auto channel : channels) {
-            if (channel && channel->pending_) {
-                changedChannels.append(channel);
-                channel->spring_.finish();
-                channel->presented_ = channel->spring_.state();
-                channel->complete(QStringLiteral("Skipped"));
-            }
+    QPointer<MotionHost> guard(this);
+    if (mode != MotionPolicy::Full)
+        finishVisuals();
+    if (guard && mode == policy_)
+        emit policyChanged();
+}
+
+void MotionHost::finishVisuals() {
+    if (closing_ || !activeCount())
+        return;
+    const auto channels = channels_;
+    const auto groups = groups_;
+    const auto now = timestamp();
+    QPointer<MotionHost> guard(this);
+    const bool sampling = sampling_;
+    sampling_ = true;
+    // Commit all targets before notifying observers. Handlers may reopen
+    // motion, submit a new generation or destroy another channel.
+    QList<QPointer<MotionScalar>> changedChannels;
+    QList<QPointer<MotionGroup>> changedGroups;
+    for (auto channel : channels) {
+        if (channel && channel->pending_) {
+            changedChannels.append(channel);
+            channel->spring_.finish();
+            channel->presented_ = channel->spring_.state();
+            channel->complete(QStringLiteral("Skipped"));
         }
-        for (auto group : groups) {
-            if (group && group->running()) {
-                changedGroups.append(group);
-                group->finish(now, QStringLiteral("Skipped"), false);
-            }
+    }
+    for (auto group : groups) {
+        if (group && group->running()) {
+            changedGroups.append(group);
+            group->finish(now, QStringLiteral("Skipped"), false);
         }
-        for (auto channel : std::as_const(changedChannels)) {
-            if (channel)
-                emit channel->sampled();
-            if (!guard)
-                return;
-        }
-        for (auto group : std::as_const(changedGroups)) {
-            if (group)
-                emit group->changed();
-            if (!guard)
-                return;
-        }
-        sampling_ = sampling;
-        deliver();
-        if (guard && !sampling)
-            requestFrame();
-        if (!guard || mode != policy_)
+    }
+    for (auto channel : std::as_const(changedChannels)) {
+        if (channel)
+            emit channel->sampled();
+        if (!guard)
             return;
     }
-    emit policyChanged();
+    for (auto group : std::as_const(changedGroups)) {
+        if (group)
+            emit group->changed();
+        if (!guard)
+            return;
+    }
+    sampling_ = sampling;
+    deliver();
+    if (guard && !sampling)
+        requestFrame();
 }
 
 void MotionHost::begin(MotionScalar *channel) {
@@ -191,6 +224,8 @@ void MotionHost::begin(MotionScalar *channel) {
         channel->skip();
     else if (!channel->active())
         channel->complete(QStringLiteral("Settled"));
+    if (owner)
+        notifyActivity();
 }
 
 void MotionHost::componentComplete() {
@@ -303,6 +338,13 @@ void MotionHost::tick() {
     const QPointer<QObject> original = driver_;
     QPointer<MotionHost> guard(this);
     const auto now = timestamp();
+    const int count = activeCount();
+    if (count) {
+        intervalMs_ = lastSample_ ? std::chrono::duration<double, std::milli>(now - *lastSample_).count() : 0;
+        lastSample_ = now;
+        sampledCount_ = count;
+        ++frames_;
+    }
     frameTime_ = now;
     const auto groups = groups_;
     for (auto group : groups) {
@@ -324,6 +366,8 @@ void MotionHost::tick() {
     frameTime_.reset();
     sampling_ = false;
     deliver();
+    if (guard && count)
+        emit frameStatsChanged();
     if (guard)
         requestFrame();
 }

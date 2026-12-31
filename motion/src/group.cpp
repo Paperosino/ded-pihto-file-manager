@@ -153,7 +153,9 @@ QString MotionGroup::submit(Time now) {
     QPointer<MotionGroup> guard(this);
     if (!previous.isEmpty())
         host->record(previous, QStringLiteral("Superseded"), this);
-    if (guard && id_ == current)
+    else
+        host->notifyActivity();
+    if (guard && id_ == current && running_)
         emit changed();
     return current;
 }

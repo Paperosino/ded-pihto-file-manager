@@ -104,6 +104,11 @@ static bool droppedFrame(std::chrono::milliseconds gap) {
             || frame["geometry"].toDouble() != scalar.value()
             || frame["timeNs"].toLongLong() != elapsed.count() * 1000000)
             return false;
+        const auto stats = host.frameStats();
+        if (stats["sampledCount"].toInt() != 2 || host.activeCount() != 2)
+            return false;
+        if (elapsed == 41ms + gap && (stats["frames"].toInt() != 4 || stats["intervalMs"].toDouble() != 1))
+            return false;
         if (elapsed == 41ms + gap)
             qInfo() << "gap ms" << gap.count() << "next x/v" << scalar.value() << scalar.velocity();
     }
