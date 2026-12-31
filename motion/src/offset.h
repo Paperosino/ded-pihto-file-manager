@@ -16,7 +16,7 @@ public:
     QPointF travel() const { return travel_; }
 
     void setChannel(MotionScalar *next) {
-        if (next == channel_)
+        if (next == channel_ || qobject_cast<MotionOpacity *>(next))
             return;
         disconnect(sampled_);
         disconnect(disposed_);

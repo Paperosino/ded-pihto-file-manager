@@ -71,3 +71,12 @@ public:
     explicit MotionCoordinate(QObject *parent = nullptr)
         : MotionScalar(hics::motion::Unit::LogicalPixel, parent) {}
 };
+
+// Only this channel may continue visually under Reduced.
+class MotionOpacity : public MotionScalar {
+    Q_OBJECT
+    QML_ELEMENT
+
+public:
+    using MotionScalar::MotionScalar;
+};

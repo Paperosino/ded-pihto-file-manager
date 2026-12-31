@@ -16,7 +16,8 @@ ApplicationWindow {
     MotionTheme {
         id: windowTheme
         base: applicationTheme
-        restriction: motionOff.checked ? MotionPolicy.Off : MotionPolicy.Full
+        restriction: mode.currentIndex === 2 ? MotionPolicy.Off
+                     : mode.currentIndex === 1 ? MotionPolicy.Reduced : MotionPolicy.Full
     }
     MotionScalar {
         id: spring
@@ -25,6 +26,7 @@ ApplicationWindow {
         target: lab.expanded ? 1 : 0
     }
 
+    MotionOpacity { id: fade; target: lab.expanded ? 1 : 0 }
     MotionScalar { id: dragSpring }
     MotionGroup { id: path }
     MotionHost {
@@ -32,6 +34,7 @@ ApplicationWindow {
         anchors.fill: parent
         Component.onCompleted: {
             track(spring)
+            track(fade)
             track(dragSpring)
             trackGroup(path)
         }
@@ -78,7 +81,7 @@ ApplicationWindow {
                     id: shape
                     requestedSize: Qt.size(marker.frame.width, marker.frame.height)
                     requestedRadius: 24
-                    requestedOpacity: 0.85 + 0.15 * spring.value
+                    requestedOpacity: 0.85 + 0.15 * fade.value
                 }
                 width: shape.width
                 height: shape.height
@@ -121,9 +124,10 @@ ApplicationWindow {
                 text: lab.expanded ? qsTr("Move left") : qsTr("Move right")
                 onClicked: lab.expanded = !lab.expanded
             }
-            CheckBox {
-                id: motionOff
-                text: qsTr("Disable motion")
+            ComboBox {
+                id: mode
+                Accessible.name: qsTr("Motion mode")
+                model: [qsTr("Full"), qsTr("Reduced"), qsTr("Off")]
             }
         }
     }

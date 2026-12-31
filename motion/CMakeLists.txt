@@ -233,3 +233,12 @@ if(HICS_MOTION_TESTS)
     set_tests_properties(MotionQuick.theme PROPERTIES TIMEOUT 10
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
 endif()
+
+if(HICS_MOTION_TESTS)
+    qt_add_executable(MotionModeTests tests/modes.cpp)
+    target_link_libraries(MotionModeTests PRIVATE Qt6::Quick)
+    add_dependencies(MotionModeTests MotionQuickplugin)
+    add_test(NAME MotionQuick.modes COMMAND MotionModeTests "${QT_QML_OUTPUT_DIRECTORY}")
+    set_tests_properties(MotionQuick.modes PROPERTIES TIMEOUT 10
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
+endif()

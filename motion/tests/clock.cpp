@@ -1,4 +1,5 @@
 #include "host.h"
+#include "offset.h"
 #include <QEvent>
 #include <QGuiApplication>
 #include <QQuickWindow>
@@ -266,12 +267,60 @@ static bool deadline(MotionPolicy::Purpose purpose) {
         && host.completedCount() == "6";
 }
 
+static bool reducedOpacity() {
+    QQuickWindow window;
+    window.show();
+    ManualHost host;
+    host.setParentItem(window.contentItem());
+    host.componentComplete();
+    host.setPolicy(MotionPolicy::Reduced);
+    MotionOpacity opacity;
+    MotionCoordinate position;
+    MotionOffset offset;
+    MotionGroup path;
+    offset.setChannel(&opacity);
+    if (offset.channel() || !host.track(&opacity) || !host.track(&position) || !host.trackGroup(&path))
+        return false;
+    auto frame = [&](auto elapsed) {
+        host.at = hics::motion::Clock::time_point(elapsed);
+        host.updates = 0;
+        return QMetaObject::invokeMethod(&window, "afterAnimating", Qt::DirectConnection);
+    };
+    position.setTarget(120);
+    const QRectF target(120, 80, 55, 60);
+    path.retargetPath({0, 0, 10, 10}, target);
+    if (position.active() || position.value() != 120 || path.running() || host.updates
+        || path.snapshot()["windowRect"].toRectF() != target)
+        return false;
+    opacity.setTarget(1);
+    if (!opacity.active() || !host.updates || !frame(40ms) || opacity.value() != 0.5
+        || !frame(79ms) || !opacity.active() || !(opacity.value() > 0.98 && opacity.value() < 1)
+        || !frame(80ms) || opacity.active() || opacity.value() != 1 || opacity.velocity() || host.updates)
+        return false;
+    opacity.setTarget(0);
+    if (!frame(120ms) || opacity.value() != 0.5)
+        return false;
+    const auto old = opacity.requestId();
+    opacity.setTarget(1);
+    if (host.outcome(old) != "Superseded" || !frame(160ms) || opacity.value() != 0.75)
+        return false;
+    host.setPolicy(MotionPolicy::Off);
+    if (opacity.active() || opacity.value() != 1 || host.outcome(opacity.requestId()) != "Skipped")
+        return false;
+    opacity.setTarget(0);
+    host.setPolicy(MotionPolicy::Full);
+    return frame(300ms) && !host.updates && opacity.value() == 0 && !opacity.active()
+        && host.completedCount() == host.issuedCount();
+}
+
 int main(int argc, char **argv) {
     QGuiApplication app(argc, argv);
     for (auto purpose : {MotionPolicy::Transition, MotionPolicy::Gesture,
                          MotionPolicy::WaitingForData, MotionPolicy::LongOperation})
         if (!deadline(purpose))
             return 8;
+    if (!reducedOpacity())
+        return 9;
     if (!redirect())
         return 7;
     MotionScalar fraction;

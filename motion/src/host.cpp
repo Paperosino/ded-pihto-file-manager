@@ -182,7 +182,12 @@ void MotionHost::begin(MotionScalar *channel) {
     emit channel->requestIdChanged();
     if (!owner || !guard || channel->id_ != current)
         return;
-    if (policy_ != MotionPolicy::Full)
+    if (policy_ == MotionPolicy::Reduced && qobject_cast<MotionOpacity *>(channel)) {
+        channel->spring_.fadeOpacity();
+        channel->presented_ = channel->spring_.state();
+        if (!channel->active())
+            channel->complete(QStringLiteral("Settled"));
+    } else if (policy_ != MotionPolicy::Full)
         channel->skip();
     else if (!channel->active())
         channel->complete(QStringLiteral("Settled"));
@@ -280,7 +285,7 @@ bool MotionHost::trackGroup(MotionGroup *group) {
 }
 
 void MotionHost::requestFrame() {
-    if (policy_ == MotionPolicy::Full && !sampling_ && attached() && window() && window()->isVisible()
+    if (policy_ != MotionPolicy::Off && !sampling_ && attached() && window() && window()->isVisible()
         && (std::any_of(groups_.cbegin(), groups_.cend(), [](auto g) { return g && g->running(); })
             || std::any_of(channels_.cbegin(), channels_.cend(), [](auto p) { return p && p->active(); })))
         scheduleUpdate();

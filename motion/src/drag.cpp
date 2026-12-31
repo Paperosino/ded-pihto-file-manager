@@ -8,7 +8,7 @@ MotionDragArea::MotionDragArea(QQuickItem *parent) : QQuickItem(parent) {
 }
 
 void MotionDragArea::setChannel(MotionScalar *next) {
-    if (channel_ == next || qobject_cast<MotionCoordinate *>(next))
+    if (channel_ == next || qobject_cast<MotionCoordinate *>(next) || qobject_cast<MotionOpacity *>(next))
         return;
     disconnect(sample_);
     disconnect(disposed_);

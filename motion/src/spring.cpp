@@ -43,6 +43,17 @@ bool Spring::tune(Clock::time_point now, double frequency) {
     return true;
 }
 
+void Spring::fadeOpacity() {
+    if (unit_ != Unit::Fraction || !active_)
+        return;
+    if (state_.value == target_) {
+        finish();
+        return;
+    }
+    fadeLeft_ = std::chrono::milliseconds(80);
+    state_.velocity = (target_ - state_.value) / std::chrono::duration<double>(fadeLeft_).count();
+}
+
 Step Spring::advance(Clock::time_point now) {
     if (now < last_)
         return Step::backward;
@@ -52,6 +63,19 @@ Step Spring::advance(Clock::time_point now) {
     }
     if (last_ == now)
         return Step::running;
+
+    if (fadeLeft_ > Clock::duration::zero()) {
+        if (last_ <= Clock::time_point::max() - fadeLeft_ && now >= last_ + fadeLeft_) {
+            last_ = now;
+            finish();
+            return Step::settled;
+        }
+        const auto elapsed = now - last_;
+        fadeLeft_ -= elapsed;
+        state_.value = target_ - state_.velocity * std::chrono::duration<double>(fadeLeft_).count();
+        last_ = now;
+        return Step::running;
+    }
 
     // Subtract after conversion to avoid overflowing signed tick counts.
     using Seconds = std::chrono::duration<long double>;
@@ -94,6 +118,7 @@ Step Spring::retarget(Clock::time_point now, double goal) {
     const Step result = advance(now);
     if (result == Step::invalid || result == Step::backward)
         return result;
+    fadeLeft_ = {};
     target_ = goal;
     active_ = state_.value != goal || state_.velocity != 0;
     return active_ ? Step::running : Step::idle;
