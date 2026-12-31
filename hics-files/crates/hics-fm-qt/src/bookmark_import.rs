@@ -7,9 +7,22 @@ use std::{io, path::Path};
 pub(super) struct Import {
     pub rows: Vec<(String, String)>,
     pub skipped: usize,
+    pub review: Vec<serde_json::Value>,
+    pub sources: Vec<&'static str>,
 }
 
 impl Import {
+    fn record(&mut self, source: &str, uri: &str, title: &str) -> io::Result<()> {
+        let start = self.rows.len();
+        self.push(uri, title)?;
+        // Rejected records may contain credentials. Identify only their ordinal.
+        self.review.push(match self.rows.get(start) {
+            Some((uri, label)) => serde_json::json!({"source":source,"uri":uri,"label":label}),
+            None => serde_json::json!({"source":source,"kind":"skip"}),
+        });
+        Ok(())
+    }
+
     fn push(&mut self, uri: &str, title: &str) -> io::Result<()> {
         if self.rows.len() + self.skipped >= 4096 {
             return Err(invalid("too many imported bookmarks"));
@@ -48,7 +61,7 @@ impl Import {
                 continue;
             }
             let (href, title) = line.split_once(char::is_whitespace).unwrap_or((line, ""));
-            self.push(href, title)?;
+            self.record("GTK", href, title)?;
         }
         Ok(())
     }
@@ -101,7 +114,7 @@ impl Import {
                     if depth == 2
                         && let Some(uri) = pending.take()
                     {
-                        self.push(&uri, &title)?;
+                        self.record("KDE", &uri, &title)?;
                     }
                     depth = depth.checked_sub(1).ok_or_else(malformed)?;
                 },
@@ -138,6 +151,7 @@ pub(super) fn read(config: &Path, check: &dyn Fn() -> io::Result<()>) -> io::Res
     if let Some(data) =
         crate::view_store::read_bounded(&config.join("gtk-3.0/bookmarks"), MAX_BYTES)?
     {
+        import.sources.push("GTK");
         import.gtk_until(&data, check)?;
     }
     check()?;
@@ -153,6 +167,7 @@ pub(super) fn read(config: &Path, check: &dyn Fn() -> io::Result<()>) -> io::Res
         .ok_or_else(|| invalid("missing data directory"))?;
     if let Some(data) = crate::view_store::read_bounded(&base.join("user-places.xbel"), MAX_BYTES)?
     {
+        import.sources.push("KDE");
         import.xbel_until(&data, check)?;
     }
     Ok(import)

@@ -10,6 +10,8 @@ mod qobject {
     extern "RustQt" {
         #[qobject]
         #[qml_element]
+        #[qproperty(QString, import_preview, cxx_name = "importPreview", READ, NOTIFY)]
+        #[qproperty(bool, can_undo_import, cxx_name = "canUndoImport", READ, NOTIFY)]
         #[qproperty(QString, import_result, cxx_name = "importResult", READ, NOTIFY)]
         #[qproperty(QString, entries, READ, NOTIFY)]
         #[qproperty(QString, volumes, READ, NOTIFY)]
@@ -39,6 +41,12 @@ mod qobject {
         #[qinvokable]
         #[cxx_name = "cancelBookmarkEdit"]
         fn cancel_bookmark_edit(self: Pin<&mut PlacesModel>);
+        #[qinvokable]
+        #[cxx_name = "confirmImport"]
+        fn confirm_import(self: Pin<&mut PlacesModel>);
+        #[qinvokable]
+        #[cxx_name = "undoImport"]
+        fn undo_import(self: Pin<&mut PlacesModel>);
         #[qinvokable]
         #[cxx_name = "importBookmarks"]
         fn import_bookmarks(self: Pin<&mut PlacesModel>);
@@ -89,6 +97,9 @@ use tokio_util::sync::CancellationToken;
 /// Qt projection, owned once by the application root rather than each panel.
 #[derive(Default)]
 pub struct PlacesModelRust {
+    import_preview: QString,
+    can_undo_import: bool,
+    receipt: bookmarks::Receipt,
     import_result: QString,
     entries: QString,
     volumes: QString,
@@ -227,7 +238,19 @@ impl qobject::PlacesModel {
         self.as_mut().start(None);
     }
     fn import_bookmarks(self: Pin<&mut Self>) {
-        self.start(Some(Change::Import));
+        self.start(Some(Change::Preview));
+    }
+    fn confirm_import(self: Pin<&mut Self>) {
+        let expected = self.rust().import_preview.to_string();
+        if !expected.is_empty() {
+            self.start(Some(Change::Import(expected)));
+        }
+    }
+    fn undo_import(self: Pin<&mut Self>) {
+        let receipt = self.rust().receipt.clone();
+        if !receipt.is_empty() {
+            self.start(Some(Change::UndoImport(receipt)));
+        }
     }
     fn remote_favorite(&self, uri: &QString) -> QString {
         remote_target(&uri.to_string()).map_or_else(QString::default, |s| QString::from(&s))
@@ -331,8 +354,11 @@ impl qobject::PlacesModel {
         let qt = self.qt_thread();
         let mutating = change.is_some();
         let writing = mutating || toggle.is_some();
-        let importing = matches!(change, Some(Change::Import));
+        let importing =
+            matches!(change, Some(Change::Import(_) | Change::Preview | Change::UndoImport(_)));
         if mutating {
+            self.as_mut().rust_mut().import_preview = QString::default();
+            self.as_mut().import_preview_changed();
             self.as_mut().rust_mut().import_result = QString::default();
             self.as_mut().import_result_changed();
         }
@@ -407,7 +433,26 @@ impl qobject::PlacesModel {
                             }
                             return;
                         };
-                        if let Some(text) = notice {
+                        if let Some(report) = notice {
+                            let text=match report {
+                                bookmarks::Report::Preview(json,counts)=>{
+                                    model.as_mut().rust_mut().import_preview=QString::from(&json);
+                                    model.as_mut().import_preview_changed();
+                                    if counts.starts_with("0,"){counts}else{String::new()}
+                                },
+                                bookmarks::Report::Imported(counts,receipt)=>{
+                                    model.as_mut().rust_mut().receipt=receipt;
+                                    model.as_mut().rust_mut().can_undo_import=true;
+                                    model.as_mut().can_undo_import_changed();
+                                    counts
+                                },
+                                bookmarks::Report::Undone(removed,kept)=>{
+                                    model.as_mut().rust_mut().receipt.clear();
+                                    model.as_mut().rust_mut().can_undo_import=false;
+                                    model.as_mut().can_undo_import_changed();
+                                    format!("undo,{removed},{kept}")
+                                }
+                            };
                             model.as_mut().rust_mut().import_result = QString::from(&text);
                             model.as_mut().import_result_changed();
                         }

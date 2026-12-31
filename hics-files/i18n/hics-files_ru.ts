@@ -5853,10 +5853,6 @@ Details: %2</source>
             <translation>Места</translation>
         </message>
         <message>
-            <source>Import bookmarks from GTK and KDE</source>
-            <translation>Импортировать закладки из GTK и KDE</translation>
-        </message>
-        <message>
             <source>Imported: %1 · Duplicates: %2 · Skipped: %3</source>
             <extracomment>%1 new bookmarks, %2 duplicates, %3 unsupported entries.</extracomment>
             <translation>Добавлено: %1 · Дубликатов: %2 · Пропущено: %3</translation>
@@ -5908,6 +5904,57 @@ Details: %2</source>
             <source>%1 — unavailable</source>
             <extracomment>%1 identifies the unavailable item for assistive technology.</extracomment>
             <translation>%1 — недоступно</translation>
+        </message>
+        <message>
+            <source>Removed: %1 · Changed or missing: %2</source>
+            <extracomment>%1 removed count, %2 changed or missing count.</extracomment>
+            <translation>Удалено: %1 · Изменено или отсутствует: %2</translation>
+        </message>
+        <message>
+            <source>Undo import</source>
+            <translation>Отменить импорт</translation>
+        </message>
+        <message>
+            <source>Preview GTK and KDE bookmarks</source>
+            <translation>Предпросмотр закладок GTK и KDE</translation>
+        </message>
+        <message>
+            <source>Import</source>
+            <translation>Импорт</translation>
+        </message>
+        <message>
+            <source>Close</source>
+            <translation>Закрыть</translation>
+        </message>
+        <message>
+            <source>Cancel</source>
+            <translation>Отмена</translation>
+        </message>
+        <message>
+            <source>Duplicate</source>
+            <translation>Дубль</translation>
+        </message>
+        <message>
+            <source>New bookmark</source>
+            <translation>Новая закладка</translation>
+        </message>
+        <message>
+            <source>Skipped entry %1</source>
+            <extracomment>%1 ordinal of a rejected source entry.</extracomment>
+            <translation>Запись %1 пропущена</translation>
+        </message>
+        <message>
+            <source>New: %1 · Duplicates: %2 · Skipped: %3</source>
+            <extracomment>%1 new, %2 duplicate, %3 rejected bookmark count in preview.</extracomment>
+            <translation>Новые: %1 · Дубли: %2 · Пропущено: %3</translation>
+        </message>
+        <message>
+            <source>No sources found</source>
+            <translation>Источники не найдены</translation>
+        </message>
+        <message>
+            <source>Bookmark preview</source>
+            <translation>Предпросмотр закладок</translation>
         </message>
     </context>
     <context>

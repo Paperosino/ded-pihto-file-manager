@@ -311,7 +311,15 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_PLACES")) {
         } else if (!pointer(button)) fail("import click");
         return;
     }
-    if (p.stage == 81) {
+    if (p.stage == 81 && phase != "import-bad") {
+        if (!ready() || !frameReady()) return;
+        auto* action = sidebar->findChild<QQuickItem*>(phase == "import" ? "confirmBookmarkImport" : "cancelBookmarkImport");
+        if (!action || !action->isVisible() || !action->isEnabled()) { fail("missing import preview"); return; }
+        p.stage = 82;
+        if (!pointer(action)) fail("import review click");
+        return;
+    }
+    if (p.stage == 81 || p.stage == 82) {
         if (!ready() || !frameReady()) return;
         if (phase == "import-bad") {
             if (places->property("error").toString() != "import") { fail("malformed XBEL accepted"); return; }

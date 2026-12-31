@@ -5818,10 +5818,6 @@ Details: %2</translation>
             <translation>Places</translation>
         </message>
         <message>
-            <source>Import bookmarks from GTK and KDE</source>
-            <translation>Import bookmarks from GTK and KDE</translation>
-        </message>
-        <message>
             <source>Imported: %1 · Duplicates: %2 · Skipped: %3</source>
             <extracomment>%1 new bookmarks, %2 duplicates, %3 unsupported entries.</extracomment>
             <translation>Imported: %1 · Duplicates: %2 · Skipped: %3</translation>
@@ -5873,6 +5869,57 @@ Details: %2</translation>
             <source>%1 — unavailable</source>
             <extracomment>%1 identifies the unavailable item for assistive technology.</extracomment>
             <translation>%1 — unavailable</translation>
+        </message>
+        <message>
+            <source>Removed: %1 · Changed or missing: %2</source>
+            <extracomment>%1 removed count, %2 changed or missing count.</extracomment>
+            <translation>Removed: %1 · Changed or missing: %2</translation>
+        </message>
+        <message>
+            <source>Undo import</source>
+            <translation>Undo import</translation>
+        </message>
+        <message>
+            <source>Preview GTK and KDE bookmarks</source>
+            <translation>Preview GTK and KDE bookmarks</translation>
+        </message>
+        <message>
+            <source>Import</source>
+            <translation>Import</translation>
+        </message>
+        <message>
+            <source>Close</source>
+            <translation>Close</translation>
+        </message>
+        <message>
+            <source>Cancel</source>
+            <translation>Cancel</translation>
+        </message>
+        <message>
+            <source>Duplicate</source>
+            <translation>Duplicate</translation>
+        </message>
+        <message>
+            <source>New bookmark</source>
+            <translation>New bookmark</translation>
+        </message>
+        <message>
+            <source>Skipped entry %1</source>
+            <extracomment>%1 ordinal of a rejected source entry.</extracomment>
+            <translation>Skipped entry %1</translation>
+        </message>
+        <message>
+            <source>New: %1 · Duplicates: %2 · Skipped: %3</source>
+            <extracomment>%1 new, %2 duplicate, %3 rejected bookmark count in preview.</extracomment>
+            <translation>New: %1 · Duplicates: %2 · Skipped: %3</translation>
+        </message>
+        <message>
+            <source>No sources found</source>
+            <translation>No sources found</translation>
+        </message>
+        <message>
+            <source>Bookmark preview</source>
+            <translation>Bookmark preview</translation>
         </message>
     </context>
     <context>

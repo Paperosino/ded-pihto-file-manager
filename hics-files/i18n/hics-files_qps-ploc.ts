@@ -5853,10 +5853,6 @@ Details: %2</source>
             <translation>Ĥíĉš Fíĺéš: Ṕĺáĉéš··</translation>
         </message>
         <message>
-            <source>Import bookmarks from GTK and KDE</source>
-            <translation>Ĥíĉš Fíĺéš: Ímṕóŕţ ƀóóķmáŕķš ƒŕóm ĜŢĶ áńđ ĶĐÉ···········</translation>
-        </message>
-        <message>
             <source>Imported: %1 · Duplicates: %2 · Skipped: %3</source>
             <extracomment>%1 new bookmarks, %2 duplicates, %3 unsupported entries.</extracomment>
             <translation>Ĥíĉš Fíĺéš: Ímṕóŕţéđ: %1 · Đúṕĺíĉáţéš: %2 · Šķíṕṕéđ: %3···············</translation>
@@ -5908,6 +5904,57 @@ Details: %2</source>
             <source>%1 — unavailable</source>
             <extracomment>%1 identifies the unavailable item for assistive technology.</extracomment>
             <translation>Ĥíĉš Fíĺéš: %1 — úńáṽáíĺáƀĺé·····</translation>
+        </message>
+        <message>
+            <source>Removed: %1 · Changed or missing: %2</source>
+            <extracomment>%1 removed count, %2 changed or missing count.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Ŕémóṽéđ: %1 · Ĉĥáńĝéđ óŕ míššíńĝ: %2············</translation>
+        </message>
+        <message>
+            <source>Undo import</source>
+            <translation>Ĥíĉš Fíĺéš: Úńđó ímṕóŕţ···</translation>
+        </message>
+        <message>
+            <source>Preview GTK and KDE bookmarks</source>
+            <translation>Ĥíĉš Fíĺéš: Ṕŕéṽíéŵ ĜŢĶ áńđ ĶĐÉ ƀóóķmáŕķš··········</translation>
+        </message>
+        <message>
+            <source>Import</source>
+            <translation>Ĥíĉš Fíĺéš: Ímṕóŕţ··</translation>
+        </message>
+        <message>
+            <source>Close</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĺóšé·</translation>
+        </message>
+        <message>
+            <source>Cancel</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉáńĉéĺ··</translation>
+        </message>
+        <message>
+            <source>Duplicate</source>
+            <translation>Ĥíĉš Fíĺéš: Đúṕĺíĉáţé···</translation>
+        </message>
+        <message>
+            <source>New bookmark</source>
+            <translation>Ĥíĉš Fíĺéš: Ńéŵ ƀóóķmáŕķ····</translation>
+        </message>
+        <message>
+            <source>Skipped entry %1</source>
+            <extracomment>%1 ordinal of a rejected source entry.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Šķíṕṕéđ éńţŕý %1·····</translation>
+        </message>
+        <message>
+            <source>New: %1 · Duplicates: %2 · Skipped: %3</source>
+            <extracomment>%1 new, %2 duplicate, %3 rejected bookmark count in preview.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Ńéŵ: %1 · Đúṕĺíĉáţéš: %2 · Šķíṕṕéđ: %3·············</translation>
+        </message>
+        <message>
+            <source>No sources found</source>
+            <translation>Ĥíĉš Fíĺéš: Ńó šóúŕĉéš ƒóúńđ·····</translation>
+        </message>
+        <message>
+            <source>Bookmark preview</source>
+            <translation>Ĥíĉš Fíĺéš: Ɓóóķmáŕķ ṕŕéṽíéŵ·····</translation>
         </message>
     </context>
     <context>

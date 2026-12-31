@@ -171,6 +171,14 @@ static void exercise(QQuickWindow *w, QObject *places) {
     };
     wait([&] { return original() && (op == "section" || (find(trigger) && find(trigger)->isEnabled())); },
          "ready to write");
+    auto prepareImport = [&] {
+        if (op != "import") return;
+        click("importBookmarksButton");
+        wait([&] { return original() && find("confirmBookmarkImport")
+                       && find("confirmBookmarkImport")->isEnabled(); }, "preview before write");
+        trigger = "confirmBookmarkImport";
+    };
+    prepareImport();
     gate.store(1);
     progress.start(w, find, label, stop, QStringLiteral("Updating places…"));
     dispatch();
@@ -207,6 +215,7 @@ static void exercise(QQuickWindow *w, QObject *places) {
         }
         selectSection();
     }
+    prepareImport();
     dispatch();
     if (op == "pin") {
         wait([&] { return find("bookmarkName") && find("bookmarkName")->hasActiveFocus(); }, "quick pin offer");

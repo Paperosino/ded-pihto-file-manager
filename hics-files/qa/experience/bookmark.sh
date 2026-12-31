@@ -49,6 +49,12 @@ order=$(case $id in alpha) echo 20;; beta) echo 30;; gamma) echo 40;; esac)
 MARK
     done
 fi
+if [[ ${3:-} == review ]]; then
+    phases=(review)
+    mkdir "$base/config/gtk-3.0" "$base/home"/{first,second}
+    printf '%s\n' 'file:///work/home/first First' 'sftp://user:secret@example.com/private Private' > "$base/config/gtk-3.0/bookmarks"
+    echo '<xbel><bookmark href="file:///work/home/first"/><bookmark href="file:///work/home/second"><title>Second</title></bookmark></xbel>' > "$base/data/user-places.xbel"
+fi
 for phase in "${phases[@]}"; do
     if [[ $phase == limit ]]; then
         python3 -B - "$base/config/hics-fm/bookmarks.toml" <<'FILL'
@@ -76,6 +82,16 @@ if grep -E 'hics-fm-qml:|Ambiguous shortcut' "$base/$phase.log" >&2; then
     exit 1
 fi
 grep "^PASS bookmarks" "$base/$phase.log"
+if [[ $phase == review ]]; then
+    python3 -B - "$base/config/hics-fm/bookmarks.toml" <<'VERIFY'
+import sys, tomllib
+with open(sys.argv[1],"rb") as f:
+    rows = tomllib.load(f)["bookmark"]
+if [(x["label"],x["uri"]) for x in rows] != [("Offline","file:///work/missing"),("Changed","file:///work/home/first")]:
+    raise SystemExit("lost edit or wrong undo")
+VERIFY
+    continue
+fi
 if [[ $phase == reorder ]]; then
     python3 -B - "$base/config/hics-fm/bookmarks.toml" <<'ORDER'
 import sys, tomllib

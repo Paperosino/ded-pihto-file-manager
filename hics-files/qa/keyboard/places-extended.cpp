@@ -131,6 +131,18 @@ static void exercise(QQuickWindow *w, QAbstractItemModel *folder, QQuickItem *vi
         QSignalSpy clicked(button, SIGNAL(clicked()));
         key(Qt::Key_Space);
         wait([&] { return clicked.size() == 1; }, "keyboard import click");
+        auto *cancel = sidebar->findChild<QQuickItem *>("cancelBookmarkImport");
+        auto *confirm = sidebar->findChild<QQuickItem *>("confirmBookmarkImport");
+        wait([&] { return ready() && cancel && cancel->hasActiveFocus() && confirm; }, "preview");
+        if (counts[0] == '2') {
+            wait([&] { return bookmarks().isEmpty(); }, "preview wrote bookmarks");
+            reach(confirm, false);
+            key(Qt::Key_Space);
+        } else {
+            wait([&] { return !confirm->isVisible(); }, "no duplicate write");
+            key(Qt::Key_Escape);
+        }
+        wait([&] { return !cancel->isVisible(); }, "review dismissed");
         wait([&] {
             return ready() && places->property("importResult").toString() == counts &&
                    notice->isVisible() && !notice->property("text").toString().isEmpty() && bookmarks() == expected;

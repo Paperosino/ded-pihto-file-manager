@@ -624,6 +624,108 @@ Rectangle {
         id: rows
         dynamicRoles: true
     }
+    Dialog {
+        id: importReview
+        property bool requested: false
+        property var plan: ({})
+        readonly property bool changes: !!plan.counts && !plan.counts.startsWith("0,")
+        onOpened: cancelImport.forceActiveFocus()
+        onClosed: plan = ({})
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+        width: Math.min(Theme.space2XL * 23, (parent?.width || 0) - Theme.spaceL)
+        height: Math.min(Theme.space2XL * 18, (parent?.height || 0) - Theme.spaceL)
+        padding: Theme.spaceL
+        modal: true
+        background: Rectangle {
+            color: Theme.surfaceContainerHigh
+            radius: Theme.radiusLarge
+            border.color: Theme.outline
+            border.width: 1
+        }
+        contentItem: ColumnLayout {
+            Label {
+                Layout.fillWidth: true
+                text: qsTr("Bookmark preview")
+                color: Theme.mOnSurface
+                font.bold: true
+                wrapMode: Text.Wrap
+            }
+            Label {
+                objectName: "importSummary"
+                Layout.fillWidth: true
+                text: {
+                    const counts = (importReview.plan.counts || "0,0,0").split(",");
+                    const sources = importReview.plan.sources?.join(" + ") || qsTr("No sources found");
+                    //: %1 new, %2 duplicate, %3 rejected bookmark count in preview.
+                    const summary = qsTr("New: %1 · Duplicates: %2 · Skipped: %3").arg(counts[0]).arg(counts[1]).arg(counts[2]);
+                    return [sources, summary].join(" · ");
+                }
+                color: Theme.mOnSurfaceVariant
+                wrapMode: Text.Wrap
+            }
+            ListView {
+                id: reviewList
+                objectName: "importRows"
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                clip: true
+                model: importReview.plan.items || []
+                ScrollBar.vertical: ScrollBar {}
+                delegate: Label {
+                    required property var modelData
+                    required property int index
+                    width: reviewList.width - Theme.spaceM
+                    padding: Theme.spaceS
+                    color: Theme.mOnSurface
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                    //: %1 ordinal of a rejected source entry.
+                    text: modelData.source + " · " + (modelData.kind === "skip"
+                          ? qsTr("Skipped entry %1").arg(index + 1)
+                          : (modelData.kind === "new" ? qsTr("New bookmark") : qsTr("Duplicate"))
+                          + " · " + modelData.label + "\n" + modelData.uri)
+                }
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                ToolbarButton {
+                    id: cancelImport
+                    onClicked: importReview.close()
+                    objectName: "cancelBookmarkImport"
+                    text: importReview.changes ? qsTr("Cancel") : qsTr("Close")
+                    symbol: "close"
+                    compact: importReview.width < 400
+                }
+                Item { Layout.fillWidth: true }
+                ToolbarButton {
+                    onClicked: {
+                        importReview.close();
+                        sidebar.places.confirmImport();
+                    }
+                    objectName: "confirmBookmarkImport"
+                    visible: importReview.changes
+                    enabled: visible && !sidebar.places.busy
+                    text: qsTr("Import")
+                    symbol: "download"
+                    compact: importReview.width < 400
+                }
+            }
+        }
+        Connections {
+            function onBusyChanged() {
+                if (!importReview.requested || sidebar.places.busy)
+                    return;
+                importReview.requested = false;
+                if (sidebar.visible && sidebar.places.importPreview) {
+                    importReview.plan = JSON.parse(sidebar.places.importPreview);
+                    reviewList.positionViewAtBeginning();
+                    importReview.open();
+                }
+            }
+            target: sidebar.places
+        }
+    }
     BookmarkEditor {
         id: editor
         onReveal: id => {
@@ -744,9 +846,12 @@ Rectangle {
                     elide: Text.ElideRight
                 }
                 ToolbarButton {
-                    onClicked: sidebar.places.importBookmarks()
+                    onClicked: {
+                        importReview.requested = true;
+                        sidebar.places.importBookmarks();
+                    }
                     objectName: "importBookmarksButton"
-                    text: qsTr("Import bookmarks from GTK and KDE")
+                    text: qsTr("Preview GTK and KDE bookmarks")
                     symbol: "download"
                     compact: true
                     enabled: sidebar.places.ready && !sidebar.places.busy
@@ -835,6 +940,15 @@ Rectangle {
             objectName: "placesPasteStatus"
             policy: placeSearchPaste
         }
+        ToolbarButton {
+            onClicked: sidebar.places.undoImport()
+            objectName: "undoBookmarkImport"
+            text: qsTr("Undo import")
+            symbol: "undo"
+            visible: sidebar.places.canUndoImport
+            enabled: !sidebar.places.busy
+            compact: sidebar.width < Theme.space2XL * 7
+        }
         Label {
             objectName: "bookmarkImportNotice"
             Layout.fillWidth: true
@@ -845,6 +959,9 @@ Rectangle {
             Accessible.role: Accessible.AlertMessage
             text: {
                 const counts = sidebar.places.importResult.split(",");
+                if (counts[0] === "undo")
+                    //: %1 removed count, %2 changed or missing count.
+                    return qsTr("Removed: %1 · Changed or missing: %2").arg(counts[1]).arg(counts[2]);
                 //: %1 new bookmarks, %2 duplicates, %3 unsupported entries.
                 return counts.length === 3 ? qsTr("Imported: %1 · Duplicates: %2 · Skipped: %3").arg(
                                                  counts[0]).arg(counts[1]).arg(counts[2]) : "";

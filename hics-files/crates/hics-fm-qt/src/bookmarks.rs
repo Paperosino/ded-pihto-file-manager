@@ -18,8 +18,19 @@ pub(crate) struct Bookmark {
     pub section: String,
 }
 
+pub(crate) type Receipt = std::collections::BTreeMap<String, String>;
+
+#[derive(Debug)]
+pub(crate) enum Report {
+    Preview(String, String),
+    Imported(String, Receipt),
+    Undone(usize, usize),
+}
+
 pub(crate) enum Change {
-    Import,
+    Preview,
+    Import(String),
+    UndoImport(Receipt),
     Bind { id: String, uri: String, label: String, section: String },
     Add { uri: String, label: String },
     Rename { id: String, label: String },
@@ -227,7 +238,7 @@ pub(crate) fn load(path: &Path) -> io::Result<Vec<Bookmark>> {
 }
 
 #[cfg(test)]
-pub(crate) fn change(path: &Path, change: Change) -> io::Result<Option<String>> {
+pub(crate) fn change(path: &Path, change: Change) -> io::Result<Option<Report>> {
     change_until(path, change, &|| Ok(()))
 }
 
@@ -260,16 +271,44 @@ fn retain_new(
     Ok(())
 }
 
+fn review(
+    config: &Path,
+    rows: &[Bookmark],
+    check: &dyn Fn() -> io::Result<()>,
+) -> io::Result<(import::Import, String, String)> {
+    let mut batch = import::read(config, check)?;
+    let total = batch.rows.len();
+    retain_new(rows, &mut batch, check)?;
+    let mut fresh: BTreeSet<_> = batch.rows.iter().map(|(uri, _)| uri.as_str()).collect();
+    for row in &mut batch.review {
+        check()?;
+        if let Some(uri) = row["uri"].as_str() {
+            row["kind"] = if fresh.remove(uri) { "new" } else { "duplicate" }.into();
+        }
+    }
+    let added = batch.rows.len();
+    let counts = format!("{added},{},{}", total - added, batch.skipped);
+    let json = serde_json::json!({"sources":batch.sources, "items":batch.review,"counts":counts})
+        .to_string();
+    Ok((batch, json, counts))
+}
+
 /// Read the latest document under the application lock, mutate only owned fields,
 /// then atomically publish. Invalid/unknown versions are never repaired implicitly.
 pub(crate) fn change_until(
     path: &Path,
     change: Change,
     check: &dyn Fn() -> io::Result<()>,
-) -> io::Result<Option<String>> {
+) -> io::Result<Option<Report>> {
     check()?;
+    let config =
+        || path.parent().and_then(Path::parent).ok_or_else(|| invalid("missing config root"));
+    if matches!(change, Change::Preview) {
+        let document = load_document(crate::view_store::read_bounded(path, MAX_BYTES)?)?;
+        let (_, json, counts) = review(config()?, &entries(&document, check)?, check)?;
+        return Ok(Some(Report::Preview(json, counts)));
+    }
     let edit = Edit::begin(path, MAX_BYTES as u64)?;
-    let parent = path.parent().ok_or_else(|| invalid("missing bookmark parent"))?;
     check()?;
     let mut document = load_document(edit.read()?)?;
     check()?;
@@ -309,21 +348,44 @@ pub(crate) fn change_until(
         other => other,
     };
     match change {
-        Change::Import | Change::Add { .. } => {
-            let importing = matches!(change, Change::Import);
-            let mut candidates = if let Change::Add { uri, label: text } = change {
+        Change::Preview => return Err(invalid("unexpected preview")),
+        Change::UndoImport(receipt) => {
+            let mut removed = 0;
+            for index in (0..tables.len()).rev() {
+                check()?;
+                let table = tables.get(index).ok_or_else(|| invalid("missing bookmark"))?;
+                if let Some(id) = table.get("id").and_then(Item::as_str)
+                    && receipt.get(id).is_some_and(|saved| *saved == table.to_string())
+                {
+                    tables.remove(index);
+                    removed += 1;
+                }
+            }
+            notice = Some(Report::Undone(removed, receipt.len() - removed));
+            if removed == 0 {
+                return Ok(notice);
+            }
+        },
+        Change::Import(_) | Change::Add { .. } => {
+            let mut candidates = if let Change::Import(expected) = change {
+                let (batch, json, counts) = review(config()?, &rows, check)?;
+                if expected != json || batch.rows.is_empty() {
+                    return Err(invalid("import changed"));
+                }
+                notice = Some(Report::Imported(counts, Receipt::new()));
+                batch
+            } else if let Change::Add { uri, label: text } = change {
                 import::Import {
                     rows: vec![(canonical_uri(&uri)?, label(&text)?.to_owned())],
-                    skipped: 0,
+                    ..Default::default()
                 }
             } else {
-                import::read(parent.parent().ok_or_else(|| invalid("missing config root"))?, check)?
+                return Err(invalid("unexpected bookmark operation"));
             };
-            let original = candidates.rows.len();
-            // Imports and implicit quick pins never duplicate a target. Explicit
-            // named bindings have already checked the (section, URI) pair.
             if !explicit {
-                retain_new(&rows, &mut candidates, check)?;
+                if notice.is_none() {
+                    retain_new(&rows, &mut candidates, check)?;
+                }
             } else if rows.len() >= MAX_BOOKMARKS {
                 return Err(io::Error::new(
                     io::ErrorKind::QuotaExceeded,
@@ -331,12 +393,7 @@ pub(crate) fn change_until(
                 ));
             }
             let added = candidates.rows.len();
-            if importing {
-                notice = Some(format!("{added},{},{}", original - added, candidates.skipped));
-                if added == 0 {
-                    return Ok(notice);
-                }
-            } else if added == 0 {
+            if added == 0 {
                 return Err(io::Error::new(
                     io::ErrorKind::AlreadyExists,
                     "bookmark already exists",
@@ -434,6 +491,20 @@ pub(crate) fn change_until(
         return Err(invalid("bookmark byte limit exceeded"));
     }
     check()?;
+    if let Some(Report::Imported(_, receipt)) = &mut notice {
+        let saved = load_document(Some(encoded.as_bytes().to_vec()))?;
+        for table in saved
+            .get("bookmark")
+            .and_then(Item::as_array_of_tables)
+            .ok_or_else(|| invalid("missing bookmarks"))?
+            .iter()
+            .skip(rows.len())
+        {
+            check()?;
+            let id = table.get("id").and_then(Item::as_str).ok_or_else(|| invalid("missing id"))?;
+            receipt.insert(id.to_owned(), table.to_string());
+        }
+    }
     edit.publish(encoded.as_bytes(), check)?;
     Ok(notice)
 }
@@ -470,7 +541,7 @@ mod tests {
         let rows = load(&path)?;
         let duplicates = || import::Import {
             rows: vec![("file:///one".to_owned(), "Duplicate".to_owned()); 3],
-            skipped: 0,
+            ..Default::default()
         };
         // One existing row, three duplicates and the final no-op return.
         for stop in 1..=5 {
