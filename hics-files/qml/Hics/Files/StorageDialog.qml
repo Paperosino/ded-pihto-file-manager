@@ -332,6 +332,7 @@ Dialog {
             closeButton.forceActiveFocus();
     }
     onAboutToHide: {
+        ejectReview.close();
         serverPinOffer = "";
         ++revealEpoch;
         requestedNames = [];
@@ -1891,7 +1892,7 @@ Dialog {
             }
             function begin(kind, row) {
                 deviceId = row.id;
-                drive = row.drive || "";
+                drive = row.safeRemoval?.drive || row.drive || "";
                 label = row.label || row.device || row.id;
                 action = kind;
                 refreshed = false;
@@ -1968,9 +1969,14 @@ Dialog {
                 id: volume
                 required property int index
                 required property var modelData
+                readonly property bool canRemove: !!modelData.safeRemoval && !modelData.drive
                 function perform(action) {
                     if (service.busy || service.waiting)
                         return;
+                    if (action === "eject" && modelData.safeRemoval?.members.length > 1) {
+                        ejectReview.showFor(modelData);
+                        return;
+                    }
                     if (!modelData.gvfs && (action === "eject" || action === "unmount"))
                         removal.begin(action, modelData);
                     dialog.openingVolume = modelData.network ? modelData.id : "";
@@ -2023,9 +2029,16 @@ Dialog {
                         onTriggered: volume.perform(volume.modelData.uri ? "unmount" : "eject")
                         objectName: "volumeMenuRelease-" + volume.index
                         text: volume.modelData.uri ? qsTr("Unmount") : qsTr("Eject")
-                        symbol: "eject"
+                        symbol: volume.modelData.uri ? "link_off" : "eject"
                         enabled: !volume.modelData.network && (!!volume.modelData.uri || !
                                                                !volume.modelData.drive)
+                    }
+                    HicsMenuItem {
+                        onTriggered: ejectReview.showFor(volume.modelData)
+                        visible: volume.canRemove
+                        enabled: volume.canRemove && !service.busy
+                        text: qsTr("Safely eject")
+                        symbol: "eject"
                     }
                 }
                 RowLayout {
@@ -2123,11 +2136,20 @@ Dialog {
                         onClicked: volume.perform(volume.modelData.uri ? "unmount" : "eject")
                         objectName: "unmountVolume-" + volume.index
                         text: volume.modelData.uri ? qsTr("Unmount") : qsTr("Eject")
-                        symbol: "eject"
-                        compact: dialog.width < 460
+                        symbol: volume.modelData.uri ? "link_off" : "eject"
+                        compact: dialog.width < 460 || volume.canRemove
                         visible: !volume.modelData.network && (!!volume.modelData.uri || !
                                                                !volume.modelData.drive)
                         enabled: !service.busy
+                    }
+                    ToolbarButton {
+                        onClicked: ejectReview.showFor(volume.modelData)
+                        objectName: "safeEject-" + volume.index
+                        text: qsTr("Safely eject")
+                        symbol: "eject"
+                        visible: volume.canRemove
+                        compact: dialog.width < 580
+                        enabled: !service.busy && !service.waiting
                     }
                 }
             }
@@ -2184,6 +2206,90 @@ Dialog {
             }
         }
         target: service
+    }
+    Dialog {
+        id: ejectReview
+        property var selected: null
+        function showFor(row) {
+            if (service.busy || service.waiting || !row.safeRemoval)
+                return;
+            selected = row;
+            open();
+        }
+        onOpened: keepDrive.forceActiveFocus()
+        onClosed: selected = null
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+        modal: true
+        closePolicy: Popup.CloseOnEscape
+        width: Math.min(480, parent.width - Theme.space3XL)
+        height: Math.min(360, parent.height - Theme.space3XL)
+        padding: Theme.padXL
+        background: Rectangle {
+            color: Theme.surfaceContainerHigh
+            radius: Theme.radiusLarge
+            border.color: Theme.outline
+        }
+        contentItem: ColumnLayout {
+            spacing: Theme.spaceM
+            Label {
+                Layout.fillWidth: true
+                text: qsTr("Safely eject")
+                font.pixelSize: Theme.fontExtraLarge
+                color: Theme.onSurface
+                wrapMode: Text.Wrap
+            }
+            Label {
+                Layout.fillWidth: true
+                text: qsTr("All mounted volumes listed below will be unmounted before ejection.")
+                color: Theme.onSurfaceVariant
+                wrapMode: Text.Wrap
+            }
+            ListView {
+                objectName: "ejectMembers"
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                clip: true
+                activeFocusOnTab: true
+                model: ejectReview.selected?.safeRemoval?.members || []
+                ScrollBar.vertical: ScrollBar {}
+                delegate: Label {
+                    required property var modelData
+                    width: ListView.view.width
+                    text: modelData.label + " · " + (modelData.uri ? Format.displayPath(modelData.uri)
+                                                                   : qsTr("Not mounted"))
+                    textFormat: Text.PlainText
+                    color: Theme.onSurface
+                    wrapMode: Text.Wrap
+                    padding: Theme.spaceS
+                }
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                ToolbarButton {
+                    id: keepDrive
+                    onClicked: ejectReview.close()
+                    objectName: "cancelSafeEject"
+                    text: qsTr("Cancel")
+                    symbol: "close"
+                    compact: ejectReview.width < 400
+                }
+                Item { Layout.fillWidth: true }
+                ToolbarButton {
+                    onClicked: {
+                        const row = ejectReview.selected;
+                        ejectReview.close();
+                        removal.begin("eject", row);
+                        dialog.openingVolume = "";
+                        service.request("safeEject", JSON.stringify(row));
+                    }
+                    objectName: "confirmSafeEject"
+                    enabled: !!ejectReview.selected && !service.busy && !service.waiting
+                    text: qsTr("Safely eject")
+                    symbol: "eject"
+                }
+            }
+        }
     }
     component LoginField: TextField {
         Layout.fillWidth: true

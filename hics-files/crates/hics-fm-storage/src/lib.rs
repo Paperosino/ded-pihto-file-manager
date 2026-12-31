@@ -14,6 +14,7 @@ pub mod native;
 pub mod places;
 mod profile;
 pub use profile::StoragePaths;
+mod removal;
 mod routes;
 mod shares;
 pub use gio::Cancellable;
@@ -505,6 +506,9 @@ fn collect_volumes(objects: &Objects, details: bool) -> Result<Vec<Value>> {
             || block.get("ReadOnly").and_then(Variant::get::<bool>).unwrap_or(false);
         rows.push(json!({"removable":removable,"totalBytes":total.map(|n|n.to_string()),"freeBytes":free.map(|n|n.to_string()),"readOnly":readonly,"drive":drive,"id":id.as_str(),"device":device.to_string(),"uuid":uuid,"volumeId":volume_id(uuid),"label":label.unwrap_or(&node),"uri":uri}));
     }
+    if details {
+        removal::attach(objects, &mut rows);
+    }
     Ok(rows)
 }
 // Only disclose numeric PIDs for accessible processes, never command lines or paths.
@@ -686,7 +690,7 @@ pub fn execute(action: &str, input: &str, cancel: &Cancellable) -> Result<Value>
     if action == "connect" {
         return network(input, cancel);
     }
-    if !matches!(action, "list" | "mount" | "unmount" | "eject" | "open") {
+    if !matches!(action, "list" | "mount" | "unmount" | "eject" | "safeEject" | "open") {
         return Err(crate::StorageError::Invalid);
     }
     let bus = || {
@@ -729,6 +733,9 @@ pub fn execute(action: &str, input: &str, cancel: &Cancellable) -> Result<Value>
             .filter(|uri| !uri.is_empty())
             .ok_or(crate::StorageError::Changed)?;
         return Ok(json!({"open":uri}));
+    }
+    if action == "safeEject" {
+        return removal::execute(&bus, row, &requested, cancel);
     }
     if action == "eject" {
         let drive = row.get("drive").and_then(Value::as_str).ok_or(crate::StorageError::Changed)?;

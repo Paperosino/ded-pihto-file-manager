@@ -29,6 +29,9 @@ static void exercise(QQuickWindow *w, QAbstractItemModel *folder) {
     auto service = [&] { return w->findChild<QObject *>("storageModel"); };
     auto idle = [&] { return service() && !service()->property("busy").toBool(); };
     auto fail = [&](const QString &step) {
+#ifdef EJECT_PROBE
+        w->grabWindow().save(qEnvironmentVariable("HOME") + "/../failure.png");
+#endif
         std::fprintf(stderr, "FAIL keyboard volume step=%s focus=%s error=%s\n", qPrintable(step),
                      w->activeFocusItem() ? qPrintable(w->activeFocusItem()->objectName()) : "-",
                      service() ? qPrintable(service()->property("failure").toString()) : "-");
@@ -74,6 +77,9 @@ static void exercise(QQuickWindow *w, QAbstractItemModel *folder) {
     wait([&] { return location(home); }, "home");
     press("storageButton");
     auto devices = [&] { return QJsonDocument::fromJson(service()->property("devices").toByteArray()).array(); };
+#ifdef EJECT_PROBE
+#include "../experience/eject.inc"
+#endif
     if (qEnvironmentVariableIsSet("HICS_KBD_CAMERA")) {
         if (!QFile::exists("/picker-guest") || home != "/var/tmp/dpfm/mtp-keys/home") fail("guest");
         QString camera;

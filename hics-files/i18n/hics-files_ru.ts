@@ -6436,6 +6436,14 @@ Details: %2</source>
     <context>
         <name>StorageDialog</name>
         <message>
+            <source>All mounted volumes listed below will be unmounted before ejection.</source>
+            <translation>Перед извлечением будут размонтированы все подключённые разделы из списка.</translation>
+        </message>
+        <message>
+            <source>Safely eject</source>
+            <translation>Безопасно извлечь</translation>
+        </message>
+        <message>
             <source>Choose file…</source>
             <translation>Выбрать файл…</translation>
         </message>
