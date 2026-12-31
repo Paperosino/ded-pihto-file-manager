@@ -49,6 +49,18 @@ mod qobject {
         #[cxx_name = "pinFavorite"]
         fn pin_favorite(self: Pin<&mut PlacesModel>, uri: &QString);
         #[qinvokable]
+        #[cxx_name = "bookmarkTitle"]
+        fn bookmark_title(self: &PlacesModel, uri: &QString) -> QString;
+        #[qinvokable]
+        #[cxx_name = "bindBookmark"]
+        fn bind_bookmark(
+            self: Pin<&mut PlacesModel>,
+            id: &QString,
+            uri: &QString,
+            label: &QString,
+            section: &QString,
+        );
+        #[qinvokable]
         #[cxx_name = "addBookmark"]
         fn add_bookmark(self: Pin<&mut PlacesModel>, uri: &QString, label: &QString);
         #[qinvokable]
@@ -227,6 +239,31 @@ impl qobject::PlacesModel {
             self.as_mut().set_error(QString::from("request"));
         }
     }
+    fn bookmark_title(&self, uri: &QString) -> QString {
+        match favorite(&uri.to_string()) {
+            Some(Change::Add { label, .. }) => QString::from(&label),
+            _ => QString::default(),
+        }
+    }
+    fn bind_bookmark(
+        mut self: Pin<&mut Self>,
+        id: &QString,
+        uri: &QString,
+        label: &QString,
+        section: &QString,
+    ) {
+        let label = if label.to_string().trim().is_empty() {
+            self.bookmark_title(uri).to_string()
+        } else {
+            label.to_string()
+        };
+        self.as_mut().start(Some(Change::Bind {
+            id: id.to_string(),
+            uri: uri.to_string(),
+            label,
+            section: section.to_string(),
+        }));
+    }
     fn add_bookmark(mut self: Pin<&mut Self>, uri: &QString, label: &QString) {
         self.as_mut().start(Some(Change::Add { uri: uri.to_string(), label: label.to_string() }));
     }
@@ -388,6 +425,12 @@ impl qobject::PlacesModel {
                         }
                         model.as_mut().set_error(QString::from(if importing {
                             "import"
+                        } else if error.kind() == io::ErrorKind::AlreadyExists {
+                            "duplicate"
+                        } else if error.kind() == io::ErrorKind::InvalidInput {
+                            "label"
+                        } else if error.kind() == io::ErrorKind::QuotaExceeded {
+                            "limit"
                         } else {
                             "request"
                         }));
@@ -606,10 +649,11 @@ fn snapshot(profile: &crate::QtProfile) -> io::Result<(String, bool)> {
     let locale = view_store::read_bounded(locale_file, 256)?.unwrap_or_default();
     let mut rows = system_rows(home.as_deref(), &body, &locale);
     for (index, bookmark) in bookmarks::load(marks)?.into_iter().enumerate() {
-        if let Some(row) = rows
-            .iter_mut()
-            .find(|row| row.get("uri").and_then(|v| v.as_str()) == Some(bookmark.uri.as_str()))
-        {
+        if let Some(row) = rows.iter_mut().find(|row| {
+            bookmark.section.is_empty()
+                && row.get("bookmarkId").and_then(|v| v.as_str()) == Some("")
+                && row.get("uri").and_then(|v| v.as_str()) == Some(bookmark.uri.as_str())
+        }) {
             let fields =
                 row.as_object_mut().ok_or_else(|| io::Error::other("invalid bookmark row"))?;
             fields.insert("bookmarkId".into(), json!(bookmark.id));
@@ -629,6 +673,7 @@ fn snapshot(profile: &crate::QtProfile) -> io::Result<(String, bool)> {
             item.as_object_mut().ok_or_else(|| io::Error::other("invalid bookmark row"))?;
         fields.insert("bookmarkId".into(), json!(bookmark.id));
         fields.insert("bookmarkIndex".into(), json!(index));
+        fields.insert("section".into(), json!(bookmark.section));
         rows.push(item);
     }
     let saved = saved_rows(&profile.search);
@@ -703,6 +748,39 @@ fn section_state_is_bounded_and_never_redirects() -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn named_binding_before_default_survives_snapshot() -> Result<(), Box<dyn std::error::Error>> {
+        let temp = tempfile::tempdir()?;
+        let config = temp.path().join("config");
+        let paths = crate::SearchPaths::new(&config, &temp.path().join("cache"))?;
+        let profile = crate::QtProfile::new(paths, temp.path().join("state"))?;
+        std::fs::create_dir_all(config.join("hics-fm"))?;
+        std::fs::write(
+            config.join("hics-fm/bookmarks.toml"),
+            r#"version=1
+[[bookmark]]
+id="team"
+uri="file:///absent-shared"
+label="Project"
+section="Work"
+order=10
+[[bookmark]]
+id="plain"
+uri="file:///absent-shared"
+label="Personal"
+order=20
+"#,
+        )?;
+        let rows: Vec<serde_json::Value> = serde_json::from_str(&super::snapshot(&profile)?.0)?;
+        let labels: Vec<_> = rows
+            .iter()
+            .filter(|row| row["uri"] == "file:///absent-shared")
+            .map(|row| (row["bookmarkId"].as_str(), row["label"].as_str()))
+            .collect();
+        assert_eq!(labels, [(Some("team"), Some("Project")), (Some("plain"), Some("Personal"))]);
+        Ok(())
+    }
+
     #[test]
     fn saved_places_are_lazy_and_isolated() -> Result<(), Box<dyn std::error::Error>> {
         use std::fs;

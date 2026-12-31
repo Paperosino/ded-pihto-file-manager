@@ -9,6 +9,7 @@ import Hics.Native
 
 ApplicationWindow {
     id: window
+    property string draggedFolderUri: ""
     property var storageDialogRef: storageLoader.item
     // Keep the service, credentials flow and mount callbacks alive once requested.
     // Synchronous creation guarantees the initiating address/click is never dropped.
@@ -495,13 +496,14 @@ ApplicationWindow {
         elementHelpDialog.returnFocusItem = focused;
         elementHelpDialog.open();
     }
-    function addBookmarkHere() {
+    function addBookmarkHere(uri = window.activeFolder.canonicalLocation(window.activeFileView.activeLocation)) {
+        if (!uri.length || uri.startsWith("search://") || placesModel.busy || !placesModel.ready)
+            return;
         if (window.narrowPlaces) {
             placesDrawer.open();
-            narrowPlacesSidebar.addCurrent();
+            narrowPlacesSidebar.addCurrent(uri);
         } else {
-            window.placesVisible = true;
-            widePlaces.addCurrent();
+            widePlaces.addCurrent(uri);
         }
     }
     function activateLocation(locations, logs, index, duplicate) {
@@ -1957,11 +1959,18 @@ ApplicationWindow {
                             readonly property real inset: Theme.scaled(6)
                             readonly property real availableWidth: Math.max(0,
                                 (pinPath.visible ? pinPath.x : editPath.x) - 2 * inset)
+                            // ListView estimates contentWidth during layout. Use the polished
+                            // measurement so resizing around the pin cannot re-enter layout.
+                            property real measuredWidth: 1
+                            function measureCrumbs() {
+                                measuredWidth = Math.max(1, contentWidth);
+                            }
+                            onContentWidthChanged: Qt.callLater(measureCrumbs)
                             onModelChanged: Qt.callLater(positionViewAtBeginning)
                             onWidthChanged: Qt.callLater(positionViewAtBeginning)
                             objectName: "addressCrumbs"
                             x: inset + (window.mirrored ? availableWidth - width : 0)
-                            width: Math.min(availableWidth, Math.max(1, contentWidth))
+                            width: Math.min(availableWidth, measuredWidth)
                             height: parent.height
                             clip: true
                             orientation: ListView.Horizontal
@@ -2050,13 +2059,13 @@ ApplicationWindow {
                             id: pinPath
                             readonly property string targetUri: primaryFolder.canonicalLocation(
                                                                     pathBar.location)
-                            onClicked: placesModel.pinFavorite(targetUri)
+                            onClicked: window.addBookmarkHere(targetUri)
                             objectName: "pinCurrentFavorite"
                             anchors.right: editPath.left
                             anchors.verticalCenter: parent.verticalCenter
                             compact: true
                             visible: targetUri.length > 0 && !targetUri.startsWith("search://")
-                            enabled: !checked && placesModel.ready && !placesModel.busy &&
+                            enabled: placesModel.ready && !placesModel.busy &&
                                      !folder.busy
                             checked: placesModel.pinnedUris.includes(targetUri)
                             text: checked ? qsTr("Pinned to Favorites") : qsTr("Pin to Favorites")
@@ -5676,6 +5685,7 @@ ApplicationWindow {
             spacing: 0
             PlacesSidebar {
                 id: widePlaces
+                onRevealRequested: window.placesVisible = true
                 onTagHit: hit => {
                     if (hit.parentUri !== currentUri)
                         return;

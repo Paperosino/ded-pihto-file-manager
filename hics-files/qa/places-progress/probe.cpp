@@ -141,7 +141,11 @@ static void exercise(QQuickWindow *w, QObject *places) {
         QTest::keyClick(w, Qt::Key_F6);
         selectSection();
     } else if (op == "editor") {
-        click("addBookmarkButton");
+        // Open a fresh draft directly so no quick pin precedes the gated write.
+        auto *panel = find("widePlacesSidebar")->findChild<QObject *>("bookmarkEditor");
+        require(panel && QMetaObject::invokeMethod(panel, "showFor",
+                Q_ARG(QVariant, QStringLiteral("file:///work/home")), Q_ARG(QVariant, QStringLiteral("home")),
+                Q_ARG(QVariant, QString()), Q_ARG(QVariant, false)), "open draft");
         wait([&] { return find("bookmarkName") && find("bookmarkName")->hasActiveFocus(); }, "editor");
         QTest::keyClick(w, Qt::Key_A, Qt::ControlModifier);
         for (char c : QByteArray("draft")) QTest::keyClick(w, c);
@@ -204,6 +208,10 @@ static void exercise(QQuickWindow *w, QObject *places) {
         selectSection();
     }
     dispatch();
+    if (op == "pin") {
+        wait([&] { return find("bookmarkName") && find("bookmarkName")->hasActiveFocus(); }, "quick pin offer");
+        QTest::keyClick(w, Qt::Key_Escape);
+    }
     wait([&] { return stable() && stages == 2 && clean() && bookmarks() == expected &&
                       places->property("collapsed").toInt() == (op == "section" ? 2 : 0) &&
                       places->property("importResult").toString() == (op == "import" ? "2,1,1" : "") &&

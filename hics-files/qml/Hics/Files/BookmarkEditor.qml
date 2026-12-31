@@ -11,33 +11,49 @@ Dialog {
     property Item returnFocusItem
     property string bookmarkId: ""
     property bool submitted: false
-    readonly property bool mirrorLocation: false
+    property string targetUri: ""
+    property bool justPinned: false
+    property string problem: ""
+    readonly property var bindings: JSON.parse(places.entries || "[]").filter(
+        row => row.uri === targetUri && row.bookmarkId)
+    readonly property var current: bindings.find(row => row.bookmarkId === bookmarkId)
+    readonly property string groupName: current?.section || qsTranslate("PlacesSidebar", "Bookmarks")
     readonly property bool pasteBusy: (bookmarkNamePaste ? bookmarkNamePaste.busy : false) || (
-                                          bookmarkPathPaste ? bookmarkPathPaste.busy : false)
+                                          bookmarkSectionPaste ? bookmarkSectionPaste.busy : false)
     readonly property bool pasteFailed: (bookmarkNamePaste ? bookmarkNamePaste.readError.length > 0
                                                              || bookmarkNamePaste.pasteRejected :
-                                                             false) || (bookmarkPathPaste
-                                                                        ? bookmarkPathPaste.readError.length
-                                                                          > 0 || bookmarkPathPaste.pasteRejected :
+                                                             false) || (bookmarkSectionPaste
+                                                                        ? bookmarkSectionPaste.readError.length
+                                                                          > 0 || bookmarkSectionPaste.pasteRejected :
                                                                           false)
     readonly property string accessibleName: title
-    function showFor(uri, label, id) {
+    signal reveal(string rowId)
+    function showFor(uri, label, id, fresh = false) {
         if (places.busy)
             return;
+        targetUri = uri;
         bookmarkId = id || "";
-        path.text = uri;
-        name.text = label || qsTr("Bookmark");
+        justPinned = fresh;
+        details.checked = false;
+        scroll.contentItem.contentY = scroll.contentItem.originY;
+        name.text = label;
+        sectionInput.text = current?.section || "";
+        problem = id ? "" : places.error;
         submitted = false;
         open();
     }
-    function submit() {
-        if (places.busy || !name.text.trim().length || !path.text.length)
+    function submit(copy = false) {
+        if (places.busy || !targetUri.length)
+            return;
+        problem = "";
+        submitted = true;
+        places.bindBookmark(copy ? "" : bookmarkId, targetUri, name.text, sectionInput.text);
+    }
+    function remove() {
+        if (places.busy || !bookmarkId)
             return;
         submitted = true;
-        if (bookmarkId.length)
-            places.renameBookmark(bookmarkId, name.text);
-        else
-            places.addBookmark(path.text, name.text);
+        places.removeBookmark(bookmarkId);
     }
     onOpened: {
         name.forceActiveFocus();
@@ -45,20 +61,20 @@ Dialog {
     }
     onAboutToHide: {
         bookmarkNamePaste.invalidateScope();
-        bookmarkPathPaste.invalidateScope();
+        bookmarkSectionPaste.invalidateScope();
     }
     onClosed: {
         bookmarkNamePaste.invalidateScope();
-        bookmarkPathPaste.invalidateScope();
+        bookmarkSectionPaste.invalidateScope();
         if (returnFocusItem)
             returnFocusItem.forceActiveFocus();
     }
     objectName: "bookmarkEditor"
-    title: bookmarkId.length ? qsTr("Rename bookmark") : qsTr("Add bookmark")
+    title: justPinned ? qsTr("Bookmark added") : bookmarkId.length ? qsTr("Edit bookmark") : qsTr("Add bookmark")
     parent: Overlay.overlay
     anchors.centerIn: parent
-    width: Math.min(Theme.space2XL * 18, parent ? parent.width - Theme.space3XL : Theme.space2XL
-                                                  * 18)
+    width: Math.min(Theme.space2XL * 22, parent ? parent.width - Theme.space3XL : Theme.space2XL
+                                                  * 22)
 
     padding: Theme.spaceL
     modal: true
@@ -77,124 +93,200 @@ Dialog {
         font.bold: true
         padding: Theme.spaceL
     }
-    contentItem: ColumnLayout {
-        spacing: Theme.spaceM
-        Label {
-            text: qsTr("Name")
-            color: Theme.mOnSurfaceVariant
-        }
-        TextField {
-            id: name
-            onAccepted: if (!inputMethodComposing)
-                            dialog.submit()
-            objectName: "bookmarkName"
-            ContextMenu.menu: TextPasteMenu {
-                editor: name
-                policy: bookmarkNamePaste
-            }
-            Layout.fillWidth: true
-            implicitHeight: Math.max(Theme.touchTargetSize, Theme.scaled(40))
-            maximumLength: 256
-            enabled: !dialog.places.busy
-            Accessible.name: qsTr("Bookmark name")
-            color: Theme.mOnSurface
-            placeholderTextColor: Theme.mOnSurfaceVariant
-            font.family: Theme.fontFamily
-            font.pointSize: Theme.bodySmallPointSize
-            padding: Theme.spaceS
-            leftPadding: Theme.spaceM
-            rightPadding: Theme.spaceM
-            selectByMouse: true
-            selectionColor: Theme.primaryContainer
-            selectedTextColor: Theme.mOnPrimaryContainer
-            background: Rectangle {
-                color: Theme.surfaceContainer
-                radius: Theme.radiusSmall
-                border.width: name.activeFocus ? Theme.focusStrokeWidth : 1
-                border.color: name.activeFocus ? Theme.focusRingColor : Theme.outline
-            }
-        }
-        Label {
-            text: qsTr("Location")
-            color: Theme.mOnSurfaceVariant
-        }
-        TextField {
-            id: path
-            onAccepted: if (!inputMethodComposing)
-                            dialog.submit()
-            objectName: "bookmarkLocation"
-            ContextMenu.menu: TextPasteMenu {
-                editor: path
-                policy: bookmarkPathPaste
-            }
-            Layout.fillWidth: true
-            implicitHeight: Math.max(Theme.touchTargetSize, Theme.scaled(40))
-            maximumLength: 16384
-            readOnly: dialog.bookmarkId.length > 0
-            enabled: !dialog.places.busy
-            Accessible.name: qsTr("Bookmark location")
-            color: Theme.mOnSurface
-            placeholderTextColor: Theme.mOnSurfaceVariant
-            font.family: Theme.fontFamily
-            font.pointSize: Theme.bodySmallPointSize
-            padding: Theme.spaceS
-            leftPadding: Theme.spaceM
-            rightPadding: Theme.spaceM
-            selectByMouse: true
-            selectionColor: Theme.primaryContainer
-            selectedTextColor: Theme.mOnPrimaryContainer
-            LayoutMirroring.enabled: dialog.mirrorLocation
-            background: Rectangle {
-                color: Theme.surfaceContainer
-                radius: Theme.radiusSmall
-                border.width: path.activeFocus ? Theme.focusStrokeWidth : 1
-                border.color: path.activeFocus ? Theme.focusRingColor : Theme.outline
-            }
-        }
-        TextPasteStatus {
-            objectName: "bookmarkPasteStatus"
-            busy: dialog.pasteBusy
-            failed: dialog.pasteFailed
-        }
-        Label {
-            Layout.fillWidth: true
-            visible: dialog.places.error.length > 0
-            text: qsTr(
-                      "Could not save the bookmark. Check its name and location, or retry after checking bookmarks.toml. The previous bookmarks are kept.")
-            wrapMode: Text.Wrap
-            color: Theme.error
-            Accessible.role: Accessible.AlertMessage
-        }
-        Label {
-            objectName: "editorWriteStatus"
-            Layout.fillWidth: true
-            visible: dialog.submitted && dialog.places.busy
-            text: dialog.places.editStopping ? qsTranslate("CopyDialog", "Cancelling…") :
-                                               qsTranslate("PlacesSidebar", "Updating places…")
-            color: Theme.mOnSurfaceVariant
-            wrapMode: Text.Wrap
-            Accessible.role: Accessible.AlertMessage
-        }
-        RowLayout {
-            Layout.fillWidth: true
-            Item {
+    contentItem: ScrollView {
+        id: scroll
+        clip: true
+        contentWidth: availableWidth
+        implicitHeight: Math.min(form.implicitHeight, Math.max(Theme.touchTargetSize * 2,
+                                 (dialog.parent?.height ?? 600) - dialog.header.implicitHeight - 2 * dialog.padding - Theme.space3XL))
+        ColumnLayout {
+            id: form
+            width: scroll.availableWidth
+            spacing: Theme.spaceM
+            RowLayout {
+                visible: !!dialog.current
                 Layout.fillWidth: true
+                Label {
+                    Layout.fillWidth: true
+                    objectName: "bookmarkMembership"
+                    textFormat: Text.PlainText
+                    elide: Text.ElideRight
+                    //: %1 is the user-defined bookmark group name.
+                    text: dialog.current?.available === false ? qsTr("Unavailable · %1").arg(dialog.groupName)
+                    //: %1 is the user-defined bookmark group name.
+                                                             : qsTr("Already in %1").arg(dialog.groupName)
+                    color: Theme.mOnSurface
+                }
+                ToolbarButton {
+                    onClicked: {
+                        const id = dialog.current.id;
+                        dialog.close();
+                        dialog.reveal(id);
+                    }
+                    objectName: "showBookmark"
+                    text: qsTr("Show")
+                    symbol: "visibility"
+                    compact: dialog.width < Theme.scaled(430)
+                    enabled: !dialog.places.busy
+                }
+                ToolbarButton {
+                    onClicked: dialog.remove()
+                    objectName: "removeBinding"
+                    text: dialog.justPinned ? qsTr("Undo") : qsTranslate("PlacesSidebar", "Remove bookmark")
+                    symbol: dialog.justPinned ? "undo" : "bookmark_remove"
+                    compact: !dialog.justPinned || dialog.width < Theme.scaled(430)
+                    enabled: !dialog.places.busy
+                }
             }
-            ToolbarButton {
-                onClicked: dialog.submitted && dialog.places.busy ? dialog.places.cancelBookmarkEdit(
-                                                                        ) : dialog.close()
-                objectName: "cancelEditorWrite"
-                text: qsTr("Cancel")
-                symbol: "close"
-                enabled: !dialog.places.busy || (dialog.submitted && dialog.places.editingBookmarks
-                                                 && !dialog.places.editStopping)
+            Label {
+                text: qsTr("Name")
+                color: Theme.mOnSurfaceVariant
             }
-            ToolbarButton {
-                onClicked: dialog.submit()
-                objectName: "bookmarkSave"
-                text: qsTr("Save")
-                symbol: "check"
-                enabled: !dialog.places.busy && name.text.trim().length > 0 && path.text.length > 0
+            TextField {
+                id: name
+                onAccepted: if (!inputMethodComposing)
+                                dialog.submit()
+                objectName: "bookmarkName"
+                placeholderText: dialog.places.bookmarkTitle(dialog.targetUri)
+                ContextMenu.menu: TextPasteMenu {
+                    editor: name
+                    policy: bookmarkNamePaste
+                }
+                Layout.fillWidth: true
+                implicitHeight: Math.max(Theme.touchTargetSize, Theme.scaled(40))
+                maximumLength: 256
+                enabled: !dialog.places.busy
+                Accessible.name: qsTr("Bookmark name")
+                color: Theme.mOnSurface
+                placeholderTextColor: Theme.mOnSurfaceVariant
+                font.family: Theme.fontFamily
+                font.pointSize: Theme.bodySmallPointSize
+                padding: Theme.spaceS
+                leftPadding: Theme.spaceM
+                rightPadding: Theme.spaceM
+                selectByMouse: true
+                selectionColor: Theme.primaryContainer
+                selectedTextColor: Theme.mOnPrimaryContainer
+                background: Rectangle {
+                    color: Theme.surfaceContainer
+                    radius: Theme.radiusSmall
+                    border.width: name.activeFocus ? Theme.focusStrokeWidth : 1
+                    border.color: name.activeFocus ? Theme.focusRingColor : Theme.outline
+                }
+            }
+            Label {
+                text: qsTr("Group")
+                color: Theme.mOnSurfaceVariant
+            }
+            TextField {
+                id: sectionInput
+                onAccepted: if (!inputMethodComposing)
+                                dialog.submit()
+                objectName: "bookmarkSection"
+                ContextMenu.menu: TextPasteMenu {
+                    editor: sectionInput
+                    policy: bookmarkSectionPaste
+                }
+                Layout.fillWidth: true
+                implicitHeight: Math.max(Theme.touchTargetSize, Theme.scaled(40))
+                maximumLength: 256
+                placeholderText: qsTranslate("PlacesSidebar", "Bookmarks")
+                enabled: !dialog.places.busy
+                Accessible.name: qsTr("Group")
+                color: Theme.mOnSurface
+                placeholderTextColor: Theme.mOnSurfaceVariant
+                font.family: Theme.fontFamily
+                font.pointSize: Theme.bodySmallPointSize
+                padding: Theme.spaceS
+                leftPadding: Theme.spaceM
+                rightPadding: Theme.spaceM
+                selectByMouse: true
+                selectionColor: Theme.primaryContainer
+                selectedTextColor: Theme.mOnPrimaryContainer
+                background: Rectangle {
+                    color: Theme.surfaceContainer
+                    radius: Theme.radiusSmall
+                    border.width: sectionInput.activeFocus ? Theme.focusStrokeWidth : 1
+                    border.color: sectionInput.activeFocus ? Theme.focusRingColor : Theme.outline
+                }
+            }
+            TextPasteStatus {
+                objectName: "bookmarkPasteStatus"
+                busy: dialog.pasteBusy
+                failed: dialog.pasteFailed
+            }
+            Label {
+                Layout.fillWidth: true
+                objectName: "bookmarkProblem"
+                visible: dialog.problem.length > 0
+                text: dialog.problem === "duplicate" ? qsTr("This group already contains this location.")
+                      : dialog.problem === "label" ? qsTr("Invalid name or group. Use up to 256 bytes without control characters.")
+                      : dialog.problem === "limit" ? qsTr("The limit of 500 bookmarks has been reached.")
+                      : qsTr("Could not save the bookmark. Check write access and try again.")
+                wrapMode: Text.Wrap
+                color: Theme.error
+                Accessible.role: Accessible.AlertMessage
+            }
+            Label {
+                objectName: "editorWriteStatus"
+                Layout.fillWidth: true
+                visible: dialog.submitted && dialog.places.busy
+                text: dialog.places.editStopping ? qsTranslate("CopyDialog", "Cancelling…") :
+                                                   qsTranslate("PlacesSidebar", "Updating places…")
+                color: Theme.mOnSurfaceVariant
+                wrapMode: Text.Wrap
+                Accessible.role: Accessible.AlertMessage
+            }
+            Label {
+                visible: details.checked
+                objectName: "bookmarkLocation"
+                Layout.fillWidth: true
+                text: dialog.targetUri
+                elide: Text.ElideMiddle
+                textFormat: Text.PlainText
+                color: Theme.mOnSurfaceVariant
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                ToolbarButton {
+                    id: details
+                    objectName: "bookmarkDetails"
+                    text: qsTranslate("CopyReportDialog", "Details")
+                    symbol: "info"
+                    compact: true
+                    checkable: true
+                }
+                ToolbarButton {
+                    id: copyBinding
+                    onClicked: dialog.submit(true)
+                    visible: !!dialog.current && sectionInput.text.trim() !== (dialog.current?.section || "")
+                    enabled: !dialog.places.busy
+                    objectName: "copyBinding"
+                    text: qsTr("Also add to group")
+                    symbol: "add"
+                    compact: dialog.width < Theme.scaled(520)
+                }
+                Item {
+                    Layout.fillWidth: true
+                }
+                ToolbarButton {
+                    onClicked: dialog.submitted && dialog.places.busy ? dialog.places.cancelBookmarkEdit(
+                                                                            ) : dialog.close()
+                    objectName: "cancelEditorWrite"
+                    text: dialog.submitted ? qsTr("Cancel") : qsTranslate("PropertiesDialog", "Close")
+                    symbol: "close"
+                    compact: dialog.width < Theme.scaled(440) || copyBinding.visible
+                    enabled: !dialog.places.busy || (dialog.submitted && dialog.places.editingBookmarks
+                                                     && !dialog.places.editStopping)
+                }
+                ToolbarButton {
+                    onClicked: dialog.submit()
+                    objectName: "bookmarkSave"
+                    text: qsTr("Save")
+                    symbol: "check"
+                    compact: dialog.width < Theme.scaled(360)
+                    enabled: !dialog.places.busy && dialog.targetUri.length > 0
+                }
             }
         }
     }
@@ -204,7 +296,7 @@ Dialog {
         autoRepeat: false
         enabled: dialog.visible && dialog.submitted && dialog.places.editingBookmarks
     }
-    // REQ-UX-023: bookmark name and location fields use the product-owned
+    // REQ-UX-023: bookmark name and group fields use the product-owned
     // bounded async clipboard policy.
     FilenamePastePolicy {
         id: bookmarkNamePaste
@@ -212,8 +304,8 @@ Dialog {
         plainText: true
     }
     FilenamePastePolicy {
-        id: bookmarkPathPaste
-        target: path
+        id: bookmarkSectionPaste
+        target: sectionInput
         plainText: true
     }
     Connections {
@@ -229,7 +321,8 @@ Dialog {
         function onBusyChanged() {
             if (dialog.submitted && !dialog.places.busy) {
                 dialog.submitted = false;
-                if (!dialog.places.error.length)
+                dialog.problem = dialog.places.error;
+                if (!dialog.problem.length || dialog.problem === "saved")
                     dialog.close();
             }
         }

@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+# F14: pin, edit, duplicate protection and restart.
+set -euo pipefail
+umask 077
+app=$(realpath "$1")
+base=$(realpath -m "$2")
+mkdir "$base"
+mkdir "$base"/{home,run,cache,config,data,state,storage}
+chmod 1777 "$base/storage"
+export TMPDIR="$base/run"
+python3 -B scripts/view_profile.py "$base/config"
+probe=qa/experience/bookmark.cpp
+cat > "$base/config/hics-fm/bookmarks.toml" <<'MARKS'
+version=1
+[[bookmark]]
+id="absent"
+uri="file:///work/missing"
+label="Offline"
+order=10
+MARKS
+g++ -shared -fPIC -o "$base/probe.so" "$probe" $(pkg-config --cflags --libs Qt6Quick Qt6Test)
+for phase in edit restart readonly limit; do
+    if [[ $phase == limit ]]; then
+        python3 -B - "$base/config/hics-fm/bookmarks.toml" <<'FILL'
+from pathlib import Path
+import sys
+with Path(sys.argv[1]).open("a") as out:
+    for i in range(3, 500):
+        out.write(f'\n[[bookmark]]\nid="extra-{i}"\nlabel="Extra {i}"\nuri="file:///work/offline-{i}"\norder={i*10+10}\n')
+FILL
+        cp "$base/config/hics-fm/bookmarks.toml" "$base/limit.before"
+    fi
+    if [[ $phase == readonly ]]; then
+        chmod 400 "$base/config/hics-fm/bookmarks.lock" "$base/config/hics-fm/bookmarks.toml"
+    fi
+timeout 90 bwrap --die-with-parent --unshare-all --new-session --ro-bind /usr /usr --ro-bind-try /var/cache/fontconfig /var/cache/fontconfig \
+    --symlink usr/lib /lib --symlink usr/lib /lib64 --ro-bind /etc /etc --proc /proc --dev /dev \
+    --ro-bind "$app" /app --ro-bind "$(dirname "$app")/hics-fm-preview" /hics-fm-preview \
+    --ro-bind "$base/probe.so" /probe.so --bind "$base" /work \
+    --bind "$base/storage" /var/tmp --bind "$base/storage" /tmp --chdir /work/home \
+    /usr/bin/env -i HOME=/work/home XDG_STATE_HOME=/work/state \
+    XDG_CACHE_HOME=/work/cache XDG_CONFIG_HOME=/work/config XDG_DATA_HOME=/work/data XDG_RUNTIME_DIR=/work/run TMPDIR=/work/run \
+    PATH=/usr/bin LANG=ru_RU.UTF-8 QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software LD_PRELOAD=/probe.so BOOKMARK_PHASE="$phase" /app \
+    >"$base/$phase.log" 2>&1 || { tail -30 "$base/$phase.log" >&2; exit 1; }
+if grep -E 'hics-fm-qml:|Ambiguous shortcut' "$base/$phase.log" >&2; then
+    exit 1
+fi
+grep "^PASS bookmarks" "$base/$phase.log"
+if [[ $phase == readonly ]]; then
+    grep -F "cause=PermissionDenied" "$base/$phase.log"
+    chmod 600 "$base/config/hics-fm/bookmarks.lock" "$base/config/hics-fm/bookmarks.toml"
+fi
+if [[ $phase == limit ]]; then
+    cmp "$base/limit.before" "$base/config/hics-fm/bookmarks.toml"
+    continue
+fi
+python3 -B - "$base/config/hics-fm/bookmarks.toml" <<'PYTHON'
+import sys
+import tomllib
+from pathlib import Path
+rows = tomllib.loads(Path(sys.argv[1]).read_text())["bookmark"]
+expected = [("Offline", "file:///work/missing", ""),
+            ("Personal", "file:///work/home", ""),
+            ("Project", "file:///work/home", "Work")]
+if [(r["label"], r["uri"], r.get("section", "")) for r in rows] != expected:
+    raise SystemExit("unexpected stored bindings")
+if len(set(r["id"] for r in rows)) != 3:
+    raise SystemExit("duplicate identity")
+PYTHON
+done

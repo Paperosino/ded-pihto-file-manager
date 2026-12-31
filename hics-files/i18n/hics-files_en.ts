@@ -5766,10 +5766,6 @@ Details: %2</translation>
             <translation>Automatic updates are unavailable. Use Refresh places.</translation>
         </message>
         <message>
-            <source>Bookmark</source>
-            <translation>Bookmark</translation>
-        </message>
-        <message>
             <source>Bookmarks</source>
             <translation>Bookmarks</translation>
         </message>
@@ -5862,16 +5858,58 @@ Details: %2</translation>
     <context>
         <name>BookmarkEditor</name>
         <message>
+            <source>Also add to group</source>
+            <translation>Also add to group</translation>
+        </message>
+        <message>
+            <source>Could not save the bookmark. Check write access and try again.</source>
+            <translation>Could not save the bookmark. Check write access and try again.</translation>
+        </message>
+        <message>
+            <source>The limit of 500 bookmarks has been reached.</source>
+            <translation>The limit of 500 bookmarks has been reached.</translation>
+        </message>
+        <message>
+            <source>Invalid name or group. Use up to 256 bytes without control characters.</source>
+            <translation>Invalid name or group. Use up to 256 bytes without control characters.</translation>
+        </message>
+        <message>
+            <source>This group already contains this location.</source>
+            <translation>This group already contains this location.</translation>
+        </message>
+        <message>
+            <source>Group</source>
+            <translation>Group</translation>
+        </message>
+        <message>
+            <source>Undo</source>
+            <translation>Undo</translation>
+        </message>
+        <message>
+            <source>Show</source>
+            <translation>Show</translation>
+        </message>
+        <message>
+            <source>Already in %1</source>
+            <extracomment>%1 is the user-defined bookmark group name.</extracomment>
+            <translation>Already in %1</translation>
+        </message>
+        <message>
+            <source>Unavailable · %1</source>
+            <extracomment>%1 is the user-defined bookmark group name.</extracomment>
+            <translation>Unavailable · %1</translation>
+        </message>
+        <message>
+            <source>Edit bookmark</source>
+            <translation>Edit bookmark</translation>
+        </message>
+        <message>
+            <source>Bookmark added</source>
+            <translation>Bookmark added</translation>
+        </message>
+        <message>
             <source>Add bookmark</source>
             <translation>Add bookmark</translation>
-        </message>
-        <message>
-            <source>Bookmark</source>
-            <translation>Bookmark</translation>
-        </message>
-        <message>
-            <source>Bookmark location</source>
-            <translation>Bookmark location</translation>
         </message>
         <message>
             <source>Bookmark name</source>
@@ -5882,20 +5920,8 @@ Details: %2</translation>
             <translation>Cancel</translation>
         </message>
         <message>
-            <source>Could not save the bookmark. Check its name and location, or retry after checking bookmarks.toml. The previous bookmarks are kept.</source>
-            <translation>Could not save the bookmark. Check its name and location, or retry after checking bookmarks.toml. The previous bookmarks are kept.</translation>
-        </message>
-        <message>
-            <source>Location</source>
-            <translation>Location</translation>
-        </message>
-        <message>
             <source>Name</source>
             <translation>Name</translation>
-        </message>
-        <message>
-            <source>Rename bookmark</source>
-            <translation>Rename bookmark</translation>
         </message>
         <message>
             <source>Save</source>

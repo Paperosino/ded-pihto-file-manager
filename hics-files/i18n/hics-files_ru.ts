@@ -5801,10 +5801,6 @@ Details: %2</source>
             <translation>Автоматическое обновление недоступно. Нажмите «Обновить места».</translation>
         </message>
         <message>
-            <source>Bookmark</source>
-            <translation>Закладка</translation>
-        </message>
-        <message>
             <source>Bookmarks</source>
             <translation>Закладки</translation>
         </message>
@@ -5897,16 +5893,58 @@ Details: %2</source>
     <context>
         <name>BookmarkEditor</name>
         <message>
+            <source>Also add to group</source>
+            <translation>Также добавить в группу</translation>
+        </message>
+        <message>
+            <source>Could not save the bookmark. Check write access and try again.</source>
+            <translation>Не удалось сохранить закладку. Проверьте права на запись и повторите попытку.</translation>
+        </message>
+        <message>
+            <source>The limit of 500 bookmarks has been reached.</source>
+            <translation>Достигнут предел в 500 закладок.</translation>
+        </message>
+        <message>
+            <source>Invalid name or group. Use up to 256 bytes without control characters.</source>
+            <translation>Недопустимое имя или группа. До 256 байт без управляющих символов.</translation>
+        </message>
+        <message>
+            <source>This group already contains this location.</source>
+            <translation>В этой группе уже есть закладка на эту папку.</translation>
+        </message>
+        <message>
+            <source>Group</source>
+            <translation>Группа</translation>
+        </message>
+        <message>
+            <source>Undo</source>
+            <translation>Отменить</translation>
+        </message>
+        <message>
+            <source>Show</source>
+            <translation>Показать</translation>
+        </message>
+        <message>
+            <source>Already in %1</source>
+            <extracomment>%1 is the user-defined bookmark group name.</extracomment>
+            <translation>Уже в разделе «%1»</translation>
+        </message>
+        <message>
+            <source>Unavailable · %1</source>
+            <extracomment>%1 is the user-defined bookmark group name.</extracomment>
+            <translation>Недоступно · %1</translation>
+        </message>
+        <message>
+            <source>Edit bookmark</source>
+            <translation>Изменить закладку</translation>
+        </message>
+        <message>
+            <source>Bookmark added</source>
+            <translation>Закладка добавлена</translation>
+        </message>
+        <message>
             <source>Add bookmark</source>
             <translation>Добавить закладку</translation>
-        </message>
-        <message>
-            <source>Bookmark</source>
-            <translation>Закладка</translation>
-        </message>
-        <message>
-            <source>Bookmark location</source>
-            <translation>Расположение закладки</translation>
         </message>
         <message>
             <source>Bookmark name</source>
@@ -5917,20 +5955,8 @@ Details: %2</source>
             <translation>Отмена</translation>
         </message>
         <message>
-            <source>Could not save the bookmark. Check its name and location, or retry after checking bookmarks.toml. The previous bookmarks are kept.</source>
-            <translation>Не удалось сохранить закладку. Проверьте имя и расположение или файл bookmarks.toml и повторите попытку. Прежние закладки сохранены.</translation>
-        </message>
-        <message>
-            <source>Location</source>
-            <translation>Расположение</translation>
-        </message>
-        <message>
             <source>Name</source>
             <translation>Имя</translation>
-        </message>
-        <message>
-            <source>Rename bookmark</source>
-            <translation>Переименовать закладку</translation>
         </message>
         <message>
             <source>Save</source>

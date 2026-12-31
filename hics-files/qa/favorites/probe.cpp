@@ -67,6 +67,11 @@ static void run() {
             const bool inside = folder->property("location").toString() == archive
                 && folder->property("error").toString().isEmpty() && folder->property("totalCount").toInt() == 1;
             if (phase == "write") {
+                if ((step == 2 || step == 5) && item("bookmarkName")) {
+                    if (item("bookmarkName")->hasActiveFocus())
+                        QTest::keyClick(w, Qt::Key_Escape);
+                    return;
+                }
                 if (step == 1 && click("pinCurrentFavorite")) ++step;
                 else if (step == 2 && !place(QUrl::fromLocalFile(qEnvironmentVariable("HOME")).toString(QUrl::FullyEncoded)).isEmpty()) {
                     QTest::keyClick(w, Qt::Key_L, Qt::ControlModifier);

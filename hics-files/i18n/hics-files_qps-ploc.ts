@@ -5801,10 +5801,6 @@ Details: %2</source>
             <translation>Ĥíĉš Fíĺéš: Áúţómáţíĉ úṕđáţéš áŕé úńáṽáíĺáƀĺé. Úšé Ŕéƒŕéšĥ ṕĺáĉéš.··················</translation>
         </message>
         <message>
-            <source>Bookmark</source>
-            <translation>Ĥíĉš Fíĺéš: Ɓóóķmáŕķ··</translation>
-        </message>
-        <message>
             <source>Bookmarks</source>
             <translation>Ĥíĉš Fíĺéš: Ɓóóķmáŕķš···</translation>
         </message>
@@ -5897,16 +5893,58 @@ Details: %2</source>
     <context>
         <name>BookmarkEditor</name>
         <message>
+            <source>Also add to group</source>
+            <translation>Ĥíĉš Fíĺéš: Áĺšó áđđ ţó ĝŕóúṕ·····</translation>
+        </message>
+        <message>
+            <source>Could not save the bookmark. Check write access and try again.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóúĺđ ńóţ šáṽé ţĥé ƀóóķmáŕķ. Ĉĥéĉķ ŵŕíţé áĉĉéšš áńđ ţŕý áĝáíń.·····················</translation>
+        </message>
+        <message>
+            <source>The limit of 500 bookmarks has been reached.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé ĺímíţ óƒ 500 ƀóóķmáŕķš ĥáš ƀééń ŕéáĉĥéđ.···············</translation>
+        </message>
+        <message>
+            <source>Invalid name or group. Use up to 256 bytes without control characters.</source>
+            <translation>Ĥíĉš Fíĺéš: Íńṽáĺíđ ńámé óŕ ĝŕóúṕ. Úšé úṕ ţó 256 ƀýţéš ŵíţĥóúţ ĉóńţŕóĺ ĉĥáŕáĉţéŕš.························</translation>
+        </message>
+        <message>
+            <source>This group already contains this location.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥíš ĝŕóúṕ áĺŕéáđý ĉóńţáíńš ţĥíš ĺóĉáţíóń.··············</translation>
+        </message>
+        <message>
+            <source>Group</source>
+            <translation>Ĥíĉš Fíĺéš: Ĝŕóúṕ·</translation>
+        </message>
+        <message>
+            <source>Undo</source>
+            <translation>Ĥíĉš Fíĺéš: Úńđó·</translation>
+        </message>
+        <message>
+            <source>Show</source>
+            <translation>Ĥíĉš Fíĺéš: Šĥóŵ·</translation>
+        </message>
+        <message>
+            <source>Already in %1</source>
+            <extracomment>%1 is the user-defined bookmark group name.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Áĺŕéáđý íń %1····</translation>
+        </message>
+        <message>
+            <source>Unavailable · %1</source>
+            <extracomment>%1 is the user-defined bookmark group name.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Úńáṽáíĺáƀĺé · %1·····</translation>
+        </message>
+        <message>
+            <source>Edit bookmark</source>
+            <translation>Ĥíĉš Fíĺéš: Éđíţ ƀóóķmáŕķ····</translation>
+        </message>
+        <message>
+            <source>Bookmark added</source>
+            <translation>Ĥíĉš Fíĺéš: Ɓóóķmáŕķ áđđéđ····</translation>
+        </message>
+        <message>
             <source>Add bookmark</source>
             <translation>Ĥíĉš Fíĺéš: Áđđ ƀóóķmáŕķ····</translation>
-        </message>
-        <message>
-            <source>Bookmark</source>
-            <translation>Ĥíĉš Fíĺéš: Ɓóóķmáŕķ··</translation>
-        </message>
-        <message>
-            <source>Bookmark location</source>
-            <translation>Ĥíĉš Fíĺéš: Ɓóóķmáŕķ ĺóĉáţíóń·····</translation>
         </message>
         <message>
             <source>Bookmark name</source>
@@ -5917,20 +5955,8 @@ Details: %2</source>
             <translation>Ĥíĉš Fíĺéš: Ĉáńĉéĺ··</translation>
         </message>
         <message>
-            <source>Could not save the bookmark. Check its name and location, or retry after checking bookmarks.toml. The previous bookmarks are kept.</source>
-            <translation>Ĥíĉš Fíĺéš: Ĉóúĺđ ńóţ šáṽé ţĥé ƀóóķmáŕķ. Ĉĥéĉķ íţš ńámé áńđ ĺóĉáţíóń, óŕ ŕéţŕý áƒţéŕ ĉĥéĉķíńĝ ƀóóķmáŕķš.ţómĺ. Ţĥé ṕŕéṽíóúš ƀóóķmáŕķš áŕé ķéṕţ.·············································</translation>
-        </message>
-        <message>
-            <source>Location</source>
-            <translation>Ĥíĉš Fíĺéš: Ĺóĉáţíóń··</translation>
-        </message>
-        <message>
             <source>Name</source>
             <translation>Ĥíĉš Fíĺéš: Ńámé·</translation>
-        </message>
-        <message>
-            <source>Rename bookmark</source>
-            <translation>Ĥíĉš Fíĺéš: Ŕéńámé ƀóóķmáŕķ·····</translation>
         </message>
         <message>
             <source>Save</source>

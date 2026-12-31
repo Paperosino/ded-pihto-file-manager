@@ -16,6 +16,9 @@ Rectangle {
     property string currentLocation: ""
     property Item returnFocusItem
     property string filterText: ""
+    property string pendingPin: ""
+    property string revealId: ""
+    readonly property string draggedFolder: sidebar.Window.window?.draggedFolderUri ?? ""
     property var sourceRows: []
     property var contextRow: null
     // Drawer must not steal the initiating press before DragHandler activates.
@@ -35,6 +38,7 @@ Rectangle {
     readonly property bool editorOpen: editor.visible
     readonly property bool menuOpen: placeMenu.visible
     readonly property bool searchComposing: search.inputMethodComposing
+    signal revealRequested
     signal storageRequested
     signal recentRequested
     signal trashRequested
@@ -135,7 +139,7 @@ Rectangle {
     function sectionBit(group) {
         if (group === "devices")
             return 16;
-        return group === "tags" ? 8 : group === "places" ? 1 : group === "bookmarks" ? 2 : 4;
+        return group === "tags" ? 8 : group === "places" ? 1 : group.startsWith("bookmarks") ? 2 : 4;
     }
     function collapsed(group) {
         if (group === "tags")
@@ -166,7 +170,7 @@ Rectangle {
             const hits = items.filter(row => !query.length || labelFor(row).toLocaleLowerCase().includes(
                                                  query) || row.uri.toLocaleLowerCase().includes(
                                                  query));
-            if (!hits.length)
+            if (!hits.length && !(group === "bookmarks" && draggedFolder.length && !query.length))
                 return;
             if (!query.length)
                 desired.push({
@@ -229,9 +233,20 @@ Rectangle {
                            bookmarkIndex: -1
                        });
         appendGroup("places", qsTr("Locations"), locations);
-        appendGroup("bookmarks", qsTr("Bookmarks"), sourceRows.filter(row
-                                                                      => row.bookmarkId.length).sort(
-                        (a, b) => a.bookmarkIndex - b.bookmarkIndex));
+        const bookmarks = sourceRows.filter(row => row.bookmarkId.length).sort(
+            (a, b) => a.bookmarkIndex - b.bookmarkIndex);
+        const groups = new Map([["", []]]);
+        for (const mark of bookmarks) {
+            const section = mark.section || "";
+            if (!groups.has(section))
+                groups.set(section, []);
+            groups.get(section).push(mark);
+        }
+        for (const [section, items] of groups) {
+            const key = section.length ? "bookmarks/" + section : "bookmarks";
+            appendGroup(key, section || qsTr("Bookmarks"),
+                        items.map(row => Object.assign({}, row, {group: key})));
+        }
         appendTags(desired, query);
         // Remove a collapsed run in place. Moving the surviving suffix first
         // would displace every delegate below the section.
@@ -302,9 +317,37 @@ Rectangle {
                 === sidebar.ApplicationWindow.contentItem)
             destinations.forceActiveFocus();
     }
-    function addCurrent() {
-        editor.returnFocusItem = addBookmarkButton;
-        editor.showFor(currentLocation, qsTr("Bookmark"), "");
+    function addCurrent(uri) {
+        if (places.busy || !uri.length)
+            return;
+        editor.returnFocusItem = destinations;
+        const row = sourceRows.find(item => item.uri === uri && item.bookmarkId);
+        if (row) {
+            editor.showFor(row.uri, row.label, row.bookmarkId);
+            return;
+        }
+        pendingPin = uri;
+        places.pinFavorite(uri);
+        if (!places.busy)
+            pendingPin = "";
+    }
+    function finishPin() {
+        const uri = pendingPin;
+        pendingPin = "";
+        const row = sourceRows.find(item => item.uri === uri && item.bookmarkId);
+        if (row)
+            editor.showFor(uri, row.label, row.bookmarkId, !places.error.length);
+        else if (places.error.length)
+            editor.showFor(uri, places.bookmarkTitle(uri), "");
+    }
+    function revealBookmark() {
+        const index = positionOf(revealId);
+        if (index < 0)
+            return;
+        revealId = "";
+        destinations.currentIndex = index;
+        destinations.positionViewAtIndex(index, ListView.Contain);
+        destinations.forceActiveFocus();
     }
     function rename(row) {
         if (row && row.bookmarkId.length) {
@@ -362,6 +405,7 @@ Rectangle {
                                                                                               destinations.currentIndex) :
                                                                                           null;
     }
+    onDraggedFolderChanged: Qt.callLater(reconcile)
     onVisibleChanged: if (!visible) {
                           cancelReorder();
                           cancelPaste();
@@ -415,9 +459,16 @@ Rectangle {
             sidebar.cancelReorder();
             sidebar.updateRows();
         }
+        function onBookmarkEditCancelled() {
+            sidebar.pendingPin = "";
+        }
         function onBusyChanged() {
             if (sidebar.places.busy)
                 sidebar.cancelReorder();
+            else if (sidebar.pendingPin.length)
+                sidebar.finishPin();
+            else if (sidebar.revealId.length)
+                Qt.callLater(sidebar.revealBookmark);
         }
         target: sidebar.places
     }
@@ -427,6 +478,15 @@ Rectangle {
     }
     BookmarkEditor {
         id: editor
+        onReveal: id => {
+            sidebar.revealRequested();
+            search.clear();
+            sidebar.revealId = id;
+            if (sidebar.collapsed("bookmarks"))
+                sidebar.toggle("bookmarks");
+            else
+                Qt.callLater(sidebar.revealBookmark);
+        }
         places: sidebar.places
     }
     HicsMenu {
@@ -524,16 +584,6 @@ Rectangle {
                     color: Theme.mOnSurface
                     font.bold: true
                     elide: Text.ElideRight
-                }
-                ToolbarButton {
-                    id: addBookmarkButton
-                    onClicked: sidebar.addCurrent()
-                    objectName: "addBookmarkButton"
-                    text: qsTr("Add bookmark")
-                    symbol: "bookmark_add"
-                    compact: true
-                    enabled: sidebar.places.ready && !sidebar.places.busy
-                             && sidebar.currentLocation.length > 0
                 }
                 ToolbarButton {
                     onClicked: sidebar.places.importBookmarks()
@@ -644,7 +694,8 @@ Rectangle {
         }
         Label {
             Layout.fillWidth: true
-            visible: sidebar.places.error.length > 0
+            visible: !editor.visible && sidebar.places.error.length > 0
+                     && !["duplicate", "limit", "label"].includes(sidebar.places.error)
             text: sidebar.places.error === "saved" ? qsTr(
                                                          "Could not load saved searches. Check searches.toml and refresh.") :
                                                      sidebar.places.error === "import" ? qsTr(
@@ -867,6 +918,30 @@ Rectangle {
                 width: ListView.view.width
                 height: button.implicitHeight
                 z: sidebar.draggedId === model.bookmarkId && sidebar.draggedId.length ? 2 : 0
+                // Only the internal single-directory offer may pin. Never grant Move.
+                DropArea {
+                    id: pinDrop
+                    onEntered: drag => drag.accepted = !!(drag.supportedActions & Qt.CopyAction)
+                    onDropped: drop => {
+                        const uri = sidebar.draggedFolder;
+                        if (!uri.length || !(drop.supportedActions & Qt.CopyAction))
+                            return;
+                        drop.accept(Qt.CopyAction);
+                        sidebar.addCurrent(uri);
+                    }
+                    objectName: enabled ? "bookmarkHeaderDrop" : ""
+                    anchors.fill: parent
+                    z: 5
+                    enabled: destination.model.kind === "section" && destination.model.group === "bookmarks"
+                             && sidebar.draggedFolder.length > 0 && !places.busy
+                    Rectangle {
+                        anchors.fill: parent
+                        visible: pinDrop.containsDrag
+                        color: "transparent"
+                        border.color: Theme.primary
+                        radius: height / 2
+                    }
+                }
                 FileDrop {
                     objectName: "placeDrop-" + (destination.model.bookmarkId
                                                 || destination.model.id)

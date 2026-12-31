@@ -4260,9 +4260,9 @@ FocusScope {
         }
         const pinned = selected ? directoryModel.selectedSourcesJson() :
                                   directoryModel.sourcesSnapshotForRows(JSON.stringify([index]));
-        offerFileDrag(uri, urls, pinned);
+        offerFileDrag(uri, urls, pinned, urls.length === 1 && directoryModel.isDirectoryRow(index));
     }
-    function offerFileDrag(uri, urls, pinned = "") {
+    function offerFileDrag(uri, urls, pinned = "", singleFolder = false) {
         const owner = root.Window.window;
         if (!owner || owner.draggingUris)
             return;
@@ -4274,12 +4274,14 @@ FocusScope {
         owner.dragWriteLocation = owner.dragWriteOwner?.location ?? "";
         owner.draggingUris = new Set(urls);
         owner.dragSnapshot = pinned;
+        owner.draggedFolderUri = singleFolder && urls[0] === uri ? uri : "";
         try {
             if (!owner.draggingUris.has(uri) || !Format.dragFiles(urls, Theme.primaryContainer,
                                                                   Theme.onPrimaryContainer))
                 transferProblem(qsTr("Cannot drag this selection. Try fewer files."));
         } finally {
             if (owner) {
+                owner.draggedFolderUri = "";
                 owner.draggingUris = null;
                 owner.dragSnapshot = "";
                 owner.dragWriteOwner = null;

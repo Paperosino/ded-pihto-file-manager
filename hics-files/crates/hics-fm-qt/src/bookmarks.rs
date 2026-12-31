@@ -15,10 +15,12 @@ pub(crate) struct Bookmark {
     pub label: String,
     pub icon: String,
     pub order: i64,
+    pub section: String,
 }
 
 pub(crate) enum Change {
     Import,
+    Bind { id: String, uri: String, label: String, section: String },
     Add { uri: String, label: String },
     Rename { id: String, label: String },
     Remove { id: String },
@@ -161,7 +163,11 @@ fn entries(
             return Err(invalid("invalid or duplicate bookmark id"));
         }
         let uri = canonical_uri(&field(table, "uri")?)?;
-        if !uris.insert(uri.clone()) {
+        let section = match table.get("section") {
+            Some(_) => label(&field(table, "section")?)?.to_owned(),
+            None => String::new(),
+        };
+        if !uris.insert((section.clone(), uri.clone())) {
             return Err(invalid("duplicate bookmark URI"));
         }
         let text = field(table, "label")?;
@@ -178,7 +184,7 @@ fn entries(
             .get("order")
             .and_then(Item::as_integer)
             .ok_or_else(|| invalid("invalid bookmark order"))?;
-        rows.push(Bookmark { id, uri, label: text, icon, order });
+        rows.push(Bookmark { id, uri, label: text, icon, order, section });
     }
     check()?;
     rows.sort_by(|a, b| (a.order, &a.id).cmp(&(b.order, &b.id)));
@@ -218,8 +224,11 @@ fn retain_new(
     for (uri, text) in candidates.rows.drain(..) {
         check()?;
         if seen.insert(uri.clone()) {
-            if seen.len() > MAX_BOOKMARKS {
-                return Err(invalid("bookmark limit exceeded"));
+            if rows.len() + unique.len() >= MAX_BOOKMARKS {
+                return Err(io::Error::new(
+                    io::ErrorKind::QuotaExceeded,
+                    "bookmark limit exceeded",
+                ));
             }
             unique.push((uri, text));
         }
@@ -248,6 +257,34 @@ pub(crate) fn change_until(
     let mut tables =
         document.get("bookmark").and_then(Item::as_array_of_tables).cloned().unwrap_or_default();
     let mut notice = None;
+    let explicit = matches!(change, Change::Bind { .. });
+    let mut section = String::new();
+    let change = match change {
+        Change::Bind { id, uri, label: text, section: group } => {
+            let checked = |s: &str| {
+                label(s)
+                    .map(str::to_owned)
+                    .map_err(|e| io::Error::new(io::ErrorKind::InvalidInput, e))
+            };
+            let text = checked(&text)?;
+            if !group.trim().is_empty() {
+                section = checked(&group)?;
+            }
+            let uri = canonical_uri(&uri)?;
+            if rows.iter().any(|r| r.uri == uri && r.section == section && r.id != id) {
+                return Err(io::Error::new(io::ErrorKind::AlreadyExists, "bookmark in section"));
+            }
+            if id.is_empty() {
+                Change::Add { uri, label: text }
+            } else {
+                if !rows.iter().any(|r| r.id == id && r.uri == uri) {
+                    return Err(invalid("bookmark target changed"));
+                }
+                Change::Bind { id, uri, label: text, section: group }
+            }
+        },
+        other => other,
+    };
     match change {
         Change::Import | Change::Add { .. } => {
             let importing = matches!(change, Change::Import);
@@ -260,7 +297,16 @@ pub(crate) fn change_until(
                 import::read(parent.parent().ok_or_else(|| invalid("missing config root"))?, check)?
             };
             let original = candidates.rows.len();
-            retain_new(&rows, &mut candidates, check)?;
+            // Imports and implicit quick pins never duplicate a target. Explicit
+            // named bindings have already checked the (section, URI) pair.
+            if !explicit {
+                retain_new(&rows, &mut candidates, check)?;
+            } else if rows.len() >= MAX_BOOKMARKS {
+                return Err(io::Error::new(
+                    io::ErrorKind::QuotaExceeded,
+                    "bookmark limit exceeded",
+                ));
+            }
             let added = candidates.rows.len();
             if importing {
                 notice = Some(format!("{added},{},{}", original - added, candidates.skipped));
@@ -268,7 +314,10 @@ pub(crate) fn change_until(
                     return Ok(notice);
                 }
             } else if added == 0 {
-                return Err(invalid("bookmark already exists"));
+                return Err(io::Error::new(
+                    io::ErrorKind::AlreadyExists,
+                    "bookmark already exists",
+                ));
             }
             let mut order = rows.last().map_or(0, |row| row.order);
             if order.checked_add(i64::try_from(added).map_err(io::Error::other)? * 10).is_none() {
@@ -293,17 +342,28 @@ pub(crate) fn change_until(
                 table.insert("uri", value(uri));
                 table.insert("label", value(text));
                 table.insert("icon", value("folder"));
+                if !section.is_empty() {
+                    table.insert("section", value(&section));
+                }
                 order += 10;
                 table.insert("order", value(order));
                 tables.push(table);
             }
         },
-        Change::Rename { id, label: text } => {
+        Change::Bind { ref id, label: ref text, .. }
+        | Change::Rename { ref id, label: ref text } => {
             let table = tables
                 .iter_mut()
                 .find(|t| t.get("id").and_then(Item::as_str) == Some(id.as_str()))
                 .ok_or_else(|| invalid("bookmark no longer exists"))?;
-            table.insert("label", value(label(&text)?));
+            table.insert("label", value(label(text)?));
+            if matches!(change, Change::Bind { .. }) {
+                if section.is_empty() {
+                    table.remove("section");
+                } else {
+                    table.insert("section", value(section));
+                }
+            }
         },
         Change::Remove { id } => {
             let index = tables
@@ -475,6 +535,40 @@ mod tests {
             assert_eq!(fs::read(&path)?, initial);
         }
         change(&path, add())?;
+        assert_eq!(load(&path)?.len(), 1);
+        Ok(())
+    }
+
+    #[test]
+    fn explicit_sections_keep_offline_names_and_reject_duplicate_moves() -> io::Result<()> {
+        let root = tempfile::tempdir()?;
+        let path = root.path().join("bookmarks.toml");
+        let bind = |id: &str, section: &str, name: &str| Change::Bind {
+            id: id.into(),
+            uri: "/offline".into(),
+            label: name.into(),
+            section: section.into(),
+        };
+        change(&path, bind("", "", "Initial"))?;
+        change(&path, bind("", " Work ", "Project"))?;
+        let before = fs::read(&path)?;
+        let rows = load(&path)?;
+        assert_eq!(rows.len(), 2);
+        let id = &rows[1].id;
+        for attempt in [bind("", "Work", "Duplicate"), bind(id, "", "Collision")] {
+            assert_eq!(
+                change(&path, attempt).err().map(|e| e.kind()),
+                Some(io::ErrorKind::AlreadyExists)
+            );
+            assert_eq!(fs::read(&path)?, before);
+        }
+        change(&path, bind(id, "Home", "Personal"))?;
+        let after = load(&path)?;
+        assert_eq!(after[0].label, "Initial");
+        assert_eq!(after[1].section, "Home");
+        assert_eq!(after[1].label, "Personal");
+        assert_eq!(after[1].id, *id);
+        change(&path, Change::Remove { id: id.clone() })?;
         assert_eq!(load(&path)?.len(), 1);
         Ok(())
     }
