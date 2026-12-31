@@ -17,6 +17,19 @@ Item {
     property int fallback: MotionMorph.LocalFade
     property int contentMode: MotionMorph.Surface
     property point cornerProfile: Qt.point(8, 24)
+    property vector4d sourceRadii: uniformRadii(cornerProfile.x)
+    property vector4d targetRadii: uniformRadii(cornerProfile.y)
+    property rect sourceMask: Qt.rect(0, 0, 1, 1)
+    property rect targetMask: Qt.rect(0, 0, 1, 1)
+    readonly property vector4d radii: Qt.vector4d(mix(sourceRadii.x, targetRadii.x),
+        mix(sourceRadii.y, targetRadii.y), mix(sourceRadii.z, targetRadii.z),
+        mix(sourceRadii.w, targetRadii.w))
+    readonly property rect maskRect: Qt.rect(mix(sourceMask.x, targetMask.x),
+        mix(sourceMask.y, targetMask.y), mix(sourceMask.width, targetMask.width),
+        mix(sourceMask.height, targetMask.height))
+    function uniformRadii(r: real): vector4d { return Qt.vector4d(r, r, r, r) }
+    function mix(a: real, b: real): real { return a + (b - a) * phase.value }
+
     property color surfaceColor: "#675080"
     property Component content: null
     property alias image: raster.image
@@ -100,7 +113,10 @@ Item {
         y: box.y
         width: box.width
         height: box.height
-        radius: morph.radius
+        topLeftRadius: morph.radii.x
+        topRightRadius: morph.radii.y
+        bottomRightRadius: morph.radii.z
+        bottomLeftRadius: morph.radii.w
         color: raster.visible ? "transparent" : morph.surfaceColor
         visible: morph.running && morph.host === stateData.owner && morph.motionKey.length > 0
         opacity: stateData.local ? phase.value : 1
@@ -109,7 +125,10 @@ Item {
         MotionMorphImage {
             id: raster
             anchors.fill: parent
-            visible: ready && morph.contentMode !== MotionMorph.Surface
+            drawImage: morph.contentMode !== MotionMorph.Surface
+            visible: (ready && drawImage) || maskRect !== Qt.rect(0, 0, 1, 1)
+            maskRect: morph.maskRect
+            radii: morph.radii
             background: morph.surfaceColor
             radius: morph.radius
             cover: morph.contentMode === MotionMorph.Cover

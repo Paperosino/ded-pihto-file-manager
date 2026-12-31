@@ -70,6 +70,32 @@ static bool matches(const QImage &frame, double scale, bool target, bool cover, 
     return differences == 0;
 }
 
+// A separate geometric oracle samples the silhouette during the spring.
+// Ignore only the antialias fringe and rounding of the backing texture.
+static bool silhouette(const QImage &frame, double scale, double u, QRectF measured) {
+    const QRectF box(24+104*u,20+84*u,80+240*u,80+40*u);
+    if (std::abs(box.width()-measured.width()) > .01 || std::abs(box.height()-measured.height()) > .01
+        || QLineF(box.center(),measured.center()).length() > .01)
+        return false;
+    const auto mask = box.adjusted(.1*u*box.width(), 0, 0, 0);
+    const double corners[] = {32*u, 8+16*u, 16-8*u, 24-24*u};
+    int bad = 0;
+    for (int y=0;y<frame.height();++y) {
+        for (int x=0;x<frame.width();++x) {
+            const auto v = QPointF((x+.5)/scale,(y+.5)/scale) - mask.center();
+            const auto radius = corners[v.y()<0 ? (v.x()<0 ? 0 : 1) : (v.x()<0 ? 3 : 2)];
+            const auto dx = std::abs(v.x()) - mask.width()/2 + radius;
+            const auto dy = std::abs(v.y()) - mask.height()/2 + radius;
+            const auto distance = std::hypot(std::max(dx,0.),std::max(dy,0.))
+                + std::min(0.,std::max(dx,dy)) - radius;
+            if (std::abs(distance)*scale > 1.5 && (distance > 0) != (frame.pixel(x,y) == 0xff101020))
+                ++bad;
+        }
+    }
+    qInfo() << "silhouette" << scale << u << measured << "mismatch" << bad;
+    return bad == 0;
+}
+
 int main(int argc, char **argv) {
     QGuiApplication app(argc, argv);
     qmlRegisterType<FrozenHost>("Test.Clock",1,0,"FrozenHost");
@@ -87,6 +113,8 @@ int main(int argc, char **argv) {
             visible: true; width: 480; height: 260; color: "#101020"
             property bool showing: false
             property bool cover: true
+            property bool asymmetric: false
+            readonly property rect currentBox: morph.windowRect
             property alias image: morph.image
             readonly property bool moving: morph.running
             FrozenHost {
@@ -99,6 +127,9 @@ int main(int argc, char **argv) {
                     host: host; sourceItem: tile; targetItem: preview
                     motionKey: "test/preview/A/1"
                     cornerProfile: Qt.point(12,32)
+                    sourceRadii: win.asymmetric ? Qt.vector4d(0,8,16,24) : uniformRadii(cornerProfile.x)
+                    targetRadii: win.asymmetric ? Qt.vector4d(32,24,8,0) : uniformRadii(cornerProfile.y)
+                    targetMask: win.asymmetric ? Qt.rect(0.1,0,0.9,1) : Qt.rect(0,0,1,1)
                     surfaceColor: "#428064"
                     contentMode: win.cover ? MotionMorph.Cover : MotionMorph.Contain
                     expanded: win.showing
@@ -151,6 +182,27 @@ int main(int argc, char **argv) {
             if (win->property("moving").toBool())
                 return 4;
         }
+    }
+    win->setProperty("asymmetric", true);
+    for (bool opening : {true,false}) {
+        win->setProperty("showing",opening);
+        double previous = opening ? 1 : 320./120.;
+        for (int step=1;step<=3;++step) {
+            host->at += std::chrono::milliseconds(40);
+            QMetaObject::invokeMethod(win,"afterAnimating");
+            const auto frame = win->grabWindow();
+            if (argc > 3)
+                frame.save(QString::fromLocal8Bit(argv[3]) + QString::number(index++) + ".png");
+            const auto box = win->property("currentBox").toRectF();
+            const double ratio = box.width()/box.height();
+            const double residual = (1+step)*std::exp(-double(step));
+            if (!(ratio > 1 && ratio < 320./120.) || (opening ? ratio <= previous : ratio >= previous)
+                || !silhouette(frame,dpr,opening ? 1-residual : residual,box))
+                ok = false;
+            previous = ratio;
+        }
+        host->at += std::chrono::seconds(1);
+        QMetaObject::invokeMethod(win,"afterAnimating");
     }
     return !ok || warned;
 }
