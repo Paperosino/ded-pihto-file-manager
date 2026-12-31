@@ -65,6 +65,7 @@ ChecksumDialog 1.0 ChecksumDialog.qml
 DiskUsage 1.0 DiskUsage.qml
 
 BatchRenameDialog 1.0 BatchRenameDialog.qml
+NameReview 1.0 NameReview.qml
 SearchDialog 1.0 SearchDialog.qml
 SmartFolders 1.0 SmartFolders.qml
 CommandPalette 1.0 CommandPalette.qml

@@ -12,7 +12,9 @@ python3 -B scripts/view_profile.py "$base/config"
 case "$4" in 100|125|150) echo -e "\n[a11y]\nui_scale = $4" >> "$base/config/hics-fm/config.toml" ;; *) exit 2 ;; esac
 probe=qa/experience/footer.cpp
 options=()
-if [[ $3 == sizes ]]; then
+if [[ $3 == names ]]; then
+    for name in Readme README "a:b" NUL.txt plain; do printf "%s" "$name" >"$base/home/$name"; done
+elif [[ $3 == sizes ]]; then
     mkdir "$base/home/folder"
     truncate -s 987654 "$base/home/folder/nested"
     touch "$base/home/zero"

@@ -9939,4 +9939,54 @@ Changed: %2. Errors: %3.</translation>
             <translation>Apply and copy</translation>
         </message>
     </context>
+    <context>
+        <name>NameReview</name>
+        <message>
+            <source>Case or spelling</source>
+            <translation>Case or spelling</translation>
+        </message>
+        <message>
+            <source>Length</source>
+            <translation>Length</translation>
+        </message>
+        <message>
+            <source>Restricted name</source>
+            <translation>Restricted name</translation>
+        </message>
+        <message>
+            <source>Encoding</source>
+            <translation>Encoding</translation>
+        </message>
+        <message>
+            <source>Checking names…</source>
+            <translation>Checking names…</translation>
+        </message>
+        <message>
+            <source>Could not check names. The receiving system may reject them.</source>
+            <translation>Could not check names. The receiving system may reject them.</translation>
+        </message>
+        <message>
+            <source>Target rules may vary. Names at risk: %1. No automatic changes.</source>
+            <extracomment>%1 is the number of selected names at risk.</extracomment>
+            <translation>Target rules may vary. Names at risk: %1. No automatic changes.</translation>
+        </message>
+        <message>
+            <source>Names at risk: %1. No automatic changes.</source>
+            <extracomment>%1 is the number of selected names at risk.</extracomment>
+            <translation>Names at risk: %1. No automatic changes.</translation>
+        </message>
+        <message>
+            <source>%1 — %2</source>
+            <extracomment>%1 is a filename, %2 lists portability risks.</extracomment>
+            <translation>%1 — %2</translation>
+        </message>
+        <message>
+            <source>First 100 shown. Save the map for all entries.</source>
+            <translation>First 100 shown. Save the map for all entries.</translation>
+        </message>
+        <message>
+            <source>Save suggested names</source>
+            <translation>Save suggested names</translation>
+        </message>
+    </context>
 </TS>

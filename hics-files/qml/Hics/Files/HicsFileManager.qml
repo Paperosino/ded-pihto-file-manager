@@ -4537,6 +4537,7 @@ ApplicationWindow {
     }
     Dialog {
         id: tarDialog
+        property bool checkZip: false
         property bool stopping: false
         property var owner: null
         property string sources: ""
@@ -4586,12 +4587,14 @@ ApplicationWindow {
                                                                                    ? 1 - target :
                                                                                      target]) :
                              names[0] + (encrypted ? ".zip" : ".tar");
+            checkZip = useAes || (add && names[target].toLowerCase().endsWith(".zip"))
+            zipReview.inspect(checkZip ? snapshot : "", add ? "zip-add-" + target : "zip")
             open();
         }
         onOpened: (encrypted ? aesPassword : tarCancel).forceActiveFocus()
         onClosed: window.activeFileView.forceActiveFocus()
         function submit() {
-            if (running || !validSecret || !opened)
+            if (running || !validSecret || !opened || (checkZip && !zipReview.ready))
                 return;
             if (adding) {
                 running = !!owner && owner === window.folder && owner.addToArchive(sources);
@@ -4654,6 +4657,11 @@ ApplicationWindow {
                 wrapMode: Text.Wrap
                 color: Theme.onSurfaceVariant
             }
+            NameReview {
+                id: zipReview
+                Layout.fillWidth: true
+                visible: tarDialog.checkZip
+            }
             ArchiveSecret {
                 id: aesPassword
                 objectName: "aesPassword"
@@ -4690,7 +4698,7 @@ ApplicationWindow {
                 }
                 ToolbarButton {
                     onClicked: tarDialog.submit()
-                    enabled: tarDialog.validSecret
+                    enabled: tarDialog.validSecret && (!tarDialog.checkZip || zipReview.ready)
                     objectName: "tarConfirm"
                     text: tarDialog.adding ? qsTr("Add file") : qsTr("Create")
                     symbol: "check"

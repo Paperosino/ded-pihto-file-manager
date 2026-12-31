@@ -9986,4 +9986,54 @@ Changed: %2. Errors: %3.</source>
             <translation>Ĥíĉš Fíĺéš: Áṕṕĺý áńđ ĉóṕý····</translation>
         </message>
     </context>
+    <context>
+        <name>NameReview</name>
+        <message>
+            <source>Case or spelling</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉášé óŕ šṕéĺĺíńĝ·····</translation>
+        </message>
+        <message>
+            <source>Length</source>
+            <translation>Ĥíĉš Fíĺéš: Ĺéńĝţĥ··</translation>
+        </message>
+        <message>
+            <source>Restricted name</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéšţŕíĉţéđ ńámé·····</translation>
+        </message>
+        <message>
+            <source>Encoding</source>
+            <translation>Ĥíĉš Fíĺéš: Éńĉóđíńĝ··</translation>
+        </message>
+        <message>
+            <source>Checking names…</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĥéĉķíńĝ ńáméš…·····</translation>
+        </message>
+        <message>
+            <source>Could not check names. The receiving system may reject them.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóúĺđ ńóţ ĉĥéĉķ ńáméš. Ţĥé ŕéĉéíṽíńĝ šýšţém máý ŕéĵéĉţ ţĥém.·····················</translation>
+        </message>
+        <message>
+            <source>Target rules may vary. Names at risk: %1. No automatic changes.</source>
+            <extracomment>%1 is the number of selected names at risk.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Ţáŕĝéţ ŕúĺéš máý ṽáŕý. Ńáméš áţ ŕíšķ: %1. Ńó áúţómáţíĉ ĉĥáńĝéš.······················</translation>
+        </message>
+        <message>
+            <source>Names at risk: %1. No automatic changes.</source>
+            <extracomment>%1 is the number of selected names at risk.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Ńáméš áţ ŕíšķ: %1. Ńó áúţómáţíĉ ĉĥáńĝéš.··············</translation>
+        </message>
+        <message>
+            <source>%1 — %2</source>
+            <extracomment>%1 is a filename, %2 lists portability risks.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: %1 — %2··</translation>
+        </message>
+        <message>
+            <source>First 100 shown. Save the map for all entries.</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒíŕšţ 100 šĥóŵń. Šáṽé ţĥé máṕ ƒóŕ áĺĺ éńţŕíéš.················</translation>
+        </message>
+        <message>
+            <source>Save suggested names</source>
+            <translation>Ĥíĉš Fíĺéš: Šáṽé šúĝĝéšţéđ ńáméš·······</translation>
+        </message>
+    </context>
 </TS>

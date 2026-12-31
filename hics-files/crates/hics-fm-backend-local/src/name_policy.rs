@@ -1,6 +1,9 @@
 //! Additional filesystem-specific restrictions for user-chosen leaf names.
 //! Generic component checks (slash, NUL, dot entries) belong to EntryName.
-use hics_fm_core::Uri;
+use hics_fm_core::{
+    Uri,
+    portability::{forbidden, reserved},
+};
 use hics_fm_vfs::VfsError;
 use std::{fs::File, io, os::fd::AsRawFd};
 
@@ -34,23 +37,6 @@ impl NamePolicy {
             None
         }
     }
-}
-
-fn reserved(name: &[u8]) -> bool {
-    let stem = name.split(|&b| b == b'.').next().unwrap_or_default().trim_ascii_end();
-    match stem {
-        [_, _, _] => {
-            [b"CON", b"PRN", b"AUX", b"NUL"].iter().any(|key| stem.eq_ignore_ascii_case(*key))
-        },
-        [prefix @ .., b'1'..=b'9'] => {
-            prefix.eq_ignore_ascii_case(b"COM") || prefix.eq_ignore_ascii_case(b"LPT")
-        },
-        _ => false,
-    }
-}
-
-fn forbidden(name: &[u8]) -> bool {
-    name.iter().any(|b| matches!(b, b':' | b'*' | b'?' | b'"' | b'<' | b'>' | b'|' | b'\\'))
 }
 
 pub(crate) fn check(dir: &File, name: &[u8], uri: &Uri) -> Result<(), VfsError> {

@@ -9986,4 +9986,54 @@ Changed: %2. Errors: %3.</source>
             <translation>Применить и копировать</translation>
         </message>
     </context>
+    <context>
+        <name>NameReview</name>
+        <message>
+            <source>Case or spelling</source>
+            <translation>Регистр или написание</translation>
+        </message>
+        <message>
+            <source>Length</source>
+            <translation>Длина</translation>
+        </message>
+        <message>
+            <source>Restricted name</source>
+            <translation>Недопустимое имя</translation>
+        </message>
+        <message>
+            <source>Encoding</source>
+            <translation>Кодировка</translation>
+        </message>
+        <message>
+            <source>Checking names…</source>
+            <translation>Проверка имён…</translation>
+        </message>
+        <message>
+            <source>Could not check names. The receiving system may reject them.</source>
+            <translation>Не удалось проверить имена. Принимающая система может их отклонить.</translation>
+        </message>
+        <message>
+            <source>Target rules may vary. Names at risk: %1. No automatic changes.</source>
+            <extracomment>%1 is the number of selected names at risk.</extracomment>
+            <translation>Правила целевой системы могут отличаться. Имен с риском: %1. Имена не меняются автоматически.</translation>
+        </message>
+        <message>
+            <source>Names at risk: %1. No automatic changes.</source>
+            <extracomment>%1 is the number of selected names at risk.</extracomment>
+            <translation>Имен с риском: %1. Имена не меняются автоматически.</translation>
+        </message>
+        <message>
+            <source>%1 — %2</source>
+            <extracomment>%1 is a filename, %2 lists portability risks.</extracomment>
+            <translation>%1 — %2</translation>
+        </message>
+        <message>
+            <source>First 100 shown. Save the map for all entries.</source>
+            <translation>Показаны первые 100. Сохраните карту для просмотра всех записей.</translation>
+        </message>
+        <message>
+            <source>Save suggested names</source>
+            <translation>Сохранить карту имён</translation>
+        </message>
+    </context>
 </TS>

@@ -31,7 +31,16 @@ mod qobject {
         #[qproperty(bool, report_loading, cxx_name = "reportLoading")]
         #[qproperty(bool, pause_requested, cxx_name = "pauseRequested")]
         #[qproperty(bool, can_undo, cxx_name = "canUndo")]
+        #[qproperty(QString, name_review, cxx_name = "nameReview")]
+        #[qproperty(QString, map_status, cxx_name = "mapStatus")]
+        #[qproperty(bool, saving_map, cxx_name = "savingMap")]
         type CopyJob = super::CopyJobRust;
+        #[qinvokable]
+        #[cxx_name = "reviewNames"]
+        fn review_names(self: Pin<&mut CopyJob>, snapshot: &QString, profile: &QString);
+        #[qinvokable]
+        #[cxx_name = "saveNameMap"]
+        fn save_name_map(self: Pin<&mut CopyJob>);
         #[qinvokable]
         #[cxx_name = "reviewConflicts"]
         fn review_conflicts(self: Pin<&mut CopyJob>, enabled: bool);
@@ -161,6 +170,8 @@ use std::{
 use tokio_util::sync::CancellationToken;
 #[path = "copy_controller.rs"]
 mod controller;
+#[path = "copy_portability.rs"]
+mod portability;
 #[path = "copy_preflight.rs"]
 mod preflight;
 
@@ -168,6 +179,11 @@ mod preflight;
 pub struct CopyJobRust {
     // Exact request that produced a warning, consumed by the next start only.
     space_prompt: Option<SpacePrompt>,
+    name_review: QString,
+    map_status: QString,
+    saving_map: bool,
+    name_map: Option<Arc<Value>>,
+    name_token: CancellationToken,
     update_guard: QString,
     conflict_exceptions: QString,
     hardlink_ready: bool,
@@ -281,6 +297,7 @@ struct ConflictNaming<'a> {
 }
 impl Drop for CopyJobRust {
     fn drop(&mut self) {
+        self.name_token.cancel();
         self.detail_probe.cancel();
         self.table_probe.cancel();
         self.probe.cancel();

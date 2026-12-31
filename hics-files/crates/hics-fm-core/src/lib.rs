@@ -12,6 +12,7 @@ mod keymap;
 mod md5;
 mod meta;
 mod mime_icon;
+pub mod portability;
 mod query;
 mod size_format;
 

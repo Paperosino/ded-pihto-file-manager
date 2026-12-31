@@ -58,6 +58,23 @@ pub(crate) fn save_until(
     directory: &Path,
     cancelled: &dyn Fn() -> bool,
 ) -> io::Result<Saved> {
+    publish(report, directory, cancelled, false)
+}
+
+pub(crate) fn save_name_map(
+    report: &Value,
+    directory: &Path,
+    cancelled: &dyn Fn() -> bool,
+) -> io::Result<Saved> {
+    publish(report, directory, cancelled, true)
+}
+
+fn publish(
+    report: &Value,
+    directory: &Path,
+    cancelled: &dyn Fn() -> bool,
+    name_map: bool,
+) -> io::Result<Saved> {
     checkpoint(cancelled)?;
     match DirBuilder::new().recursive(true).mode(0o700).create(directory) {
         Ok(()) => {},
@@ -88,7 +105,8 @@ pub(crate) fn save_until(
     }
     checkpoint(cancelled)?;
     temporary.as_file().sync_all()?;
-    let path = directory.join("last-copy-report.json");
+    let path =
+        directory.join(if name_map { "last-name-map.json" } else { "last-copy-report.json" });
     // After publication report the actual durability result even if cancellation arrives.
     checkpoint(cancelled)?;
     temporary.persist(&path).map_err(|error| error.error)?;

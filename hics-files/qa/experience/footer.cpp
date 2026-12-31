@@ -1,3 +1,8 @@
+#include <QDir>
+#include <QFile>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QAbstractItemModel>
 #include <QGuiApplication>
 #include <QPointer>
@@ -45,6 +50,7 @@ static void probe(QQuickWindow *w, QQmlEngine *) {
     frame();
     check(label->property("contentHeight").toDouble() > 17, "large text");
   }
+#include "name-review.inc"
 #include "toolbar-overflow.inc"
 #include "footer-sizes.inc"
   bool fixed = qgetenv("FOOTER_MODE") == "fixed";
