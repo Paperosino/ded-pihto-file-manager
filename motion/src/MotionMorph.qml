@@ -35,6 +35,14 @@ Item {
     property alias focalPoint: raster.focalPoint
     property alias image: raster.image
     readonly property bool running: path.running || phase.running
+    // A single decision for all three renderers. Only the application can
+    // bind its two endpoints, so focus and interaction remain its policy.
+    enum Presentation { Source, Proxy, Target }
+    readonly property int presentation: running && host && host === stateData.owner
+        && motionKey.length > 0 && valid(windowRect)
+        ? MotionMorph.Proxy : expanded ? MotionMorph.Target : MotionMorph.Source
+    readonly property bool sourceVisible: presentation === MotionMorph.Source
+    readonly property bool targetVisible: presentation === MotionMorph.Target
     readonly property bool fading: stateData.local && running
     readonly property rect windowRect: stateData.local ? stateData.frozen
         : path.snapshot.windowRect ?? Qt.rect(0, 0, 0, 0)
@@ -119,7 +127,7 @@ Item {
         bottomRightRadius: morph.radii.z
         bottomLeftRadius: morph.radii.w
         color: raster.visible ? "transparent" : morph.surfaceColor
-        visible: morph.running && morph.host === stateData.owner && morph.motionKey.length > 0
+        visible: morph.presentation === MotionMorph.Proxy
         opacity: stateData.local ? phase.value : 1
         clip: true
         Accessible.ignored: true
