@@ -14,6 +14,9 @@ public:
 
 MotionHost::~MotionHost() {
     closing_ = true;
+    // QQuickItem detaches from its window after the derived members are gone.
+    disconnect(this, &QQuickItem::windowChanged, this, &MotionHost::bindWindow);
+    sampling_ = true;
     delete driver_.data();
     const auto groups = groups_;
     for (auto group : groups)
@@ -29,14 +32,36 @@ MotionHost::~MotionHost() {
             }
         }
     }
+    // A handler may have destroyed us inside deliver(). Its current receipt
+    // was already removed. Drain the remaining outcomes while signals exist.
+    sampling_ = false;
+    delivering_ = false;
+    deliver();
 }
 
-void MotionHost::record(QString id, QString result) {
+void MotionHost::record(QString id, QString result, MotionGroup *group) {
     ++completed_;
     if (history_.size() == 256)
         history_.removeFirst();
     history_.append({id, result});
-    emit requestFinished(id, result);
+    pendingReceipts_.append({id, result, group});
+    deliver();
+}
+
+void MotionHost::deliver() {
+    if (sampling_ || delivering_)
+        return;
+    delivering_ = true;
+    QPointer<MotionHost> guard(this);
+    while (!pendingReceipts_.isEmpty()) {
+        const auto receipt = pendingReceipts_.takeFirst();
+        emit requestFinished(receipt.id, receipt.result);
+        if (receipt.group)
+            emit receipt.group->finished(receipt.id, receipt.result);
+        if (!guard)
+            return;
+    }
+    delivering_ = false;
 }
 
 QString MotionHost::outcome(const QString &id) const {
@@ -183,7 +208,9 @@ void MotionHost::tick() {
             return;
     }
     sampling_ = false;
-    requestFrame();
+    deliver();
+    if (guard)
+        requestFrame();
 }
 
 #include "host.moc"

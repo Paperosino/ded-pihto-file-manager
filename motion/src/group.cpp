@@ -76,11 +76,8 @@ QString MotionGroup::retarget(const QVariantMap &targets, const QString &caption
     publish(now);
     host->requestFrame();
     QPointer<MotionGroup> guard(this);
-    if (!previous.isEmpty()) {
-        host->record(previous, QStringLiteral("Superseded"));
-        if (guard)
-            emit finished(previous, QStringLiteral("Superseded"));
-    }
+    if (!previous.isEmpty())
+        host->record(previous, QStringLiteral("Superseded"), this);
     if (guard && id_ == current)
         emit changed();
     return current;
@@ -98,9 +95,7 @@ void MotionGroup::sample(Time now) {
     running_ = false;
     const auto done = id_;
     QPointer<MotionGroup> guard(this);
-    static_cast<MotionHost *>(owner_.data())->record(done, QStringLiteral("Settled"));
-    if (guard)
-        emit finished(done, QStringLiteral("Settled"));
+    static_cast<MotionHost *>(owner_.data())->record(done, QStringLiteral("Settled"), this);
     if (guard && id_ == done)
         emit changed();
 }
@@ -116,9 +111,7 @@ void MotionGroup::cancel() {
     publish(now);
     const auto done = id_;
     QPointer<MotionGroup> guard(this);
-    static_cast<MotionHost *>(owner_.data())->record(done, QStringLiteral("Cancelled"));
-    if (guard)
-        emit finished(done, QStringLiteral("Cancelled"));
+    static_cast<MotionHost *>(owner_.data())->record(done, QStringLiteral("Cancelled"), this);
     if (guard && id_ == done)
         emit changed();
 }

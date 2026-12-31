@@ -41,7 +41,14 @@ private:
     friend class MotionGroup;
     QList<QPointer<MotionGroup>> groups_;
     void begin(MotionScalar *channel);
-    void record(QString id, QString result);
+    struct Receipt {
+        QString id, result;
+        QPointer<MotionGroup> group;
+    };
+    void record(QString id, QString result, MotionGroup *group = nullptr);
+    void deliver();
+    QList<Receipt> pendingReceipts_;
+    bool delivering_ = false;
     quint64 issued_ = 0, completed_ = 0;
     QList<QPair<QString, QString>> history_;
     bool closing_ = false;

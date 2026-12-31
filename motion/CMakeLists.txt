@@ -150,3 +150,12 @@ if(HICS_MOTION_TESTS)
     set_tests_properties(MotionQuick.group PROPERTIES TIMEOUT 10
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
 endif()
+
+if(HICS_MOTION_TESTS)
+    qt_add_executable(MotionReentryTests tests/reentry.cpp)
+    target_include_directories(MotionReentryTests PRIVATE src)
+    target_link_libraries(MotionReentryTests PRIVATE MotionQuick MotionCore)
+    add_test(NAME MotionQuick.reentry COMMAND MotionReentryTests)
+    set_tests_properties(MotionQuick.reentry PROPERTIES TIMEOUT 10
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
+endif()
