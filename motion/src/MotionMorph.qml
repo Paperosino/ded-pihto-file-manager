@@ -72,6 +72,7 @@ Item {
         id: stateData
         property MotionHost owner
         property bool local: false
+        property rect destination
         property rect frozen
         property MotionAnchor anchor
         property string token
@@ -80,8 +81,17 @@ Item {
     Connections {
         target: morph.running && !stateData.local ? stateData.owner : null
         function onBeforeMotionSample(): void {
-            if (!morph.currentSource() || !morph.valid(morph.resolve(morph.targetItem, morph.targetRect)))
+            const src = morph.currentSource()
+            const dst = morph.resolve(morph.targetItem, morph.targetRect)
+            if (!morph.valid(src) || !morph.valid(dst)) {
                 morph.localFade(morph.windowRect)
+                return
+            }
+            const goal = morph.expanded ? dst : src
+            if (stateData.destination !== goal) {
+                stateData.destination = goal
+                path.morphPath(morph.windowRect, goal, phase.frequency)
+            }
         }
     }
     MotionGroup { id: path }
@@ -124,33 +134,34 @@ Item {
         return result
     }
 
-    function currentSource(): bool {
+    function currentSource(): rect {
+        const missing = Qt.rect(0, 0, 0, 0)
         if (stateData.token.length) {
             const anchor = stateData.anchor
             if (!anchor || sourceAnchors.indexOf(anchor) < 0)
-                return false
+                return missing
             const snapshot = anchor.resolve()
             return snapshot.available && snapshot.window === host.Window.window
-                && snapshot.token === stateData.token
+                && snapshot.token === stateData.token ? snapshot.rect : missing
         }
         const rect = resolve(sourceItem, sourceRect)
         const win = host.Window.window
         if (!win || !valid(rect) || rect.x >= win.width || rect.y >= win.height
             || rect.x + rect.width <= 0 || rect.y + rect.height <= 0)
-            return false
+            return missing
         if (!valid(sourceRect) && sourceItem) {
             for (let p = sourceItem.parent; p; p = p.parent) {
                 if (!p.visible || p.opacity <= 0)
-                    return false
+                    return missing
                 if (p.clip) {
                     const local = p.mapFromItem(null, rect)
                     if (local.x >= p.width || local.y >= p.height
                         || local.x + local.width <= 0 || local.y + local.height <= 0)
-                        return false
+                        return missing
                 }
             }
         }
-        return true
+        return rect
     }
 
     function localFade(here: rect): void {
@@ -172,13 +183,14 @@ Item {
         const src = resolveSource()
         const dst = resolve(targetItem, targetRect)
         const goal = expanded ? 1 : 0
-        if (!valid(src) || !valid(dst) || !currentSource()) {
+        if (!valid(src) || !valid(dst) || !valid(currentSource())) {
             localFade(running && valid(windowRect) ? windowRect : valid(dst) ? dst : src)
             return
         }
         const start = stateData.local && running ? stateData.frozen : expanded ? src : dst
         stateData.local = false
-        path.morphPath(start, expanded ? dst : src, phase.frequency)
+        stateData.destination = expanded ? dst : src
+        path.morphPath(start, stateData.destination, phase.frequency)
         phase.retarget(goal)
     }
 

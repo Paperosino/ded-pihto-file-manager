@@ -388,3 +388,15 @@ if(HICS_MOTION_TESTS)
     set_tests_properties(MotionQuick.loss PROPERTIES TIMEOUT 10
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
 endif()
+if(HICS_MOTION_TESTS)
+    qt_add_executable(MotionResizeTests tests/resize.cpp)
+    target_include_directories(MotionResizeTests PRIVATE src)
+    target_link_libraries(MotionResizeTests PRIVATE MotionQuick MotionCore Qt6::Test)
+    add_dependencies(MotionResizeTests MotionQuickplugin)
+    foreach(scale IN ITEMS 1 1.25 1.5 2)
+        add_test(NAME MotionQuick.resize-${scale} COMMAND MotionResizeTests
+            "${QT_QML_OUTPUT_DIRECTORY}" "${scale}")
+        set_tests_properties(MotionQuick.resize-${scale} PROPERTIES TIMEOUT 10
+            ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software;QT_SCALE_FACTOR=${scale}")
+    endforeach()
+endif()
