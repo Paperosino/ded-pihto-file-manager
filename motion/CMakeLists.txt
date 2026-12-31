@@ -77,7 +77,7 @@ qt_add_qml_module(MotionQuick SHARED
     NO_CACHEGEN
     QML_FILES src/MotionPriority.qml src/MotionPresets.qml src/MotionMorph.qml src/MotionBlob.qml src/MotionReflow.qml
     DEPENDENCIES QtQuick
-    SOURCES src/blob.h src/blob.cpp src/anchor.h src/anchor.cpp src/value.h src/value.cpp src/tokens.cpp src/theme.h src/theme.cpp src/drag.h src/drag.cpp src/bounds.h src/reply.h src/reply.cpp src/group.h src/group.cpp src/offset.h src/policy.h src/scalar.h src/scalar.cpp src/host.h src/host.cpp)
+    SOURCES src/driver.h src/driver.cpp src/blob.h src/blob.cpp src/anchor.h src/anchor.cpp src/value.h src/value.cpp src/tokens.cpp src/theme.h src/theme.cpp src/drag.h src/drag.cpp src/bounds.h src/reply.h src/reply.cpp src/group.h src/group.cpp src/offset.h src/policy.h src/scalar.h src/scalar.cpp src/host.h src/host.cpp)
 qt_add_resources(MotionQuick motion_defaults PREFIX "/hics/motion" FILES tokens-v1.json)
 add_library(Hics::MotionQuick ALIAS MotionQuick)
 target_include_directories(MotionQuick PRIVATE src)
@@ -306,5 +306,13 @@ if(HICS_MOTION_TESTS)
     add_dependencies(MotionReflowTests MotionQuickplugin)
     add_test(NAME MotionQuick.reflow COMMAND MotionReflowTests "${QT_QML_OUTPUT_DIRECTORY}")
     set_tests_properties(MotionQuick.reflow PROPERTIES TIMEOUT 10
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
+endif()
+if(HICS_MOTION_TESTS)
+    qt_add_executable(MotionDriverTests tests/driver.cpp)
+    target_link_libraries(MotionDriverTests PRIVATE Qt6::Quick Qt6::Test)
+    add_dependencies(MotionDriverTests MotionQuickplugin)
+    add_test(NAME MotionQuick.driver COMMAND MotionDriverTests "${QT_QML_OUTPUT_DIRECTORY}")
+    set_tests_properties(MotionQuick.driver PROPERTIES TIMEOUT 10
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
 endif()
