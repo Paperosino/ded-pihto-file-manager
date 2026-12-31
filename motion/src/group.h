@@ -26,6 +26,7 @@ public:
     Q_INVOKABLE QString retarget(const QVariantMap &targets, const QString &caption, int delayMs);
     Q_INVOKABLE QString retargetPath(QRectF initial, QRectF destination);
     Q_INVOKABLE QString morphPath(QRectF initial, QRectF destination, double frequency);
+    Q_INVOKABLE bool watchOptional(const QString &request, const QString &channel, QObject *consumer);
     Q_INVOKABLE void cancel();
 
 signals:
@@ -45,6 +46,8 @@ private:
     void advance(Time now);
     void publish(Time now);
     void detach();
+    void clearConsumers();
+    std::array<QMetaObject::Connection, Count> consumers_{};
     void finish(Time now, const QString &result, bool notify = true);
     std::array<Spring, Count> parts_;
     // Window x/y and extent share the group clock and receipt.

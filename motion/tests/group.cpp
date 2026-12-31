@@ -56,7 +56,29 @@ int main(int argc, char **argv) {
                     Rectangle { y: 40; width: 20; height: 20; opacity: win.frame.actions }
                 }
             }
+            Component { id: optionalLabel; Text {} }
+            property var previous
             function command(n: int): void {
+                if (n === 4 || n === 5) {
+                    const g = n === 4 ? 1 : 0
+                    const ticket = group.retarget({geometry:g, mask:g, background:g, text:1, actions:g},
+                                                  n === 4 ? "cancel" : "optional", 5000)
+                    const label = optionalLabel.createObject(win.contentItem)
+                    if (group.watchOptional("3", "text", label)
+                        || group.watchOptional(ticket, "geometry", label)
+                        || !group.watchOptional(ticket, "text", label))
+                        win.stale = true
+                    if (n === 4) {
+                        previous = label
+                        group.cancel()
+                        group.cancel()
+                    } else {
+                        if (group.snapshot.text !== 0 || !group.running) win.stale = true
+                        previous.destroy()
+                        label.destroy()
+                    }
+                    return
+                }
                 const v = n === 2 ? 0 : 1
                 group.retarget({geometry:v, mask:v, background:v, text:v, actions:v},
                                n === 3 ? "new" : "old", n === 3 ? 500 : 300)
@@ -97,6 +119,15 @@ int main(int argc, char **argv) {
                 || root->property("results").toString() != "1Superseded2Settled3Settled")
                 return app.exit(6);
             qInfo() << "PASS coherent channels, no stale caption, delayed text completed last";
+            if (!command(++phase) || root->property("moving").toBool()
+                || root->property("results").toString() != "1Superseded2Settled3Settled4Cancelled"
+                || !command(++phase))
+                return app.exit(8);
+        } else if (phase == 5 && !root->property("moving").toBool()) {
+            if (f.value("geometry").toDouble() != 0 || f.value("text").toDouble() != 0 || !f.value("caption").toString().isEmpty()
+                || root->property("results").toString() != "1Superseded2Settled3Settled4Cancelled5Settled")
+                return app.exit(9);
+            qInfo() << "PASS single cancel and deletion of delayed optional text";
             app.quit();
         }
     });

@@ -20,6 +20,7 @@ MotionGroup::~MotionGroup() {
 
 void MotionGroup::detach() {
     auto *host = static_cast<MotionHost *>(owner_.data());
+    clearConsumers();
     owner_.clear();
     if (host && running_) {
         running_ = false;
@@ -152,6 +153,7 @@ QString MotionGroup::submit(Time now) {
     auto *host = static_cast<MotionHost *>(owner_.data());
     const QString previous = running_ ? id_ : QString{};
     const QString current = QString::number(++host->issued_);
+    clearConsumers();
     id_ = current;
     started_ = now;
     deadline_.restart(now);
@@ -188,12 +190,46 @@ void MotionGroup::sample(Time now) {
         emit changed();
         return;
     }
+    clearConsumers();
     running_ = false;
     const auto done = id_;
     QPointer<MotionGroup> guard(this);
     static_cast<MotionHost *>(owner_.data())->record(done, QStringLiteral("Settled"), this);
     if (guard && id_ == done)
         emit changed();
+}
+
+void MotionGroup::clearConsumers() {
+    for (auto &connection : consumers_) {
+        if (connection)
+            disconnect(connection);
+        connection = {};
+    }
+}
+
+bool MotionGroup::watchOptional(const QString &request, const QString &channel, QObject *consumer) {
+    if (!running_ || path_ || request != id_ || !consumer || consumer->thread() != thread()
+        || (channel != "text" && channel != "actions"))
+        return false;
+    const auto part = channel == "text" ? Text : Actions;
+    auto &connection = consumers_[part];
+    if (connection)
+        disconnect(connection);
+    connection = connect(consumer, &QObject::destroyed, this, [this, request, part] {
+        auto *host = static_cast<MotionHost *>(owner_.data());
+        if (!host || !running_ || id_ != request)
+            return;
+        // Never emit a completion from the delegate destructor. The next
+        // host sample publishes all remaining channels at one timestamp.
+        parts_[part] = Spring(host->timestamp());
+        if (part == Text) {
+            delayed_ = false;
+            textGoal_ = 0;
+            caption_.clear();
+        }
+        host->requestFrame();
+    });
+    return bool(connection);
 }
 
 void MotionGroup::cancel() {
@@ -204,6 +240,7 @@ void MotionGroup::cancel() {
 void MotionGroup::finish(Time now, const QString &result, bool notify) {
     if (!running_)
         return;
+    clearConsumers();
     delayed_ = running_ = false;
     if (path_) {
         for (auto &axis : *path_)
