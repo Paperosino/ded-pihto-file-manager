@@ -119,6 +119,29 @@ for loop in basic threaded; do
 done
 ```
 
+### Переносимость масок
+
+MotionMorphImage использует публичные QQuickPaintedItem и QPainter.
+Компонент оставляет выбор графического API окну. В программном режиме
+прямоугольник обрезается через setClipRect, одинаковые скругления строятся
+одним addRoundedRect. Если радиусы различаются, сохраняется точный контур
+всех углов. Пустая маска не должна оставлять старое изображение.
+
+CTest MotionQuick.software-mask выполняется без дисплея. Для полной проверки
+на Linux с X11 или Xwayland из каталога motion задайте путь к сборке
+и запустите обе конфигурации.
+
+```bash
+for loop in basic threaded; do
+    QSG_RENDER_LOOP="$loop" bash tests/backends.sh "$build/MotionBackendTests" || exit 1
+done
+```
+
+Сценарий требует Software, OpenGL и Vulkan в отдельных процессах.
+После первого кадра проба сравнивает graphicsApi() с ожидаемым перечислением
+Qt и при расхождении возвращает код 4. Чтение пикселей через grabWindow
+выполняет только тест. Программа не требует установки Vulkan для работы.
+
 ### Повторная инициализация сцены
 
 Состояние MotionBlobSurface и MotionMorphImage принадлежит объектам Qt Quick.
