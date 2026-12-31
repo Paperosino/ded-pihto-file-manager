@@ -33,7 +33,7 @@ Step Spring::advance(Clock::time_point now) {
             return Step::invalid;
     }
     last_ = now;
-    if (std::abs(next.value - target_) <= 0.002 && std::abs(next.velocity) <= 0.02) {
+    if (std::abs(next.value - target_) <= tolerance && std::abs(next.velocity) <= 0.02) {
         state_ = {target_, 0};
         active_ = false;
         return Step::settled;
@@ -45,8 +45,13 @@ Step Spring::advance(Clock::time_point now) {
 Step Spring::retarget(Clock::time_point now, double goal) {
     if (!std::isfinite(goal) || goal < 0 || goal > 1)
         return Step::invalid;
+    if (now < last_)
+        return Step::backward;
+    // Repeated commands are not frame samples. Preserve the integration origin.
+    if (sameTarget(goal))
+        return active_ ? Step::running : Step::idle;
     const Step result = advance(now);
-    if (result == Step::invalid || result == Step::backward || goal == target_)
+    if (result == Step::invalid || result == Step::backward)
         return result;
     target_ = goal;
     active_ = state_.value != goal || state_.velocity != 0;

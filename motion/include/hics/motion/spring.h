@@ -15,6 +15,10 @@ enum class Step { idle, running, settled, backward, invalid };
 class Spring {
 public:
     explicit Spring(Clock::time_point start, double frequency = 25.0);
+    static constexpr double tolerance = 0.002;
+    [[nodiscard]] bool sameTarget(double goal) const {
+        return goal >= 0 && goal <= 1 && goal >= target_ - tolerance && goal <= target_ + tolerance;
+    }
     void finish() { state_ = {target_, 0}; active_ = false; }
     Step advance(Clock::time_point now);
     Step retarget(Clock::time_point now, double goal);

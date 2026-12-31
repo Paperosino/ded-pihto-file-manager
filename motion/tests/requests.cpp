@@ -26,15 +26,32 @@ int main(int argc, char **argv) {
         if (receipts.value(id) != "Superseded" || host->outcome(id) != "Superseded")
             return 3;
     }
+    int signalsSeen = 0;
+    QObject::connect(&scalar, &MotionScalar::requestIdChanged, &app, [&] { ++signalsSeen; });
+    QObject::connect(&scalar, &MotionScalar::targetChanged, &app, [&] { ++signalsSeen; });
+    QObject::connect(&scalar, &MotionScalar::sampled, &app, [&] { ++signalsSeen; });
+    bool checked = false;
     QTimer tick;
     QObject::connect(&tick, &QTimer::timeout, &app, [&] {
         scalar.sample();
+        if (!checked && scalar.velocity() != 0) {
+            const double speed = scalar.velocity();
+            const int baseline = signalsSeen;
+            for (int i = 0; i < 120; ++i) {
+                scalar.setTarget(0.75);
+                scalar.setTarget(i % 2 ? 0.752 : 0.748);
+            }
+            if (scalar.requestId() != "101" || host->issuedCount() != "101"
+                || scalar.velocity() != speed || signalsSeen != baseline)
+                return app.exit(13);
+            checked = true;
+        }
         if (!scalar.active())
             app.quit();
     });
     tick.start(10);
     QTimer::singleShot(3000, &app, [&] { app.exit(4); });
-    if (app.exec() || scalar.value() != 0.75 || receipts.value("101") != "Settled")
+    if (app.exec() || !checked || scalar.value() != 0.75 || receipts.value("101") != "Settled")
         return 5;
     scalar.setTarget(0.5);
     scalar.cancel();

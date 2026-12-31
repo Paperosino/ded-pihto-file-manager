@@ -30,5 +30,31 @@ int main() {
             "discontinuous reversal");
     require(motion.advance(start + 2s) == Step::settled && !motion.active() &&
             motion.state().value == 0 && motion.state().velocity == 0, "failed to settle");
+    for (bool jitter : {false, true}) {
+        Spring reference(start), repeated(start);
+        reference.retarget(start, 0.5);
+        repeated.retarget(start, 0.5);
+        int settled = 0;
+        for (int i = 1; i <= 120; ++i) {
+            const auto before = repeated.state();
+            const auto goal = jitter ? (i % 2 ? 0.502 : 0.498) : 0.5;
+            const auto frame = start + i * 5ms;
+            const auto status = repeated.retarget(frame - 1ms, goal);
+            require(status == (reference.active() ? Step::running : Step::idle), "duplicate status");
+            require(repeated.target() == 0.5 && repeated.state().value == before.value &&
+                    repeated.state().velocity == before.velocity, "duplicate moved the spring");
+            const auto step = reference.advance(frame);
+            require(repeated.advance(frame) == step && repeated.state().value == reference.state().value &&
+                    repeated.state().velocity == reference.state().velocity, "changed frame trajectory");
+            if (step == Step::settled)
+                settled = i;
+        }
+        require(settled > 0 && settled < 120 && !repeated.active(), "duplicates delayed settlement");
+        require(repeated.retarget(start + 601ms, std::nextafter(0.502, 1.0)) == Step::running,
+                "distinct target ignored");
+        std::cout << "120 commands jitter=" << jitter << " settled_ms=" << settled * 5 << '\n';
+    }
+    require(motion.retarget(start + 2s, -0.001) == Step::invalid, "invalid near endpoint");
+    require(motion.retarget(start, 0) == Step::backward, "duplicate hid clock regression");
     std::cout << "PASS idle time position velocity reversal invalid settle\n";
 }

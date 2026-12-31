@@ -28,7 +28,7 @@ void MotionScalar::cancel() { finish(QStringLiteral("Cancelled")); }
 void MotionScalar::skip() { finish(QStringLiteral("Skipped")); }
 
 void MotionScalar::setTarget(double goal) {
-    if (disposing_ || goal == target())
+    if (disposing_ || spring_.sameTarget(goal))
         return;
     if (spring_.retarget(hics::motion::Clock::now(), goal) == hics::motion::Step::invalid) {
         qWarning("MotionScalar requires a finite target between zero and one");
