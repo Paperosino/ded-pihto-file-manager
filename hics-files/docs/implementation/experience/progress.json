@@ -144,7 +144,7 @@
   {"id": "HM-API-001", "priority": "P0", "status": "met", "sha": "4a2f418e1108e4d739949a8f828468ae8bb9d3a1", "evidence": "motion-host.md"},
   {"id": "HM-API-002", "priority": "P0", "status": "met", "sha": "5476980cbc12f331961364f73b8a5b625380c109", "evidence": "motion-value.md"},
   {"id": "HM-API-003", "priority": "P0", "status": "met", "sha": "8d306b7df25ba8909e28ca7b4a7093ce5523497c", "evidence": "motion-morph.md"},
-  {"id": "HM-API-004", "priority": "P0", "status": "unassessed"},
+  {"id": "HM-API-004", "priority": "P0", "status": "met", "sha": "f6030e8386406046be21fc1d24dfccc76f3d493a", "evidence": "motion-anchor.md"},
   {"id": "HM-API-005", "priority": "P0", "status": "unassessed"},
   {"id": "HM-API-006", "priority": "P0", "status": "unassessed"},
   {"id": "HM-API-007", "priority": "P1", "status": "unassessed"},
