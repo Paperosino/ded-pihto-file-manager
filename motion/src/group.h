@@ -33,6 +33,7 @@ private:
     void advance(Time now);
     void publish(Time now);
     void detach();
+    void finish(Time now, const QString &result, bool notify = true);
     std::array<Spring, Count> parts_;
     Time reveal_{};
     Time started_{};

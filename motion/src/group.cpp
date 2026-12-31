@@ -73,6 +73,10 @@ QString MotionGroup::retarget(const QVariantMap &targets, const QString &caption
     reveal_ = now + std::chrono::milliseconds(delayMs);
     for (int i = 0; i < Count; ++i)
         parts_[i].retarget(now, i == Text && delayed_ ? 0 : goals[i]);
+    if (host->policy() != MotionPolicy::Full) {
+        finish(now, QStringLiteral("Skipped"));
+        return current;
+    }
     publish(now);
     host->requestFrame();
     QPointer<MotionGroup> guard(this);
@@ -101,9 +105,12 @@ void MotionGroup::sample(Time now) {
 }
 
 void MotionGroup::cancel() {
+    finish(Clock::now(), QStringLiteral("Cancelled"));
+}
+
+void MotionGroup::finish(Time now, const QString &result, bool notify) {
     if (!running_)
         return;
-    const auto now = Clock::now();
     delayed_ = running_ = false;
     parts_[Text].retarget(now, textGoal_);
     for (auto &part : parts_)
@@ -111,7 +118,7 @@ void MotionGroup::cancel() {
     publish(now);
     const auto done = id_;
     QPointer<MotionGroup> guard(this);
-    static_cast<MotionHost *>(owner_.data())->record(done, QStringLiteral("Cancelled"), this);
-    if (guard && id_ == done)
+    static_cast<MotionHost *>(owner_.data())->record(done, result, this);
+    if (notify && guard && id_ == done)
         emit changed();
 }

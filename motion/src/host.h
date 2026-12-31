@@ -5,15 +5,19 @@
 #include <QtQml/qqmlregistration.h>
 #include "scalar.h"
 #include "group.h"
+#include "policy.h"
 
 class MotionHost : public QQuickItem {
     Q_OBJECT
     QML_ELEMENT
+    Q_PROPERTY(MotionPolicy::Mode policy READ policy WRITE setPolicy NOTIFY policyChanged FINAL)
     Q_PROPERTY(bool attached READ attached NOTIFY attachedChanged FINAL)
 
 public:
     using QQuickItem::QQuickItem;
     ~MotionHost() override;
+    MotionPolicy::Mode policy() const { return policy_; }
+    void setPolicy(MotionPolicy::Mode mode);
     bool attached() const { return !driver_.isNull(); }
     Q_INVOKABLE bool track(MotionScalar *channel);
     Q_INVOKABLE bool trackGroup(MotionGroup *group);
@@ -32,6 +36,7 @@ public:
 signals:
     void requestFinished(const QString &id, const QString &outcome);
     void attachedChanged();
+    void policyChanged();
 
 protected:
     void componentComplete() override;
@@ -67,4 +72,5 @@ private:
     QHash<Key, QPointer<MotionScalar>> channels_;
     quint64 nextLocal_ = 0;
     bool sampling_ = false;
+    MotionPolicy::Mode policy_ = MotionPolicy::Full;
 };

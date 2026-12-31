@@ -19,6 +19,7 @@ ApplicationWindow {
     }
 
     MotionHost {
+        policy: motionOff.checked ? MotionPolicy.Off : MotionPolicy.Full
         anchors.fill: parent
         Component.onCompleted: track(spring)
     }
@@ -57,10 +58,17 @@ ApplicationWindow {
             text: "x   " + spring.value.toFixed(4) + "      v   " + spring.velocity.toFixed(4)
             font.family: "monospace"
         }
-        Button {
-            objectName: "reverse"
-            text: lab.expanded ? qsTr("Move left") : qsTr("Move right")
-            onClicked: lab.expanded = !lab.expanded
+        Row {
+            spacing: 16
+            Button {
+                objectName: "reverse"
+                text: lab.expanded ? qsTr("Move left") : qsTr("Move right")
+                onClicked: lab.expanded = !lab.expanded
+            }
+            CheckBox {
+                id: motionOff
+                text: qsTr("Disable motion")
+            }
         }
     }
 }

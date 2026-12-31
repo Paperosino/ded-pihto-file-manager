@@ -71,6 +71,57 @@ QString MotionHost::outcome(const QString &id) const {
     return {};
 }
 
+void MotionHost::setPolicy(MotionPolicy::Mode mode) {
+    if (closing_ || mode == policy_ || mode < MotionPolicy::Full || mode > MotionPolicy::Off)
+        return;
+    policy_ = mode;
+    if (mode != MotionPolicy::Full) {
+        const auto channels = channels_;
+        const auto groups = groups_;
+        const auto now = hics::motion::Clock::now();
+        QPointer<MotionHost> guard(this);
+        const bool sampling = sampling_;
+        sampling_ = true;
+        // Commit all targets before notifying observers. Handlers may reopen
+        // motion, submit a new generation or destroy another channel.
+        QList<QPointer<MotionScalar>> changedChannels;
+        QList<QPointer<MotionGroup>> changedGroups;
+        for (auto channel : channels) {
+            if (channel && channel->pending_) {
+                changedChannels.append(channel);
+                channel->spring_.finish();
+                channel->presented_ = channel->spring_.state();
+                channel->complete(QStringLiteral("Skipped"));
+            }
+        }
+        for (auto group : groups) {
+            if (group && group->running()) {
+                changedGroups.append(group);
+                group->finish(now, QStringLiteral("Skipped"), false);
+            }
+        }
+        for (auto channel : std::as_const(changedChannels)) {
+            if (channel)
+                emit channel->sampled();
+            if (!guard)
+                return;
+        }
+        for (auto group : std::as_const(changedGroups)) {
+            if (group)
+                emit group->changed();
+            if (!guard)
+                return;
+        }
+        sampling_ = sampling;
+        deliver();
+        if (guard && !sampling)
+            requestFrame();
+        if (!guard || mode != policy_)
+            return;
+    }
+    emit policyChanged();
+}
+
 void MotionHost::begin(MotionScalar *channel) {
     if (closing_)
         return;
@@ -86,7 +137,11 @@ void MotionHost::begin(MotionScalar *channel) {
     if (!owner || !guard || channel->id_ != current)
         return;
     emit channel->requestIdChanged();
-    if (owner && guard && channel->id_ == current && !channel->active())
+    if (!owner || !guard || channel->id_ != current)
+        return;
+    if (policy_ != MotionPolicy::Full)
+        channel->skip();
+    else if (!channel->active())
         channel->complete(QStringLiteral("Settled"));
 }
 
@@ -176,7 +231,7 @@ bool MotionHost::trackGroup(MotionGroup *group) {
 }
 
 void MotionHost::requestFrame() {
-    if (!sampling_ && attached() && window() && window()->isVisible()
+    if (policy_ == MotionPolicy::Full && !sampling_ && attached() && window() && window()->isVisible()
         && (std::any_of(groups_.cbegin(), groups_.cend(), [](auto g) { return g && g->running(); })
             || std::any_of(channels_.cbegin(), channels_.cend(), [](auto p) { return p && p->active(); })))
         window()->update();
