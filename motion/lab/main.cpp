@@ -1,3 +1,4 @@
+#include "themecheck.h"
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
 #include <QTimer>
@@ -9,6 +10,8 @@ int main(int argc, char** argv) {
     engine.loadFromModule("Hics.MotionLab", "Main");
     if (engine.rootObjects().isEmpty())
         return 1;
+    if (app.arguments().contains("--themes"))
+        return checkThemes(qobject_cast<QQuickWindow *>(engine.rootObjects().first()));
     if (app.arguments().contains("--smoke")) {
         QObject* root = engine.rootObjects().first();
         QObject* channel = root->findChild<QObject*>("channel");

@@ -67,11 +67,12 @@ set(QT_QML_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/${motion_qml_dir}")
 if(NOT PROJECT_IS_TOP_LEVEL)
     set(HicsMotion_QML_IMPORT_PATH "${QT_QML_OUTPUT_DIRECTORY}" PARENT_SCOPE)
 endif()
+set_source_files_properties(src/MotionPresets.qml PROPERTIES QT_RESOURCE_ALIAS MotionPresets.qml)
 set_source_files_properties(src/MotionPriority.qml PROPERTIES QT_RESOURCE_ALIAS MotionPriority.qml)
 qt_add_qml_module(MotionQuick SHARED
     URI Hics.Motion VERSION 1.0
     NO_CACHEGEN
-    QML_FILES src/MotionPriority.qml
+    QML_FILES src/MotionPriority.qml src/MotionPresets.qml
     DEPENDENCIES QtQuick
     SOURCES src/theme.h src/theme.cpp src/drag.h src/drag.cpp src/bounds.h src/reply.h src/reply.cpp src/group.h src/group.cpp src/offset.h src/policy.h src/scalar.h src/scalar.cpp src/host.h src/host.cpp)
 qt_add_resources(MotionQuick motion_defaults PREFIX "/hics/motion" FILES tokens-v1.json)
@@ -84,7 +85,7 @@ install(TARGETS MotionQuick EXPORT HicsMotionTargets LIBRARY DESTINATION ${CMAKE
 install(TARGETS MotionQuickplugin LIBRARY DESTINATION "${module_dir}")
 set_target_properties(MotionQuickplugin PROPERTIES INSTALL_RPATH "$ORIGIN/../../../..")
 install(FILES "${QT_QML_OUTPUT_DIRECTORY}/Hics/Motion/qmldir"
-              src/MotionPriority.qml
+              src/MotionPriority.qml src/MotionPresets.qml
               "${QT_QML_OUTPUT_DIRECTORY}/Hics/Motion/MotionQuick.qmltypes"
         DESTINATION "${module_dir}")
 
@@ -103,7 +104,8 @@ if(HICS_MOTION_LAB)
     install(TARGETS MotionLab RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
     if(HICS_MOTION_TESTS)
         add_test(NAME MotionLab.reverse COMMAND MotionLab --smoke)
-        set_tests_properties(MotionLab.reverse PROPERTIES TIMEOUT 10
+        add_test(NAME MotionLab.themes COMMAND MotionLab --themes)
+        set_tests_properties(MotionLab.reverse MotionLab.themes PROPERTIES TIMEOUT 10
             ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
     endif()
 endif()
