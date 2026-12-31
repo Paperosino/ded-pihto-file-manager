@@ -1,4 +1,6 @@
+pragma ComponentBehavior: Bound
 import QtQuick
+import QtQuick.Controls as Controls
 import Hics.Motion 1.0
 
 Item {
@@ -57,6 +59,20 @@ Item {
     readonly property var layout: surface.stablePlace(anchor, workArea, physicalEdge, gap,
         joinRadius, cornerRadius, contentItem?.implicitWidth ?? 0, contentItem?.implicitHeight ?? 0)
 
+    property real minimumBodyWidth: 96
+    property real minimumBodyHeight: 48
+    property string dialogTitle: qsTr("Commands")
+    signal dismissRequested()
+    readonly property bool needsDialog: contentItem && contentItem.implicitWidth > 0
+        && contentItem.implicitHeight > 0 && workArea.width > 0 && workArea.height > 0
+        && anchor.width > 0 && anchor.height > 0 && anchor.right > workArea.left
+        && anchor.left < workArea.right && anchor.bottom > workArea.top && anchor.top < workArea.bottom
+        && (!actualEdge || bodyRect.width < Math.min(minimumBodyWidth, contentItem.implicitWidth)
+            || bodyRect.height < Math.min(minimumBodyHeight, contentItem.implicitHeight))
+    readonly property bool dialogVisible: fallback.panel?.visible ?? false
+    readonly property bool scrollable: viewport.contentHeight > viewport.height
+        || viewport.contentWidth > viewport.width
+
     MotionValue {
         id: phase
         property MotionHost owner: null
@@ -69,10 +85,11 @@ Item {
         }
     }
     onExpandedChanged: if (phase.owner) phase.retarget(expanded ? 1 : 0)
-    visible: progress > 0 && bodyRect.width > 0 && bodyRect.height > 0
+    visible: needsDialog ? expanded : progress > 0 && bodyRect.width > 0 && bodyRect.height > 0
     enabled: expanded
     Item {
         id: boundary
+        visible: !blob.needsDialog
         x: blob.workArea.x
         y: blob.workArea.y
         width: blob.workArea.width
@@ -107,12 +124,74 @@ Item {
         width: blob.vertical ? blob.bodyRect.width : blob.maskLength
         height: blob.vertical ? blob.maskLength : blob.bodyRect.height
         clip: true
+        visible: !blob.needsDialog
+    }
+    Loader {
+        id: fallback
+        active: blob.needsDialog && blob.expanded && !!blob.Window.window
+        readonly property Controls.Dialog panel: item as Controls.Dialog
+        sourceComponent: Controls.Dialog {
+            parent: blob
+            x: blob.workArea.x + (blob.workArea.width - width) / 2
+            y: blob.workArea.y + (blob.workArea.height - height) / 2
+            width: Math.min(blob.workArea.width, Math.max(280, blob.contentItem.implicitWidth + 32))
+            height: Math.min(blob.workArea.height, blob.contentItem.implicitHeight + 112)
+            modal: true
+            focus: true
+            title: blob.dialogTitle
+            standardButtons: Controls.Dialog.Close
+            closePolicy: Controls.Popup.CloseOnEscape
+            contentItem: Item {
+                // Expose the popup itself on Qt versions that omit the default dialog role.
+                Component.onCompleted: {
+                    parent.Accessible.role = Accessible.Dialog
+                    parent.Accessible.name = Qt.binding(() => blob.dialogTitle)
+                }
+            }
+            onRejected: blob.dismissRequested()
+            Component.onCompleted: open()
+        }
+    }
+    Flickable {
+        id: viewport
+        parent: fallback.panel?.contentItem ?? mask
+        x: blob.needsDialog ? 0 : blob.bodyRect.x - mask.x
+        y: blob.needsDialog ? 0 : blob.bodyRect.y - mask.y
+        width: blob.needsDialog ? parent.width : blob.bodyRect.width
+        height: blob.needsDialog ? parent.height : blob.bodyRect.height
+        contentWidth: Math.max(width, blob.contentItem?.implicitWidth ?? 0)
+        contentHeight: Math.max(height, blob.contentItem?.implicitHeight ?? 0)
+        clip: true
+        boundsBehavior: Flickable.StopAtBounds
+        interactive: blob.scrollable
+        Controls.ScrollBar.vertical: Controls.ScrollBar {}
+        Controls.ScrollBar.horizontal: Controls.ScrollBar {}
+        function revealFocus(): void {
+            const current = blob.Window.window?.activeFocusItem
+            if (!current || !blob.scrollable)
+                return
+            let ancestor = current
+            while (ancestor && ancestor !== slot)
+                ancestor = ancestor.parent
+            if (!ancestor)
+                return
+            const box = current.mapToItem(slot, Qt.rect(0, 0, current.width, current.height))
+            cancelFlick()
+            contentY = Math.max(0, Math.min(contentHeight - height, box.top,
+                Math.max(contentY, box.bottom - height)))
+            contentX = Math.max(0, Math.min(contentWidth - width, box.left,
+                Math.max(contentX, box.right - width)))
+        }
+        Connections {
+            target: blob.Window.window
+            function onActiveFocusItemChanged(): void { viewport.revealFocus() }
+        }
+        onHeightChanged: if (contentHeight > 0) revealFocus()
+        onWidthChanged: if (contentWidth > 0) revealFocus()
         Item {
             id: slot
-            x: blob.bodyRect.x - mask.x
-            y: blob.bodyRect.y - mask.y
-            width: blob.bodyRect.width
-            height: blob.bodyRect.height
+            width: viewport.contentWidth
+            height: viewport.contentHeight
             children: [blob.contentItem]
         }
     }
