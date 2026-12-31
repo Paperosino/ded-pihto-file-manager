@@ -42,9 +42,17 @@ int main(int argc, char **argv) {
         if (!state(1,"details") || !settled(1) || win->property("note").toString()!=expected) return 9;
         QTest::keyClick(win,Qt::Key_Space);
         if (!settled(2)) return 14;
-        QTest::keyClick(win,Qt::Key_Escape);
+        // This assertion samples both close transitions before their first tick.
+        // QTest::keyClick pumps the event loop and can advance the upper proxy.
+        auto escape = [win] {
+            for (auto type : {QEvent::KeyPress, QEvent::KeyRelease}) {
+                QKeyEvent key(type, Qt::Key_Escape, Qt::NoModifier);
+                QCoreApplication::sendEvent(win, &key);
+            }
+        };
+        escape();
         if (!state(1,"details")) return 10;
-        QTest::keyClick(win,Qt::Key_Escape);
+        escape();
         if (!mode) {
             const auto *layer = win->property("layers").value<QQuickItem *>();
             if (!layer) return 13;

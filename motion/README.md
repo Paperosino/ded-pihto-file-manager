@@ -90,6 +90,28 @@ bash tests/compatibility.sh /path/qt-6.9 /usr /path/qt-6.8 /new/workspace
 прошедшее время. При уничтожении окна служба удаляется вместе с ним.
 Тест MotionQuick.windows запускает три окна на двух QQmlEngine.
 
+### Потоки и синхронизация сцены
+
+Обрабатывайте ввод, меняйте модель и свойства QML в GUI-потоке. Результаты
+фоновой работы доставляйте владельцу через соединение с очередью Qt.
+MotionBlobSurface и MotionMorphImage используют QQuickPaintedItem.
+Узлы создаёт и обновляет Qt во время синхронизации. Код paint получает
+готовые данные и не должен обращаться к модели или менять состояние QML.
+
+Тесты MotionQuick.render-basic и MotionQuick.render-threaded проверяют
+потоки прямыми обработчиками сигналов окна. Наблюдатели обеих поверхностей
+вызывают штатный updatePaintNode между beforeSynchronizing и
+afterSynchronizing. Для basic ожидается поток приложения, для threaded
+требуется отдельный поток. Несовпадение с запрошенным режимом даёт отказ.
+Для дополнительной проверки на X11 из каталога сборки выполните
+
+```bash
+for loop in basic threaded; do
+    env -u QT_QUICK_BACKEND QT_QPA_PLATFORM=xcb QSG_RHI_BACKEND=opengl \
+        QSG_RENDER_LOOP="$loop" ./MotionRenderLoopTests "$PWD/lib/qt6/qml" "$loop"
+done
+```
+
 ### Публичный контракт 1.0
 
 Первая база сравнения находится в tests/api/1.0. Это контракт исходного кода
