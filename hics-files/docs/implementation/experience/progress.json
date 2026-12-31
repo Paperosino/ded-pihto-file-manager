@@ -156,7 +156,7 @@
   {"id": "HM-MOR-004", "priority": "P0", "status": "met", "sha": "d0b123ea0252a971f89868433ca2e740fca252d5", "evidence": "motion-handoff.md"},
   {"id": "HM-MOR-005", "priority": "P0", "status": "met", "sha": "81892af059503cba0e5b064938c726daeffebd55", "evidence": "motion-resolution.md"},
   {"id": "HM-MOR-006", "priority": "P0", "status": "met", "sha": "56a82c03b12c558f2c61d177de045d0247f43c33", "evidence": "motion-selection.md"},
-  {"id": "HM-MOR-007", "priority": "P0", "status": "unassessed"},
+  {"id": "HM-MOR-007", "priority": "P0", "status": "met", "sha": "e5bcec5cadf681dd09531b289443d511db8f08d6", "evidence": "motion-loss.md"},
   {"id": "HM-MOR-008", "priority": "P0", "status": "unassessed"},
   {"id": "HM-MOR-009", "priority": "P0", "status": "unassessed"},
   {"id": "HM-MOR-010", "priority": "P1", "status": "unassessed"},
