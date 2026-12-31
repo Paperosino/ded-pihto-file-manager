@@ -331,6 +331,8 @@ Rectangle {
         const local = destinations.mapFromItem(null, point.x, point.y);
         if (!destinations.contains(local))
             return "";
+        if (blankPin.enabled && local.y >= blankPin.y)
+            return blankPin.pinGroup;
         const index = destinations.indexAt(local.x + destinations.contentX,
                                            local.y + destinations.contentY);
         const row = destinations.itemAtIndex(index);
@@ -466,6 +468,70 @@ Rectangle {
     Accessible.name: qsTr("Places")
     // REQ-UX-023: the place search field uses the product-owned bounded async
     // clipboard policy.
+    // Only the internal single-directory offer may pin. Never grant Move.
+    component PinZone: DropArea {
+        id: pinDrop
+        required property string pinGroup
+        required property real rowY
+        readonly property bool hovering: {
+            const scroll = destinations.contentY;
+            const top = rowY;
+            return containsDrag || (enabled && !!sidebar.serverOffer && contains(
+                mapFromItem(null, sidebar.serverPoint.x, sidebar.serverPoint.y)));
+        }
+        onContainsDragChanged: {
+            if (containsDrag)
+                sidebar.pinHover = pinDrop;
+            else if (sidebar.pinHover === pinDrop)
+                sidebar.pinHover = null;
+        }
+        onEntered: drag => {
+            drag.accepted = !!(drag.supportedActions & Qt.CopyAction)
+                            && !!sidebar.places.bookmarkTitle(sidebar.draggedFolder).length;
+        }
+        onDropped: drop => {
+            const uri = sidebar.draggedFolder;
+            if (!uri.length || !(drop.supportedActions & Qt.CopyAction))
+                return;
+            drop.accept(Qt.CopyAction);
+            sidebar.addCurrent(uri, pinGroup);
+        }
+        Rectangle {
+            anchors.bottom: parent.bottom
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: parent.width - Theme.spaceS
+            height: Theme.scaled(3)
+            visible: pinDrop.enabled && pinDrop.hovering
+            color: Theme.primary
+            radius: height / 2
+        }
+        Rectangle {
+            readonly property point pos: {
+                const scroll = destinations.contentY;
+                return visible && parent ? pinDrop.mapToItem(parent, 0, pinDrop.height)
+                                         : Qt.point(0, 0);
+            }
+            objectName: "pinDropHint"
+            parent: pinDrop.Overlay.overlay
+            visible: pinDrop.hovering && pinDrop.enabled
+            z: 100
+            x: pos.x + pinDrop.width + Theme.spaceS + width <= (parent?.width || 0)
+               ? pos.x + pinDrop.width + Theme.spaceS : Math.max(0, pos.x - width - Theme.spaceS)
+            y: Math.max(0, Math.min(pos.y - height / 2, (parent?.height || 0) - height))
+            width: Math.min(parent?.width || 0, pinText.implicitWidth + Theme.spaceXL)
+            height: pinText.height + Theme.spaceM
+            radius: Theme.radiusSmall
+            color: Theme.primaryContainer
+            Label {
+                id: pinText
+                anchors.centerIn: parent
+                width: parent.width - Theme.spaceXL
+                text: qsTranslate("BookmarkEditor", "Add bookmark")
+                color: Theme.onPrimaryContainer
+                wrapMode: Text.Wrap
+            }
+        }
+    }
     FilenamePastePolicy {
         id: placeSearchPaste
         target: search
@@ -966,32 +1032,10 @@ Rectangle {
                 width: ListView.view.width
                 height: button.implicitHeight
                 z: sidebar.draggedId === model.bookmarkId && sidebar.draggedId.length ? 2 : 0
-                // Only the internal single-directory offer may pin. Never grant Move.
-                DropArea {
+                PinZone {
                     id: pinDrop
-                    readonly property bool hovering: {
-                        const scroll = destinations.contentY;
-                        const top = destination.y;
-                        return containsDrag || (enabled && !!sidebar.serverOffer && contains(
-                            mapFromItem(null, sidebar.serverPoint.x, sidebar.serverPoint.y)));
-                    }
-                    onContainsDragChanged: {
-                        if (containsDrag)
-                            sidebar.pinHover = pinDrop;
-                        else if (sidebar.pinHover === pinDrop)
-                            sidebar.pinHover = null;
-                    }
-                    onEntered: drag => {
-                        drag.accepted = !!(drag.supportedActions & Qt.CopyAction)
-                                        && !!sidebar.places.bookmarkTitle(sidebar.draggedFolder).length;
-                    }
-                    onDropped: drop => {
-                        const uri = sidebar.draggedFolder;
-                        if (!uri.length || !(drop.supportedActions & Qt.CopyAction))
-                            return;
-                        drop.accept(Qt.CopyAction);
-                        sidebar.addCurrent(uri, destination.model.group);
-                    }
+                    pinGroup: destination.model.group
+                    rowY: destination.y
                     objectName: enabled ? (button.heading ? (destination.model.group === "bookmarks"
                                 ? "bookmarkHeaderDrop" : "pinHeader-" + destination.model.group)
                                 : "pinGap-" + destination.model.id) : ""
@@ -1000,41 +1044,6 @@ Rectangle {
                     height: parent.height - y + destinations.spacing
                     z: 5
                     enabled: destination.pinAllowed
-                    Rectangle {
-                        anchors.bottom: parent.bottom
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        width: parent.width - Theme.spaceS
-                        height: Theme.scaled(3)
-                        visible: pinDrop.enabled && pinDrop.hovering
-                        color: Theme.primary
-                        radius: height / 2
-                    }
-                    Rectangle {
-                        readonly property point pos: {
-                            const scroll = destinations.contentY;
-                            return visible && parent ? pinDrop.mapToItem(parent, 0, pinDrop.height)
-                                                     : Qt.point(0, 0);
-                        }
-                        objectName: "pinDropHint"
-                        parent: pinDrop.Overlay.overlay
-                        visible: pinDrop.hovering && pinDrop.enabled
-                        z: 100
-                        x: pos.x + pinDrop.width + Theme.spaceS + width <= (parent?.width || 0)
-                           ? pos.x + pinDrop.width + Theme.spaceS : Math.max(0, pos.x - width - Theme.spaceS)
-                        y: Math.max(0, Math.min(pos.y - height / 2, (parent?.height || 0) - height))
-                        width: Math.min(parent?.width || 0, pinText.implicitWidth + Theme.spaceXL)
-                        height: pinText.height + Theme.spaceM
-                        radius: Theme.radiusSmall
-                        color: Theme.primaryContainer
-                        Label {
-                            id: pinText
-                            anchors.centerIn: parent
-                            width: parent.width - Theme.spaceXL
-                            text: qsTranslate("BookmarkEditor", "Add bookmark")
-                            color: Theme.onPrimaryContainer
-                            wrapMode: Text.Wrap
-                        }
-                    }
                 }
                 FileDrop {
                     onContainsDragChanged: {
@@ -1349,6 +1358,22 @@ Rectangle {
                         border.color: Theme.focusRingColor
                     }
                 }
+            }
+            // The unassigned tail opens the group editor, never a file operation.
+            PinZone {
+                id: blankPin
+                objectName: "pinBlank"
+                parent: destinations
+                pinGroup: "bookmarks"
+                rowY: y
+                x: 0
+                y: Math.max(0, destinations.originY + destinations.contentHeight
+                            - destinations.contentY + destinations.spacing)
+                height: Math.max(0, destinations.height - y)
+                width: destinations.width
+                z: 5
+                enabled: height > 0 && sidebar.draggedFolder.length > 0 && !places.busy
+                         && !sidebar.filterText.trim().length
             }
         }
         Rectangle {

@@ -466,7 +466,8 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_PLACES")) {
         togglePlacesKey(); p.stage = p.stage == 4 ? 40 : 60; return;
     }
     if (p.stage == 40 || p.stage == 60) {
-        if (!frameReady()) return;
+        // A file watcher may still be refreshing Places after quick pin.
+        if (!ready() || !frameReady()) return;
         if (!editor->property("opened").toBool() || drawer->property("visible").toBool() != p.modalDrawerVisible
             || root->property("placesVisible").toBool() != p.modalPlacesVisible) { fail("F9 changed Places behind modal bookmark editor"); return; }
         name->forceActiveFocus(); key(Qt::Key_A, Qt::ControlModifier);

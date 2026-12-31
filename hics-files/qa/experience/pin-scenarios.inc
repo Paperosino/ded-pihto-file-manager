@@ -124,6 +124,10 @@ if (phase == "pin" || phase == "recheck") {
     click(lookup(side, "place-section/recent"));
     wait([&] { return ready() && !(m->property("collapsed").toInt() & 4); },
          "expand recent");
+    remote("pinBlank", "smb://offline.invalid/blank");
+    check(d->property("originalSection").toString().isEmpty(), "blank prompts for group");
+    QTest::keyClick(w, Qt::Key_Escape);
+    wait(closed, "cancel blank");
     remote("pinHeader-devices", sftp);
     QTest::keyClick(w, Qt::Key_Escape);
     wait(closed, "escape");
