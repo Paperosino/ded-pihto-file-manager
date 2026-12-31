@@ -658,3 +658,13 @@ if(HICS_MOTION_TESTS)
             ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software;QT_SCALE_FACTOR=${scale}")
     endforeach()
 endif()
+
+if(HICS_MOTION_TESTS)
+    qt_add_executable(MotionChurnTests tests/churn.cpp)
+    target_include_directories(MotionChurnTests PRIVATE src)
+    target_link_libraries(MotionChurnTests PRIVATE MotionQuick MotionCore Qt6::Test)
+    add_dependencies(MotionChurnTests MotionQuickplugin)
+    add_test(NAME MotionQuick.churn COMMAND MotionChurnTests "${QT_QML_OUTPUT_DIRECTORY}")
+    set_tests_properties(MotionQuick.churn PROPERTIES TIMEOUT 90
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
+endif()
