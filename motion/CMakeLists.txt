@@ -68,6 +68,7 @@ if(NOT PROJECT_IS_TOP_LEVEL)
     set(HicsMotion_QML_IMPORT_PATH "${QT_QML_OUTPUT_DIRECTORY}" PARENT_SCOPE)
 endif()
 set_source_files_properties(src/MotionDiagnostics.qml PROPERTIES QT_RESOURCE_ALIAS MotionDiagnostics.qml)
+set_source_files_properties(src/MotionPopupPolicy.qml PROPERTIES QT_RESOURCE_ALIAS MotionPopupPolicy.qml)
 set_source_files_properties(src/MotionTransfer.qml PROPERTIES QT_RESOURCE_ALIAS MotionTransfer.qml)
 set_source_files_properties(src/MotionReflowRow.qml PROPERTIES QT_RESOURCE_ALIAS MotionReflowRow.qml)
 set_source_files_properties(src/MotionReflow.qml PROPERTIES QT_RESOURCE_ALIAS MotionReflow.qml)
@@ -82,7 +83,7 @@ set_source_files_properties(src/MotionPriority.qml PROPERTIES QT_RESOURCE_ALIAS 
 qt_add_qml_module(MotionQuick SHARED
     URI Hics.Motion VERSION 1.0
     NO_CACHEGEN
-    QML_FILES src/MotionPriority.qml src/MotionPresets.qml src/MotionMorph.qml src/MotionTypePlaceholder.qml src/MotionBlob.qml src/MotionFocusRoute.qml src/MotionLoad.qml src/MotionProgress.qml src/MotionReflow.qml src/MotionReflowRow.qml src/MotionTransfer.qml src/MotionDiagnostics.qml
+    QML_FILES src/MotionPriority.qml src/MotionPresets.qml src/MotionMorph.qml src/MotionTypePlaceholder.qml src/MotionBlob.qml src/MotionFocusRoute.qml src/MotionLoad.qml src/MotionProgress.qml src/MotionReflow.qml src/MotionReflowRow.qml src/MotionTransfer.qml src/MotionPopupPolicy.qml src/MotionDiagnostics.qml
     DEPENDENCIES QtQuick
     SOURCES src/effects.h src/effects.cpp src/morphclip.h src/morphclip.cpp src/morphimage.h src/morphimage.cpp src/driver.h src/driver.cpp src/blob.h src/blob.cpp src/anchor.h src/anchor.cpp src/value.h src/value.cpp src/tokens.cpp src/theme.h src/theme.cpp src/drag.h src/drag.cpp src/bounds.h src/reply.h src/reply.cpp src/group.h src/group.cpp src/offset.h src/policy.h src/scalar.h src/scalar.cpp src/host.h src/host.cpp)
 qt_add_resources(MotionQuick motion_defaults PREFIX "/hics/motion" FILES tokens-v1.json)
@@ -95,7 +96,7 @@ install(TARGETS MotionQuick EXPORT HicsMotionTargets LIBRARY DESTINATION ${CMAKE
 install(TARGETS MotionQuickplugin LIBRARY DESTINATION "${module_dir}")
 set_target_properties(MotionQuickplugin PROPERTIES INSTALL_RPATH "$ORIGIN/../../../..")
 install(FILES "${QT_QML_OUTPUT_DIRECTORY}/Hics/Motion/qmldir"
-              src/MotionPriority.qml src/MotionPresets.qml src/MotionMorph.qml src/MotionTypePlaceholder.qml src/MotionBlob.qml src/MotionFocusRoute.qml src/MotionLoad.qml src/MotionProgress.qml src/MotionReflow.qml src/MotionReflowRow.qml src/MotionTransfer.qml src/MotionDiagnostics.qml
+              src/MotionPriority.qml src/MotionPresets.qml src/MotionMorph.qml src/MotionTypePlaceholder.qml src/MotionBlob.qml src/MotionFocusRoute.qml src/MotionLoad.qml src/MotionProgress.qml src/MotionReflow.qml src/MotionReflowRow.qml src/MotionTransfer.qml src/MotionPopupPolicy.qml src/MotionDiagnostics.qml
               "${QT_QML_OUTPUT_DIRECTORY}/Hics/Motion/MotionQuick.qmltypes"
         DESTINATION "${module_dir}")
 
@@ -145,6 +146,12 @@ if(HICS_MOTION_TESTS)
         set_tests_properties(MotionLab.system PROPERTIES TIMEOUT 15
             ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software;GSETTINGS_BACKEND=memory")
     endif()
+    qt_add_executable(MotionPopupTests tests/popup.cpp)
+    target_link_libraries(MotionPopupTests PRIVATE Qt6::Quick Qt6::Test)
+    add_dependencies(MotionPopupTests MotionQuickplugin)
+    add_test(NAME MotionQuick.popup COMMAND MotionPopupTests "${QT_QML_OUTPUT_DIRECTORY}")
+    set_tests_properties(MotionQuick.popup PROPERTIES TIMEOUT 15
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
     qt_add_executable(MotionTransferTests tests/transfer.cpp)
     target_link_libraries(MotionTransferTests PRIVATE Qt6::Quick Qt6::Test)
     add_dependencies(MotionTransferTests MotionQuickplugin)

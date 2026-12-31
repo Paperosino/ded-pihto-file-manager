@@ -308,6 +308,9 @@ Item {
         active: blob.needsDialog && blob.expanded && !!blob.Window.window
         readonly property Controls.Dialog panel: item as Controls.Dialog
         sourceComponent: Controls.Dialog {
+            id: localDialog
+            readonly property MotionPopupPolicy presentation: MotionPopupPolicy { popup: localDialog }
+            popupType: presentation.placement
             parent: blob
             x: blob.workArea.x + (blob.workArea.width - width) / 2
             y: blob.workArea.y + (blob.workArea.height - height) / 2

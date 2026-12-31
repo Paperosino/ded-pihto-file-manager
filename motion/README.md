@@ -184,6 +184,27 @@ MotionQuick.invalidation-basic и MotionQuick.invalidation-threaded сверяю
 Повтор на XCB выполняется как для MotionRenderLoopTests выше, но запускайте
 MotionInvalidationTests с одним аргументом — каталогом импорта QML.
 
+### MotionPopupPolicy
+
+Свяжите popupType с placement до первого открытия. Для непрерывной геометрии
+внутри окна по умолчанию используется Popup.Item, как в диалоге MotionBlob.
+
+~~~qml
+MotionPopupPolicy { id: policy; popup: actions }
+Menu {
+    id: actions
+    popupType: policy.placement
+    MenuItem { text: qsTr("Open") }
+}
+~~~
+
+Для измерения открытого содержимого вызовите policy.localSurface(anchor).
+Результат доступен только в том же окне. Не сохраняйте его после закрытия.
+Для Popup.Window и Popup.Native метод всегда возвращает null, даже если
+платформа выбрала резервный способ показа. Qt сам создаёт меню, управляет
+захватом ввода, модальностью и закрытием. Политика не создаёт визуальных
+объектов и не должна использоваться для повторного вызова open().
+
 ### MotionTransfer
 
 Каждое окно создаёт свой MotionTransfer с постоянным MotionHost и цветом accent.
