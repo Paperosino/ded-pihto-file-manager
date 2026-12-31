@@ -24,7 +24,7 @@
   {"id": "H23", "priority": "P1", "status": "met", "sha": "9f6c92d73ca31704b6f3eb3db7f0dd7fe34412d6", "evidence": "picker-history.md"},
   {"id": "H24", "priority": "P1", "status": "met", "sha": "706a6e12727a704e104e4c52446d1250b66f9982", "evidence": "picker-multi.md"},
   {"id": "H25", "priority": "P0", "status": "met", "sha": "efefbc7a0ad53c55c830e048167366c2d9c4affd", "evidence": "recent-retry.md"},
-  {"id": "F01", "priority": "P0", "status": "unassessed"},
+  {"id": "F01", "priority": "P0", "status": "met", "sha": "ea717148040ff9e3d0805ede6523633f1ff0245a", "evidence": "mounted-places.md"},
   {"id": "F02", "priority": "P0", "status": "unassessed"},
   {"id": "F03", "priority": "P0", "status": "met", "sha": "5b6e4b6a7996c7d63ba6e7701635e5475b7f9795", "evidence": "path-bar.md"},
   {"id": "F04", "priority": "P0", "status": "met", "sha": "5b6e4b6a7996c7d63ba6e7701635e5475b7f9795", "evidence": "path-bar.md"},
