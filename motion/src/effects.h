@@ -37,7 +37,7 @@ signals:
     void changed();
 private:
     Level level_ = Full;
-    qint64 budget_ = 0; // zero delegates admission to Qt
+    qint64 budget_ = 0; // zero disables only the additional caller limit
     quint64 generation_ = 0;
 };
 
@@ -54,6 +54,7 @@ signals:
 protected:
     QSGNode *updatePaintNode(QSGNode *old, UpdatePaintNodeData *data) override;
     void rejectSurface();
+    virtual int simultaneousLayers() const { return 1; }
     virtual QSGNode *emergencyBackground() { return nullptr; }
 private:
     QPointer<MotionEffects> effects_;

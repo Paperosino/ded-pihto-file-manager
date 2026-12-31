@@ -668,3 +668,16 @@ if(HICS_MOTION_TESTS)
     set_tests_properties(MotionQuick.churn PROPERTIES TIMEOUT 90
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
 endif()
+
+if(HICS_MOTION_TESTS)
+    qt_add_executable(MotionSurfaceTests tests/surface.cpp)
+    target_include_directories(MotionSurfaceTests PRIVATE src)
+    target_link_libraries(MotionSurfaceTests PRIVATE MotionQuick MotionCore Qt6::Test)
+    add_dependencies(MotionSurfaceTests MotionQuickplugin)
+    foreach(scale IN ITEMS 1 1.5 2)
+        add_test(NAME MotionQuick.surface-${scale} COMMAND MotionSurfaceTests
+            "${QT_QML_OUTPUT_DIRECTORY}" "${scale}")
+        set_tests_properties(MotionQuick.surface-${scale} PROPERTIES TIMEOUT 15
+            ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software;QT_SCALE_FACTOR=${scale}")
+    endforeach()
+endif()

@@ -25,6 +25,7 @@ signals:
     void colorChanged();
     void shadowChanged();
 private:
+    int simultaneousLayers() const override { return 2; } // incoming and departing blobs
     QSGNode *emergencyBackground() override;
     QRectF referenceArea_, referenceAnchor_;
     int previousEdge_ = 0, preference_ = 0;
