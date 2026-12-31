@@ -1248,12 +1248,66 @@ Rectangle {
 
 Метод geometry возвращает промежуточную геометрию для текущего поколения,
 иначе logicalRect. Для повторной сортировки во время движения используется
-текущая траектория. Невидимые, отсутствующие с одной стороны или помеченные
+текущая траектория. Записи вне области с запасом, отсутствующие с одной стороны или помеченные
 available=false записи не создают переходов. Передача пустого второго
 массива снимает прежние переходы. Повтор ключа с тем же поколением среди
 видимых записей отклоняет весь вызов без замены прежнего набора. Свойство
 count показывает размер сохранённого набора, включая завершившиеся пути
 до следующего apply. Оно не является счётчиком активных анимаций.
+
+### Большие списки и сетки
+
+В ListView и GridView с reuseItems используйте MotionReflowRow как корень
+делегата. Вид управляет логическим положением строки. Вложенная кнопка
+получает смещение относительно этого положения и движется вместе с текстом.
+
+```qml
+MotionReflow { id: flowController; host: motionHost; overscan: 48 }
+ListView {
+    id: view
+    anchors.fill: parent
+    model: catalog
+    reuseItems: true
+    cacheBuffer: 96
+    delegate: MotionReflowRow {
+        id: row
+        required property string objectId
+        required property string revision
+        flow: flowController
+        motionKey: objectId
+        generation: revision
+        width: view.width
+        height: 24
+        Button {
+            x: row.frame.x - row.x
+            y: row.frame.y - row.y
+            width: row.frame.width
+            height: row.frame.height
+            text: row.objectId
+        }
+    }
+    function reorder(): void {
+        const before = flowController.capture(contentItem)
+        catalog.reorder()
+        forceLayout()
+        flowController.apply(before, flowController.capture(contentItem),
+                             Qt.rect(contentX, contentY, width, height))
+    }
+}
+```
+
+Метод capture обходит только созданные строки данного контроллера и исключает
+пул. Оба снимка и viewport задаются в координатах contentItem. Для асинхронной
+сортировки второй снимок нужно брать после применения результата к модели.
+Пара objectId и revision остаётся той же при перестановке, но меняется
+при замене объекта. Индекс для идентификации не подходит.
+
+По умолчанию запас overscan нулевой. Положительное значение в логических
+пикселях ограничено одним размером viewport с каждой стороны по каждой оси.
+Запас не создаёт дополнительные делегаты. Их число определяет сам вид.
+При возврате строки в пул и при её уничтожении release снимает путь
+по ключу и поколению. До повторного назначения строка использует свою
+логическую геометрию. Новый делегат обращается только к своей паре ключей.
 
 ### MotionDriver
 

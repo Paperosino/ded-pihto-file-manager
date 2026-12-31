@@ -4,6 +4,7 @@ import Hics.Motion 1.0
 QtObject {
     id: flow
     required property MotionHost host
+    property real overscan: 0
     readonly property MotionValue profile: MotionValue { profile: MotionProfile.Spatial }
     Component.onCompleted: host.track(profile)
     readonly property int count: Object.keys(state.paths).length
@@ -22,6 +23,28 @@ QtObject {
     function geometry(id: string, generation: string, fallback: rect): rect {
         const path = state.paths[key(id, generation)]
         return path?.running ? path.snapshot.windowRect : fallback
+    }
+
+    function release(id: string, generation: string): void {
+        const k = key(id, generation)
+        const path = state.paths[k]
+        if (!path)
+            return
+        delete state.paths[k]
+        state.pathsChanged()
+        path.cancel()
+        path.destroy()
+    }
+
+    // Only instantiated delegates are visited. The model itself may be remote.
+    function capture(content: Item): var {
+        const result = []
+        for (const child of content.children) {
+            if (child instanceof MotionReflowRow && child.flow === flow && !child.pooled)
+                result.push({motionKey: child.motionKey, generation: child.generation,
+                             rect: child.logicalRect})
+        }
+        return result
     }
 
     function valid(r: rect): bool {
@@ -54,8 +77,13 @@ QtObject {
     function apply(before: var, after: var, viewport: rect): bool {
         if (!host || state.applying || !valid(viewport) || (state.owner && state.owner !== host))
             return false
-        const old = indexVisible(before, viewport)
-        const next = indexVisible(after, viewport)
+        const extra = isFinite(overscan) ? Math.max(0, overscan) : 0
+        const dx = Math.min(extra, viewport.width)
+        const dy = Math.min(extra, viewport.height)
+        const area = Qt.rect(viewport.x-dx, viewport.y-dy,
+                             viewport.width+2*dx, viewport.height+2*dy)
+        const old = indexVisible(before, area)
+        const next = indexVisible(after, area)
         if (!old || !next)
             return false
 
