@@ -169,7 +169,7 @@
   {"id": "HM-BLB-006", "priority": "P0", "status": "met", "sha": "2ba4e265ac8126b63bbd11a118d8a1e620c580ca", "evidence": "motion-binding.md"},
   {"id": "HM-BLB-007", "priority": "P0", "status": "met", "sha": "504ad1a00629670b37c1d38ea645498c2db0383a", "evidence": "motion-fold.md"},
   {"id": "HM-BLB-008", "priority": "P0", "status": "met", "sha": "bee39940ce2ba321642d2fcef6a67d9fcc5c77b8", "evidence": "motion-hit.md"},
-  {"id": "HM-BLB-009", "priority": "P0", "status": "unassessed"},
+  {"id": "HM-BLB-009", "priority": "P0", "status": "met", "sha": "a7eb1330893cabcc7afbdead0a78e25a2e5c26b1", "evidence": "motion-update.md"},
   {"id": "HM-BLB-010", "priority": "P1", "status": "unassessed"},
   {"id": "HM-BLB-011", "priority": "P1", "status": "unassessed"},
   {"id": "HM-INP-001", "priority": "P0", "status": "unassessed"},
