@@ -32,6 +32,9 @@ mod qobject {
         #[qproperty(QString, name_bytes, cxx_name = "nameBytes")]
         #[qproperty(QString, error)]
         #[qproperty(bool, busy)]
+        #[qproperty(QString, versions)]
+        #[qproperty(QString, version_result, cxx_name = "versionResult")]
+        #[qproperty(bool, version_busy, cxx_name = "versionBusy")]
         #[qproperty(QString, cloud_state, cxx_name = "cloudState")]
         #[qproperty(bool, cloud_readable, cxx_name = "cloudReadable")]
         #[qproperty(bool, cloud_folder, cxx_name = "cloudFolder")]
@@ -100,6 +103,9 @@ mod qobject {
         #[cxx_name = "extensionRequest"]
         fn extension_request(self: Pin<&mut PropertiesModel>, index: i32);
         #[qinvokable]
+        #[cxx_name = "versionRequest"]
+        fn version_request(self: Pin<&mut PropertiesModel>, index: i32, restore: bool);
+        #[qinvokable]
         fn inspect(self: Pin<&mut PropertiesModel>, uri: &QString, name: &QString);
         #[qinvokable]
         fn cancel(self: Pin<&mut PropertiesModel>);
@@ -136,9 +142,11 @@ mod qobject {
     impl cxx_qt::Threading for PropertiesModel {}
 }
 pub(crate) mod annotations;
+mod checksum;
 #[path = "detail_columns.rs"]
 mod details;
 mod extensions;
+mod versions;
 use crate::model::{codes, message};
 use acl_input::parse_acl_entries;
 use cxx_qt::{CxxQtType, Threading};
@@ -169,6 +177,10 @@ pub struct PropertiesModelRust {
     name_bytes: QString,
     error: QString,
     busy: bool,
+    versions: QString,
+    version_result: QString,
+    version_busy: bool,
+    version_rows: Vec<versions::Version>,
     cloud_state: QString,
     cloud_readable: bool,
     cloud_folder: bool,
@@ -393,48 +405,6 @@ impl qobject::PropertiesModel {
         });
     }
 
-    pub fn calculate_checksum(mut self: Pin<&mut Self>) {
-        if *self.checking() {
-            self.rust().checksum_token.cancel();
-            self.set_checking(false);
-            return;
-        }
-        if *self.busy() || !*self.can_checksum() || self.rust().cancellation.is_cancelled() {
-            return;
-        }
-        let (Some(uri), Some(id), Some(runtime)) =
-            (self.rust().uri.clone(), self.rust().inspected_identity, crate::runtime_handle())
-        else {
-            self.set_checksum(message("properties_unavailable", &[]));
-            return;
-        };
-        let mut cx = OpContext::new(DirGeneration(self.rust().generation));
-        cx.deadline = Some(Instant::now() + Duration::from_secs(600));
-        let token = cx.cancellation.clone();
-        self.as_mut().rust_mut().checksum_token = token.clone();
-        self.as_mut().set_checksum(QString::default());
-        self.as_mut().set_checking(true);
-        let qt = self.qt_thread();
-        runtime.spawn(async move {
-            let result = crate::worker::recover_worker(
-                "checksum",
-                hics_fm_backend_local::checksum_crc32c(uri, id, cx),
-            )
-            .await;
-            crate::delivery(qt.queue(move |mut model| {
-                crate::require_gui_thread();
-                if token.is_cancelled() {
-                    return;
-                }
-                model.as_mut().set_checksum(match result {
-                    Ok(Ok(value)) => QString::from(&format!("{value:08x}")),
-                    _ => message("properties_unavailable", &[]),
-                });
-                model.set_checking(false);
-            }));
-        });
-    }
-
     pub fn cancel_save(mut self: Pin<&mut Self>) {
         if (*self.saving() || *self.acl_saving()) && !*self.stopping_save() {
             self.rust().save_token.cancel();
@@ -448,6 +418,10 @@ impl qobject::PropertiesModel {
         self.as_mut().set_can_checksum(false);
         self.as_mut().set_checksum(QString::default());
         self.as_mut().extension_request(-2);
+        self.as_mut().set_versions(QString::default());
+        self.as_mut().set_version_result(QString::default());
+        self.as_mut().set_version_busy(false);
+        self.as_mut().rust_mut().version_rows.clear();
         self.as_mut().set_measuring(false);
         self.rust().cancellation.cancel();
         self.as_mut().set_stopping_save(false);

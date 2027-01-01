@@ -4124,6 +4124,68 @@ Default ACLs apply only to newly created items. Existing items keep their permis
             <translation>Обзор</translation>
         </message>
         <message>
+            <source>Previous versions</source>
+            <translation>Предыдущие версии</translation>
+        </message>
+        <message>
+            <source>Snapper · Latest 128 snapshots · Separate from Undo</source>
+            <translation>Snapper · Последние 128 снимков · Отдельно от отмены операций</translation>
+        </message>
+        <message>
+            <source>Refresh versions</source>
+            <translation>Обновить версии</translation>
+        </message>
+        <message>
+            <source>Newer version</source>
+            <translation>Новее</translation>
+        </message>
+        <message>
+            <source>Snapshot %1 · %2 bytes</source>
+            <extracomment>%1 is the numeric Snapper snapshot ID, %2 the file length in bytes.</extracomment>
+            <translation>Снимок %1 · %2 байт</translation>
+        </message>
+        <message>
+            <source>Older version</source>
+            <translation>Старее</translation>
+        </message>
+        <message>
+            <source>Compare</source>
+            <translation>Сравнить</translation>
+        </message>
+        <message>
+            <source>Restore beside original</source>
+            <translation>Восстановить рядом</translation>
+        </message>
+        <message>
+            <source>Restoring…</source>
+            <translation>Восстановление…</translation>
+        </message>
+        <message>
+            <source>Checking…</source>
+            <translation>Проверка…</translation>
+        </message>
+        <message>
+            <source>Saved beside original: %1</source>
+            <extracomment>%1 is the new file name in the current directory.</extracomment>
+            <translation>Копия сохранена рядом: %1</translation>
+        </message>
+        <message>
+            <source>Contents match</source>
+            <translation>Содержимое совпадает</translation>
+        </message>
+        <message>
+            <source>Contents differ</source>
+            <translation>Содержимое различается</translation>
+        </message>
+        <message>
+            <source>No accessible versions found</source>
+            <translation>Доступных версий не найдено</translation>
+        </message>
+        <message>
+            <source>Check the snapshot, permissions and destination name. Existing files are never replaced.</source>
+            <translation>Проверьте доступность снимка, права и имя копии. Существующие файлы не заменяются.</translation>
+        </message>
+        <message>
             <source>Cloud storage</source>
             <translation>Облачное хранилище</translation>
         </message>

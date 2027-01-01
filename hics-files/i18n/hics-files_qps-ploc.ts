@@ -4124,6 +4124,68 @@ Default ACLs apply only to newly created items. Existing items keep their permis
             <translation>Ĥíĉš Fíĺéš: Óṽéŕṽíéŵ··</translation>
         </message>
         <message>
+            <source>Previous versions</source>
+            <translation>Ĥíĉš Fíĺéš: Ṕŕéṽíóúš ṽéŕšíóńš·····</translation>
+        </message>
+        <message>
+            <source>Snapper · Latest 128 snapshots · Separate from Undo</source>
+            <translation>Ĥíĉš Fíĺéš: Šńáṕṕéŕ · Ĺáţéšţ 128 šńáṕšĥóţš · Šéṕáŕáţé ƒŕóm Úńđó·················</translation>
+        </message>
+        <message>
+            <source>Refresh versions</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéƒŕéšĥ ṽéŕšíóńš·····</translation>
+        </message>
+        <message>
+            <source>Newer version</source>
+            <translation>Ĥíĉš Fíĺéš: Ńéŵéŕ ṽéŕšíóń····</translation>
+        </message>
+        <message>
+            <source>Snapshot %1 · %2 bytes</source>
+            <extracomment>%1 is the numeric Snapper snapshot ID, %2 the file length in bytes.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Šńáṕšĥóţ %1 · %2 ƀýţéš·······</translation>
+        </message>
+        <message>
+            <source>Older version</source>
+            <translation>Ĥíĉš Fíĺéš: Óĺđéŕ ṽéŕšíóń····</translation>
+        </message>
+        <message>
+            <source>Compare</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉómṕáŕé··</translation>
+        </message>
+        <message>
+            <source>Restore beside original</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéšţóŕé ƀéšíđé óŕíĝíńáĺ········</translation>
+        </message>
+        <message>
+            <source>Restoring…</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéšţóŕíńĝ…···</translation>
+        </message>
+        <message>
+            <source>Checking…</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĥéĉķíńĝ…···</translation>
+        </message>
+        <message>
+            <source>Saved beside original: %1</source>
+            <extracomment>%1 is the new file name in the current directory.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Šáṽéđ ƀéšíđé óŕíĝíńáĺ: %1········</translation>
+        </message>
+        <message>
+            <source>Contents match</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóńţéńţš máţĉĥ····</translation>
+        </message>
+        <message>
+            <source>Contents differ</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóńţéńţš đíƒƒéŕ·····</translation>
+        </message>
+        <message>
+            <source>No accessible versions found</source>
+            <translation>Ĥíĉš Fíĺéš: Ńó áĉĉéššíƀĺé ṽéŕšíóńš ƒóúńđ·········</translation>
+        </message>
+        <message>
+            <source>Check the snapshot, permissions and destination name. Existing files are never replaced.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĥéĉķ ţĥé šńáṕšĥóţ, ṕéŕmíššíóńš áńđ đéšţíńáţíóń ńámé. Éẋíšţíńĝ ƒíĺéš áŕé ńéṽéŕ ŕéṕĺáĉéđ.······························</translation>
+        </message>
+        <message>
             <source>Cloud storage</source>
             <translation>Ĥíĉš Fíĺéš: Ĉĺóúđ šţóŕáĝé····</translation>
         </message>

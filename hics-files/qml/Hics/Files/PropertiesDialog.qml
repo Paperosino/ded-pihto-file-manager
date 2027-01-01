@@ -54,6 +54,7 @@ Dialog {
     property bool showSaveProgress: false
     property string pendingUsageUri: ""
 
+    property bool versionsVisible: false
     property string cloudSource: ""
     signal cloudCopy(var owner, string source, string destination)
     function cloudLabel(state) {
@@ -126,6 +127,7 @@ Dialog {
         const pane = returnFocusItem;
         const row = pane?.currentIndex ?? -1;
         const model = pane?.activeDirectoryModel;
+        versionsVisible = false;
         cloudSource = model && row >= 0 && !pane.treeActive && model.rowUri(row) === uri
                       ? model.rowSourceSnapshot(row) : "";
         metadata.inspect(uri, name);
@@ -322,6 +324,138 @@ Dialog {
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontLarge
                             textFormat: Text.PlainText
+                            wrapMode: Text.WrapAnywhere
+                        }
+                        ToolbarButton {
+                            onClicked: {
+                                dialog.versionsVisible = !dialog.versionsVisible;
+                                if (dialog.versionsVisible && !metadata.versionBusy)
+                                    versions.load();
+                            }
+                            objectName: "previousVersions"
+                            visible: dialog.single && metadata.canChecksum && !metadata.cloudState
+                            checked: dialog.versionsVisible
+                            symbol: "history"
+                            text: qsTr("Previous versions")
+                            compact: dialog.width < Theme.scaled(480)
+                        }
+                    }
+                    ColumnLayout {
+                        id: versions
+                        property int position: 0
+                        property bool restoring: false
+                        property bool showResult: false
+                        readonly property var rows: metadata.versions ? JSON.parse(metadata.versions) : []
+                        readonly property var row: rows[position]
+                        function load() {
+                            position = 0;
+                            request(-1, false);
+                        }
+                        function request(index, save) {
+                            restoring = save;
+                            showResult = true;
+                            metadata.versionRequest(index, save);
+                        }
+                        onPositionChanged: showResult = false
+                        Layout.fillWidth: true
+                        visible: dialog.versionsVisible && dialog.single && metadata.canChecksum
+                        spacing: Theme.spaceXS
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Label {
+                                Layout.fillWidth: true
+                                text: qsTr("Snapper · Latest 128 snapshots · Separate from Undo")
+                                color: Theme.mOnSurface
+                                font.family: Theme.fontFamily
+                                wrapMode: Text.Wrap
+                            }
+                            ToolbarButton {
+                                onClicked: versions.load()
+                                objectName: "refreshVersions"
+                                enabled: !metadata.versionBusy
+                                compact: true
+                                symbol: "refresh"
+                                text: qsTr("Refresh versions")
+                            }
+                        }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            visible: !!versions.row
+                            enabled: !metadata.versionBusy
+                            ToolbarButton {
+                                onClicked: --versions.position
+                                objectName: "newerVersion"
+                                enabled: versions.position > 0
+                                compact: true
+                                symbol: "chevron_left"
+                                text: qsTr("Newer version")
+                            }
+                            Label {
+                                Layout.fillWidth: true
+                                objectName: "versionInfo"
+                                text: {
+                                    const row = versions.row;
+                                    if (!row)
+                                        return "";
+                                    const date = row.time === null ? "" : " · " +
+                                        new Date(row.time * 1000).toLocaleString(Qt.locale(), Locale.ShortFormat);
+                                    //: %1 is the numeric Snapper snapshot ID, %2 the file length in bytes.
+                                    return qsTr("Snapshot %1 · %2 bytes").arg(row.id).arg(row.size) + date;
+                                }
+                                color: Theme.mOnSurface
+                                font.family: Theme.fontFamily
+                                wrapMode: Text.Wrap
+                            }
+                            ToolbarButton {
+                                onClicked: ++versions.position
+                                objectName: "olderVersion"
+                                enabled: versions.position + 1 < versions.rows.length
+                                compact: true
+                                symbol: "chevron_right"
+                                text: qsTr("Older version")
+                            }
+                        }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            visible: !!versions.row
+                            enabled: !metadata.versionBusy
+                            ToolbarButton {
+                                onClicked: versions.request(versions.position, false)
+                                objectName: "compareVersion"
+                                compact: dialog.width < Theme.scaled(490)
+                                symbol: "compare_arrows"
+                                text: qsTr("Compare")
+                            }
+                            ToolbarButton {
+                                onClicked: versions.request(versions.position, true)
+                                objectName: "restoreVersion"
+                                compact: dialog.width < Theme.scaled(370)
+                                symbol: "file_copy"
+                                text: qsTr("Restore beside original")
+                            }
+                        }
+                        Label {
+                            Layout.fillWidth: true
+                            objectName: "versionStatus"
+                            visible: versions.showResult && text.length > 0
+                            textFormat: Text.PlainText
+                            text: {
+                                if (metadata.versionBusy)
+                                    return versions.restoring ? qsTr("Restoring…") : qsTr("Checking…");
+                                const result = metadata.versionResult;
+                                if (result.startsWith("saved:"))
+                                    //: %1 is the new file name in the current directory.
+                                    return qsTr("Saved beside original: %1").arg(result.slice(6));
+                                switch (result) {
+                                case "equal": return qsTr("Contents match");
+                                case "different": return qsTr("Contents differ");
+                                case "empty": return qsTr("No accessible versions found");
+                                case "failed": return qsTr("Check the snapshot, permissions and destination name. Existing files are never replaced.");
+                                default: return "";
+                                }
+                            }
+                            color: metadata.versionResult === "failed" ? Theme.error : Theme.mOnSurface
+                            font.family: Theme.fontFamily
                             wrapMode: Text.WrapAnywhere
                         }
                     }
