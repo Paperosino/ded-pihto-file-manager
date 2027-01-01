@@ -87,6 +87,8 @@ Rectangle {
     }
     readonly property string accessibilityItemDescription: {
         const parts = [itemKindText];
+        if (syncBadge.item?.description)
+            parts.push(syncBadge.item.description);
         if (controller.icons && hicsPreferences.iconCaption === 4 && !cutPending
                 && iconCaption.text !== "—")
             parts.push(iconCaption.text);
@@ -511,6 +513,70 @@ Rectangle {
             textFormat: Text.PlainText
             color: Theme.mOnSurfaceVariant
             elide: Text.ElideMiddle
+        }
+    }
+    // Candidate paths are cheap to reject here. Rust validates the actual
+    // runtime directory and provider before asking GVfs for emblems.
+    Loader {
+        id: syncBadge
+        parent: row.controller.icons ? gridIconSlot : listIconSlot
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        anchors.rightMargin: -Theme.spaceXS
+        readonly property real gridInset: Math.max(0, (gridIconSlot.height - gridIconSlot.width) / 2)
+        anchors.bottomMargin: row.controller.icons ? gridInset
+                                                   : -Theme.spaceXS
+        width: Theme.scaled(row.controller.icons ? 20 : 16)
+        height: width
+        z: 3
+        asynchronous: true
+        active: !row.disposing && row.visible && row.index >= 0 && row.entryUri.startsWith("file:///")
+                && row.entryUri.includes("/gvfs/") && !!thumbnail.viewport
+                && row.y + row.height > thumbnail.viewport.contentY
+                && row.y < thumbnail.viewport.contentY + thumbnail.viewport.height
+                && row.x + row.width > thumbnail.viewport.contentX
+                && row.x < thumbnail.viewport.contentX + thumbnail.viewport.width
+        sourceComponent: Rectangle {
+            id: badge
+            objectName: "fileSyncBadge"
+            readonly property string stateCode: status.syncBadge
+            readonly property string description: {
+                switch (stateCode) {
+                case "cloud": return qsTranslate("PropertiesDialog", "Cloud only");
+                case "local": return qsTranslate("PropertiesDialog", "Available locally");
+                case "conflict": return qsTranslate("PropertiesDialog", "Sync conflict");
+                case "error": return qsTranslate("PropertiesDialog", "Sync error");
+                case "unknown": return qsTranslate("PropertiesDialog", "Sync status unknown");
+                default: return "";
+                }
+            }
+            readonly property string sourceKey: JSON.stringify([row.entryUri, row.modifiedText,
+                                                                 row.modifiedNsec, row.sizeBytes])
+            onSourceKeyChanged: if (settleBadge) {
+                                    status.cancel();
+                                    settleBadge.restart();
+                                }
+            Timer {
+                id: settleBadge
+                interval: 60
+                running: true
+                onTriggered: status.inspectSyncBadge(row.entryUri)
+            }
+            visible: !!description
+            radius: width / 2
+            color: Theme.surfaceContainerHigh
+            Accessible.ignored: true
+            PreviewModel {
+                id: status
+            }
+            MaterialIcon {
+                anchors.centerIn: parent
+                font.pixelSize: parent.width - Theme.spaceXS
+                symbol: badge.stateCode === "cloud" ? "cloud" : badge.stateCode === "local" ? "check_circle"
+                        : badge.stateCode === "conflict" ? "warning" : badge.stateCode === "error" ? "error" : "help"
+                color: badge.stateCode === "error" || badge.stateCode === "conflict" ? Theme.error
+                       : badge.stateCode === "unknown" ? Theme.mOnSurfaceVariant : Theme.primary
+            }
         }
     }
     // A single renderer per delegate. The list checkbox still owns the icon

@@ -82,6 +82,53 @@ static void probe(QQuickWindow *w, QQmlEngine *) {
       }
     }
   };
+  const QStringList states{"cloud", "local", "conflict", "error", "unknown"};
+  auto badges = [&](QString mode) {
+    auto inspect = [&](auto &&self, QQuickItem *node, QStringList &found) -> void {
+      if (!node->isVisible())
+        return;
+      if (node->objectName() == "fileSyncBadge") {
+        auto *row = node->parentItem();
+        while (row && !row->property("accessibilityItemDescription").isValid())
+          row = row->parentItem();
+        check(row, "badge belongs to a file");
+        const auto name = row->property("entryUri").toString().section(QLatin1Char(47), -1);
+        const int n = name.left(3).toInt() - 1;
+        const auto state = node->property("stateCode").toString();
+        const auto description = node->property("description").toString();
+        if (n >= 0 && n < states.size() && state == states[n] && !description.isEmpty()
+            && row->property("accessibilityItemDescription").toString().contains(description)
+            && rect(row).intersects(rect(node)) && w->contentItem()->boundingRect().contains(rect(node)))
+          found << state;
+      }
+      for (auto *child : node->childItems())
+        self(self, child, found);
+    };
+    const auto ready = QTest::qWaitFor([&] {
+      QStringList found;
+      inspect(inspect, view, found);
+      found.removeDuplicates();
+      return found.size() == states.size();
+    }, 5000);
+    frame();
+    if (!ready) {
+      auto dump = [&](auto &&self, QQuickItem *node) -> void {
+        if (node->property("accessibilityItemDescription").isValid() ||
+            node->objectName() == "fileSyncBadge")
+          qWarning() << node->property("name") << node->property("description") << node->property("entryUri") << node->property("stateCode")
+                     << node->property("accessibilityItemDescription") << node->isVisible() << rect(node);
+        for (auto *child : node->childItems())
+          self(self, child);
+      };
+      dump(dump, view);
+      w->grabWindow().save("/work/failed.png");
+      qFatal("Missing badges in %s", qPrintable(mode));
+    }
+    check(w->grabWindow().save("/work/badges-" + mode + ".png"), "badge frame");
+    noRead();
+    fprintf(stderr, "PASS %s five sync badges without content access\n", qPrintable(mode));
+  };
+  badges("initial");
   QTest::keyClick(w, Qt::Key_End);
   wait([&] { return view->property("currentIndex").toInt() == 104; }, "end");
   QTest::keyClick(w, Qt::Key_Home);
@@ -107,12 +154,14 @@ static void probe(QQuickWindow *w, QQmlEngine *) {
   noRead();
   w->resize(1540, 920);
   frame();
-  for (QString mode : {"gallery", "columns", "list"}) {
+  for (QString mode : {"icons", "gallery", "columns", "list"}) {
     check(QMetaObject::invokeMethod(view, "setMode", Q_ARG(QVariant, mode)),
           "setMode");
     wait([&] { return view->property("mode").toString() == mode; }, "mode");
     QTest::keyClick(w, Qt::Key_Home);
-    if (mode != "list") {
+    if (mode == "icons" || mode == "list") {
+      badges(mode);
+    } else {
       wait(
           [&] {
             auto *preview = w->findChild<QObject *>(mode + "PreviewModel");

@@ -16,6 +16,7 @@ mod qobject {
         #[qml_element]
         #[qproperty(bool, batch_images, cxx_name = "batchImages")]
         #[qproperty(bool, busy)]
+        #[qproperty(QString, sync_badge, cxx_name = "syncBadge")]
         #[qproperty(QString, kind)]
         #[qproperty(QString, text)]
         #[qproperty(QString, image_source, cxx_name = "imageSource")]
@@ -27,6 +28,9 @@ mod qobject {
         type PreviewModel = super::PreviewModelRust;
         #[qinvokable]
         fn inspect(self: Pin<&mut PreviewModel>, uri: &QString);
+        #[qinvokable]
+        #[cxx_name = "inspectSyncBadge"]
+        fn inspect_sync_badge(self: Pin<&mut PreviewModel>, uri: &QString);
         #[qinvokable]
         #[cxx_name = "inspectPassive"]
         fn inspect_passive(self: Pin<&mut PreviewModel>, uri: &QString);
@@ -134,6 +138,7 @@ pub struct PreviewModelRust {
     staged_image: Option<ImageFrame>,
     visible_image: Option<ImageFrame>,
     busy: bool,
+    sync_badge: QString,
     kind: QString,
     text: QString,
     image_source: QString,
@@ -254,6 +259,7 @@ impl qobject::PreviewModel {
     }
     fn clear_payload(mut self: Pin<&mut Self>) {
         self.as_mut().rust_mut().staged_image = None;
+        self.as_mut().set_sync_badge(QString::default());
         self.as_mut().set_text(QString::default());
         self.as_mut().set_image_source(QString::default());
         self.as_mut().set_media_source(QString::default());
@@ -276,6 +282,33 @@ impl qobject::PreviewModel {
         self.as_mut().set_error_code(QString::from("invalid_media"));
         self.as_mut().set_truncated(false);
     }
+    // A separate delegate instance uses only the bounded GVfs metadata route.
+    // In particular, never fall back to a content preview for an unknown state.
+    pub fn inspect_sync_badge(mut self: Pin<&mut Self>, uri: &QString) {
+        self.as_mut().cancel();
+        let Ok(parsed) = Uri::parse(&uri.to_string()) else { return };
+        if crate::model::local_uri_bytes(&parsed).is_err()
+            || !hics_fm_storage::cloud_mount(parsed.local_bytes())
+        {
+            return;
+        }
+        let Some(runtime) = crate::runtime_handle() else { return };
+        let Some(generation) = self.rust().generation.checked_add(1) else { return };
+        let token = CancellationToken::new();
+        self.as_mut().rust_mut().generation = generation;
+        self.as_mut().rust_mut().cancellation = token.clone();
+        let qt = self.qt_thread();
+        runtime.spawn(async move {
+            let (state, _) = hics_fm_storage::goa::sync_info(parsed.local_bytes(), &token).await;
+            crate::delivery(qt.queue(move |mut model| {
+                crate::require_gui_thread();
+                if accept_reply(generation, model.rust().generation, &token) {
+                    model.as_mut().set_sync_badge(QString::from(&state));
+                }
+            }));
+        });
+    }
+
     pub fn inspect_passive(mut self: Pin<&mut Self>, uri: &QString) {
         if Uri::parse(&uri.to_string()).is_ok_and(|parsed| {
             crate::model::local_uri_bytes(&parsed).is_ok()
