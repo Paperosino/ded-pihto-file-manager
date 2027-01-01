@@ -1276,10 +1276,22 @@ FocusScope {
     signal treeOpenWithRequested(string uri, string name)
     signal treePropertiesRequested(string uri, string name)
     function showTreeContext(index, sceneX, sceneY) {
-        const menu = treeMenu.item;
-        if (!menu || !readyTreeItem || !readyTreeItem.rows[index])
+        if (!treeMenu.item || !readyTreeItem || !readyTreeItem.rows[index])
             return;
         const row = readyTreeItem.rows[index];
+        const kind = Layouts.context(root.selectionCount, row.directory);
+        const key = kind + JSON.stringify(root.menuProfile?.[kind] || []);
+        if (treeMenu.item.layoutKey !== key) {
+            if (treeMenu.item.layoutKey) {
+                treeMenu.reloading = true;
+                treeMenu.reloading = false;
+            }
+            root.contextProjection.compose(treeMenu, kind, true);
+            treeMenu.item.layoutKey = key;
+        }
+        const menu = treeMenu.item;
+        if (!menu.count)
+            return;
         entryMenu.item?.close();
         backgroundMenu.item?.close();
         menu.targetUri = row.uri;
@@ -1292,17 +1304,21 @@ FocusScope {
     // Create synchronously on entry so the first pointer or Menu key works.
     Loader {
         id: treeMenu
-        active: root.treeActive
+        property bool reloading: false
+        property var sourceMenus: []
+        onActiveChanged: if (!active) sourceMenus = []
+        active: root.treeActive && !reloading
         sourceComponent: root.treeMenuFactory
     }
     readonly property Component treeMenuFactory: HicsMenu {
         id: treeContext
         // A modal preview takes over the menu grab immediately. Do not leave
         // an exiting menu over the tree when Escape returns to the pane.
-        onClosed: modalHandoff = false
         property string targetUri: ""
         property string targetName: ""
         property bool targetDirectory: false
+        property string layoutKey: ""
+        onClosed: modalHandoff = false
         objectName: "treeContextMenu"
         exitFocusTarget: root
         // showTreeContext maps scene coordinates into this FileView; the popup

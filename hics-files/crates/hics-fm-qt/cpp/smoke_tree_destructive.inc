@@ -36,7 +36,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_TREE_DESTRUCTIVE") == 1) {
     auto* tree = projection && projection->objectName() == "treeViewport" ? projection : nullptr;
     auto* menu = root->findChild<QObject*>("treeContextMenu");
     auto* dialog = root->findChild<QObject*>(move ? "moveDialog" : "permanentDeleteDialog");
-    if (!view || (stage > 8 && stage != 90 && !dialog)) { fail("missing real controls"); return; }
+    if (!view || (stage > 8 && stage != 71 && stage != 90 && !dialog)) { fail("missing real controls"); return; }
     if (!root->property("fontsReady").toBool() || model->property("busy").toBool()
         || model->property("refreshing").toBool() || model->property("sorting").toBool()
         || view->property("switching").toBool()) return;
@@ -184,8 +184,16 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_TREE_DESTRUCTIVE") == 1) {
     }
     if (stage == 7) {
         if (!menu->property("opened").toBool() || !readyFrame()) return;
+        auto* transfer = root->findChild<QQuickItem*>("treeContextTransferAction");
+        if (!transfer || !click(transfer)) { fail("file actions not mouse reachable"); return; }
+        stage = 71;
+        return;
+    }
+    if (stage == 71) {
+        auto* submenu = root->findChild<QObject*>("treeContextTransferMenu");
+        if (!submenu || !submenu->property("opened").toBool() || !readyFrame()) return;
         auto* action = root->findChild<QQuickItem*>(move ? "treeMoveToAction" : "treeDeletePermanentlyAction");
-        auto* list = qobject_cast<QQuickItem*>(object(menu->property("contentItem")));
+        auto* list = qobject_cast<QQuickItem*>(object(submenu->property("contentItem")));
         if (!list || !action || !action->isEnabled()) { fail("missing menu action"); return; }
         if (list->property("moving").toBool()) return;
         const auto bounds = list->mapRectToScene(list->boundingRect());

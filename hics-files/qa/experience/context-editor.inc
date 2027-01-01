@@ -125,6 +125,24 @@ if (qgetenv("FOOTER_MODE").startsWith("context-")) {
   // Park the pointer outside the cascade so it cannot open a submenu.
   QTest::mouseMove(w, QPoint(3, 3));
   frame();
+  QStringList ids, expected[4];
+    auto read = [&](auto &&self, QObject *obj, QString prefix) -> void {
+      auto js = engine->newQObject(obj);
+      int count = obj->property("count").toInt();
+      fprintf(stderr, "reading %s %s count=%d\n",
+              obj->metaObject()->className(), qPrintable(prefix), count);
+      require(count > 0, "empty group");
+      for (int n = 0; n < count; ++n) {
+        auto *sub = js.property("menuAt").callWithInstance(js, {n}).toQObject();
+        auto *entry =
+            js.property("itemAt").callWithInstance(js, {n}).toQObject();
+        require(entry, "entry");
+        if (sub)
+          self(self, sub, sub->property("actionId").toString() + "/");
+        else
+          ids << prefix + entry->property("actionId").toString();
+      }
+    };
   for (int mode : {0, 1, 2, 3, 1}) {
     int row = mode == 0 ? -1 : mode == 2 ? 0 : 1;
     if (row >= 0)
@@ -154,25 +172,9 @@ if (qgetenv("FOOTER_MODE").startsWith("context-")) {
             }),
             "context opened");
     frame();
-    QStringList ids;
-    auto read = [&](auto &&self, QObject *obj, QString prefix) -> void {
-      auto js = engine->newQObject(obj);
-      int count = obj->property("count").toInt();
-      fprintf(stderr, "reading %s %s count=%d\n",
-              obj->metaObject()->className(), qPrintable(prefix), count);
-      require(count > 0, "empty group");
-      for (int n = 0; n < count; ++n) {
-        auto *sub = js.property("menuAt").callWithInstance(js, {n}).toQObject();
-        auto *entry =
-            js.property("itemAt").callWithInstance(js, {n}).toQObject();
-        require(entry, "entry");
-        if (sub)
-          self(self, sub, sub->property("actionId").toString() + "/");
-        else
-          ids << prefix + entry->property("actionId").toString();
-      }
-    };
+    ids.clear();
     read(read, menu, "");
+    expected[mode] = ids;
     fprintf(stderr, "mode=%d %s\n", mode, qPrintable(ids.join(",")));
     if (editing)
       require(ids == previews[mode], "live menu differs from preview");
@@ -220,6 +222,49 @@ if (qgetenv("FOOTER_MODE").startsWith("context-")) {
         "close");
     frame();
   }
+  view->forceActiveFocus();
+  QTest::keyClick(w, Qt::Key_4, Qt::ControlModifier);
+  auto treeView = [&] { return view->findChild<QQuickItem *>("treeViewport"); };
+  require(QTest::qWaitFor([&] {
+    return treeView() && treeView()->property("interactionEnabled").toBool() &&
+           treeView()->property("count").toInt() > 2;
+  }), "tree ready");
+  auto tree = engine->newQObject(treeView());
+  for (int mode : {1, 2, 3, 1}) {
+    int row = mode == 2 ? 0 : 1;
+    auto choose = tree.property("choose");
+    choose.callWithInstance(tree, {row, 0, false});
+    if (mode == 3)
+      choose.callWithInstance(tree, {0, int(Qt::ControlModifier), false});
+    frame();
+    tree.property("requestContext").callWithInstance(tree, {row, 420, 200});
+    QObject *popup = nullptr;
+    require(QTest::qWaitFor([&] {
+      for (auto *m : w->findChildren<QObject *>("treeContextMenu"))
+        if (m->property("opened").toBool()) {
+          popup = m;
+          return true;
+        }
+      return false;
+    }), "tree popup");
+    ids.clear();
+    read(read, popup, "");
+    fprintf(stderr, "tree mode=%d %s\n", mode, qPrintable(ids.join(",")));
+    require(ids.removeAll("quickView") == 1, "unique tree preview");
+    auto common = expected[mode];
+    for (auto name : {"sendTo", "pasteInto", "groupSelection", "newFolder"})
+      common.removeIf([&](QString id) { return id.section('/', -1) == name; });
+    require(ids == common, "common actions in identical order");
+    QTest::keyClick(w, Qt::Key_Escape);
+    require(QTest::qWaitFor([&] { return !popup->property("visible").toBool(); }),
+            "close tree popup");
+  }
+  view->forceActiveFocus();
+  QTest::keyClick(w, Qt::Key_2, Qt::ControlModifier);
+  require(QTest::qWaitFor([&] {
+    return view->property("mode").toString() == "list" && !view->property("switching").toBool();
+  }), "list restored");
+  frame();
   if (defaults) {
     auto tabs = [&] { return w->property("tabLocations").value<QJSValue>().toVariant().toList(); };
     const auto initial = tabs().size();
@@ -247,8 +292,6 @@ if (qgetenv("FOOTER_MODE").startsWith("context-")) {
       }
       require(hit && hit->isEnabled() && hit->isVisible(), "folder command");
       QSignalSpy triggered(hit, SIGNAL(triggered()));
-      QTest::mouseMove(w, rect(hit).center().toPoint());
-      frame();
       click(hit);
       require(triggered.count() == 1, "folder action triggered once");
       if (action == "openTab")
