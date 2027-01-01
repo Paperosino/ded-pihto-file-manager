@@ -139,7 +139,7 @@ ApplicationWindow {
     readonly property bool unrelatedModalOpen: trashPanel.visible || nonTrashModalOpen
     readonly property bool nonTrashModalOpen: telemetryDialog.visible || collection.visible || workspacePicker.visible || tabFinder.visible
                                               || propertyChooserLoader.showing || tarDialog.visible
-                                              || settingsCenter.visible || settingsTransfer.visible || keyEditor.visible || elementHelpDialog.visible
+                                              || clipboardDocument.visible || settingsCenter.visible || settingsTransfer.visible || keyEditor.visible || elementHelpDialog.visible
                                               || desktop.visible || pickerOpen
                                               || commandPalette.visible || patternDialog.visible || namedSets.visible || visitFinder.visible
                                               || undoConflict.visible || properties.visible
@@ -1802,6 +1802,10 @@ ApplicationWindow {
                                 }
                                 ApplicationCommand {
                                     actionId: "newFile"
+                                }
+                                ApplicationCommand {
+                                    objectName: "clipboardDocumentEntry"
+                                    actionId: "clipboardDocument"
                                 }
                                 ApplicationCommand {
                                     actionId: "rename"
@@ -9142,6 +9146,10 @@ ApplicationWindow {
                                                                  "create_new_folder",
                                                                  ["Ctrl+Shift+N", "F7"], busy, ()
                                                                  => activeFileView.beginNewFolder()),
+            action("clipboardDocument", qsTr("Save clipboard as file…"), "content_paste", [],
+                   activeFileView.localTemplateTarget && activeFileView.writableLocation && !folder.creatingDirectory
+                   ? busy : qsTr("Choose a writable local folder"),
+                   () => Qt.callLater(clipboardDocument.open)),
             action("groupSelection", qsTranslate("FileView", "New folder with selection…"),
                    "create_new_folder", [], activeFileView.canGroupSelection ? "" : (needsSelection
                                                                                      || qsTr("Choose a local folder")),
@@ -9786,6 +9794,11 @@ ApplicationWindow {
         autoRepeat: false
         enabled: !window.anyModalOpen && !activeFileView.contextMenuShowing &&
                  !address.inputMethodComposing && !activeFileView.typeAheadComposing
+    }
+    ClipboardDocumentDialog {
+        id: clipboardDocument
+        owner: window.activeFolder
+        reader: fileClipboardReader.document
     }
     SettingsCenter {
         id: settingsCenter

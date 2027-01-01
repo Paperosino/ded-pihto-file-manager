@@ -1,3 +1,6 @@
+#include <QClipboard>
+#include <QProcess>
+#include <QMimeData>
 #include <QIcon>
 #include <QPalette>
 #include <sys/statvfs.h>
@@ -64,6 +67,7 @@ static void probe(QQuickWindow *w, QQmlEngine *) {
 #include "toolbar-overflow.inc"
 #include "footer-sizes.inc"
 #include "qt-appearance.inc"
+#include "clipboard-document.inc"
 #include "settings-transfer.inc"
 #include "settings-center.inc"
 #include "sort-keys.inc"

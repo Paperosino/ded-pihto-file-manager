@@ -124,6 +124,12 @@ if [[ $3 == transfer ]]; then modes+=(transfer-restart); fi
 if [[ $3 == sortkeys ]]; then modes+=(sortkeys-restart); fi
 if [[ $3 == caption ]]; then modes+=(caption-restart); fi
 mounts=()
+if [[ $3 == document ]]; then
+    source qa/experience/qt-desktop.sh
+    g++ -shared -fPIC -o "$base/pig-copy.so" qa/experience/pig-copy.cpp $(pkg-config --cflags --libs Qt6Widgets)
+    mounts+=(--ro-bind "${HICS_QA_PIG_STUMP:?}" /pig-stump --ro-bind "${HICS_QA_QT_RUNTIME:?}" /qt)
+    options+=(LD_LIBRARY_PATH=/qt/lib QT_QPA_PLATFORM_PLUGIN_PATH=/qt/plugins/platforms)
+fi
 if [[ $3 == qt-weston || $3 == qt-labwc ]]; then source qa/experience/qt-desktop.sh; fi
 if [[ $3 == art ]]; then
     modes+=(art-restart art-reset)

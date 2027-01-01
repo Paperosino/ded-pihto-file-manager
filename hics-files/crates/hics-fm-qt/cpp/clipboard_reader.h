@@ -1,5 +1,6 @@
 #pragma once
 #include <QObject>
+#include "filename_clipboard_stream.h"
 #include "clipboard_barrier.h"
 #include <QPointer>
 #include <QFutureWatcher>
@@ -42,16 +43,43 @@ private:
     bool m_busy = false;
 };
 
+// D01 keeps an immutable, size-bounded offer separate from file URI paste.
+class ClipboardDocument final : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(QString state READ state NOTIFY stateChanged)
+    Q_PROPERTY(QByteArray data READ data NOTIFY stateChanged)
+public:
+    explicit ClipboardDocument(QObject* parent);
+    ~ClipboardDocument() override;
+    QString state() const { return m_state; }
+    QByteArray data() const { return m_data; }
+    Q_INVOKABLE void capture();
+    Q_INVOKABLE void clear();
+signals:
+    void stateChanged();
+private:
+    void receive();
+    void reject(const QString& state);
+    QString m_state;
+    QByteArray m_data;
+    QPointer<const QMimeData> m_offer;
+    ClipboardBarrier m_sync;
+    QElapsedTimer m_elapsed;
+    std::shared_ptr<FilenameClipboardStream> m_pipe;
+};
+
 // Async FD receive through Qt's exact selected offer. No competing data device.
 class WaylandClipboardReader final : public QObject {
     Q_OBJECT
     Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
+    Q_PROPERTY(QObject* document READ document CONSTANT)
     Q_PROPERTY(bool offersFiles READ offersFiles NOTIFY offersFilesChanged)
     Q_PROPERTY(QString lastReadReceipt READ lastReadReceipt NOTIFY readReceiptChanged)
 public:
     explicit WaylandClipboardReader(QObject* parent = nullptr);
     ~WaylandClipboardReader() override;
     bool busy() const { return bool(m_request); }
+    QObject* document() { return &m_document; }
     bool offersFiles() const;
     QString lastReadReceipt() const { return m_lastReadReceipt; }
     Q_INVOKABLE bool consumeCutReceipt(const QString& receipt);
@@ -65,6 +93,7 @@ signals:
     void portalReady(const QString& key);
     void failed(const QString& error);
 private:
+    ClipboardDocument m_document{this};
     QString m_lastReadReceipt;
     QHash<QString, std::shared_ptr<const ClipboardIntent>> m_receipts;
     struct State;

@@ -51,6 +51,7 @@ AccessibilityHost 1.0 AccessibilityHost.qml
 AnnounceBridge 1.0 AnnounceBridge.qml
 BlobMembraneFixture 1.0 BlobMembraneFixture.qml
 
+ClipboardDocumentDialog 1.0 ClipboardDocumentDialog.qml
 CollectionDialog 1.0 CollectionDialog.qml
 ColumnsView 1.0 ColumnsView.qml
 GalleryView 1.0 GalleryView.qml

@@ -50,6 +50,8 @@ pub(crate) mod qobject {
     unsafe extern "C++" {
         include!("cxx-qt-lib/qstring.h");
         type QString = cxx_qt_lib::QString;
+        include!("cxx-qt-lib/qbytearray.h");
+        type QByteArray = cxx_qt_lib::QByteArray;
         include!("cxx-qt-lib/qqmlapplicationengine.h");
         type QQmlApplicationEngine = cxx_qt_lib::QQmlApplicationEngine;
     }
@@ -186,6 +188,13 @@ pub(crate) mod qobject {
         #[qinvokable]
         #[cxx_name = "createFile"]
         fn create_file(self: Pin<&mut FolderModel>, name: &QString);
+        #[qinvokable]
+        #[cxx_name = "createClipboardDocument"]
+        fn create_clipboard_document(
+            self: Pin<&mut FolderModel>,
+            name: &QString,
+            data: &QByteArray,
+        );
         #[qinvokable]
         #[cxx_name = "loadTemplates"]
         fn load_templates(self: Pin<&mut FolderModel>) -> QString;
@@ -964,6 +973,8 @@ use destructive_sources::{
 use support::local_path_of;
 
 pub(crate) mod action_builder;
+#[path = "model/clipboard_document.rs"]
+mod clipboard_document;
 #[path = "model/listing.rs"]
 mod listing;
 mod listing_pace;

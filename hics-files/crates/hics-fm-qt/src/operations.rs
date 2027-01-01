@@ -229,7 +229,7 @@ pub(crate) async fn purge_retained(
         .await
         .map_err(|error| error.to_string())
 }
-fn destination_parent(target: &Uri) -> Result<Uri, hics_fm_vfs::VfsError> {
+pub(crate) fn destination_parent(target: &Uri) -> Result<Uri, hics_fm_vfs::VfsError> {
     use hics_fm_vfs::VfsError;
     let bytes = target.local_bytes();
     let split = bytes

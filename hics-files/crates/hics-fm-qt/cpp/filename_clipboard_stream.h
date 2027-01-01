@@ -15,7 +15,7 @@ public:
         bool truncated = false;
         std::string error;
     };
-    explicit FilenameClipboardStream(int ownedFd);
+    explicit FilenameClipboardStream(int ownedFd, size_t limit = prefixLimit);
     ~FilenameClipboardStream();
     FilenameClipboardStream(const FilenameClipboardStream&) = delete;
     FilenameClipboardStream& operator=(const FilenameClipboardStream&) = delete;
@@ -23,6 +23,7 @@ public:
     Result read(std::chrono::steady_clock::time_point deadline);
 private:
     int m_fd;
+    const size_t m_limit;
     int m_wakeup;
     std::atomic_bool m_cancelled{false};
 };

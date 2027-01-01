@@ -458,6 +458,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .file("cpp/portal_client.cpp")
         .file("cpp/portal_provider.cpp")
         .file("cpp/clipboard_reader.cpp")
+        .file("cpp/clipboard_document.cpp")
         .file("cpp/clipboard_barrier.cpp")
         .file("cpp/filename_clipboard_reader.cpp")
         .file("cpp/filename_clipboard_stream.cpp")

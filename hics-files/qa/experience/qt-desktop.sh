@@ -7,7 +7,7 @@ desktop_env=(HOME="$base/desktop-home" XDG_RUNTIME_DIR="$base/run"
     XDG_CONFIG_HOME="$base/desktop-config" XDG_CACHE_HOME="$base/desktop-cache"
     XDG_DATA_HOME="$base/desktop-data" XDG_STATE_HOME="$base/desktop-state"
     LD_LIBRARY_PATH="$desktop_root/lib" TMPDIR="$base/run" PATH=/usr/bin LANG=C.UTF-8)
-if [[ $3 == qt-labwc ]]; then
+if [[ $3 == qt-labwc || $3 == document ]]; then
     printf '<labwc_config/>\n' >"$base/desktop-config/rc.xml"
     env -i "${desktop_env[@]}" WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=1 WLR_RENDERER=pixman \
         "$desktop_root/bin/labwc" -C "$base/desktop-config" -c "$base/desktop-config/rc.xml" \
@@ -33,4 +33,4 @@ for _ in {1..120}; do
     sleep .05
 done
 test -S "$base/run/wayland-0"
-modes+=("$3-restart")
+if [[ $3 != document ]]; then modes+=("$3-restart"); fi

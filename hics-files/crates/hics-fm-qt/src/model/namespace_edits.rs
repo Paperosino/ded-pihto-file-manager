@@ -168,7 +168,7 @@ impl qobject::FolderModel {
         name: EntryName,
         source: Option<(Uri, hics_fm_vfs::LocalIdentity)>,
         file: bool,
-        template: Option<templates::Source>,
+        template: Option<clipboard_document::Input>,
     ) {
         if name.contains_bidi_controls() {
             self.set_creation_error(message(codes::BIDI_CONTROLS_IN_NAME, &[]));

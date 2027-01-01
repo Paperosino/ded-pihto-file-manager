@@ -9,8 +9,8 @@
 #include <unistd.h>
 
 namespace hics {
-FilenameClipboardStream::FilenameClipboardStream(int ownedFd)
-    : m_fd(ownedFd), m_wakeup(::eventfd(0, EFD_CLOEXEC | EFD_NONBLOCK)) {}
+FilenameClipboardStream::FilenameClipboardStream(int ownedFd, size_t limit)
+    : m_fd(ownedFd), m_limit(std::min<size_t>(limit, 32 * 1024 * 1024)), m_wakeup(::eventfd(0, EFD_CLOEXEC | EFD_NONBLOCK)) {}
 FilenameClipboardStream::~FilenameClipboardStream() {
     if (m_fd >= 0) ::close(m_fd);
     if (m_wakeup >= 0) ::close(m_wakeup);
@@ -46,15 +46,15 @@ FilenameClipboardStream::Result FilenameClipboardStream::read(std::chrono::stead
         if (fds[0].revents & (POLLNVAL | POLLERR)) return fail("clipboard-read");
         if (!(fds[0].revents & (POLLIN | POLLHUP))) continue;
         std::array<char, 4096> bytes;
-        const auto count = ::read(m_fd, bytes.data(), std::min(bytes.size(), prefixLimit + 1 - out.prefix.size()));
+        const auto count = ::read(m_fd, bytes.data(), std::min(bytes.size(), m_limit + 1 - out.prefix.size()));
         if (count < 0) {
             if (errno == EINTR || errno == EAGAIN) continue;
             return fail("clipboard-read");
         }
         if (!count) return out;
         out.prefix.append(bytes.data(), static_cast<size_t>(count));
-        if (out.prefix.size() > prefixLimit) {
-            out.prefix.resize(prefixLimit);
+        if (out.prefix.size() > m_limit) {
+            out.prefix.resize(m_limit);
             out.truncated = true;
             return out;
         }

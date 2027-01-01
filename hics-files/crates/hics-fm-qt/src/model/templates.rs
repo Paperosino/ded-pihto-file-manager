@@ -146,7 +146,12 @@ impl qobject::FolderModel {
             return;
         };
         self.as_mut().rust_mut().rename_target = None;
-        self.start_namespace_change(name, None, true, Some(source));
+        self.start_namespace_change(
+            name,
+            None,
+            true,
+            Some(clipboard_document::Input::Template(source)),
+        );
     }
 }
 

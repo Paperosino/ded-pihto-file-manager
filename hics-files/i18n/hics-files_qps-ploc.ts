@@ -3116,6 +3116,14 @@ Méŕĝé ĉómƀíńéš áĺĺ ƒóĺđéŕ ṕáíŕš áńđ áđđš óńĺ
             <translation>Ĥíĉš Fíĺéš: Ŕéĝéńéŕáţé ṽíšíƀĺé ţĥúmƀńáíĺš··········</translation>
         </message>
         <message>
+            <source>Save clipboard as file…</source>
+            <translation>Ĥíĉš Fíĺéš: Šáṽé ĉĺíṕƀóáŕđ áš ƒíĺé…········</translation>
+        </message>
+        <message>
+            <source>Choose a writable local folder</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĥóóšé á ŵŕíţáƀĺé ĺóĉáĺ ƒóĺđéŕ··········</translation>
+        </message>
+        <message>
             <source>Toggle terminal panel</source>
             <translation>Ĥíĉš Fíĺéš: Ţóĝĝĺé ţéŕmíńáĺ ṕáńéĺ·······</translation>
         </message>
@@ -11165,6 +11173,77 @@ Changed: %2. Errors: %3.</source>
         <message>
             <source>Reset</source>
             <translation>Ĥíĉš Fíĺéš: Ŕéšéţ·</translation>
+        </message>
+    </context>
+    <context>
+        <name>ClipboardDocumentDialog</name>
+        <message>
+            <source>Screenshot.png</source>
+            <translation>Ĥíĉš Fíĺéš: Šĉŕééńšĥóţ.ṕńĝ····</translation>
+        </message>
+        <message>
+            <source>Text.txt</source>
+            <translation>Ĥíĉš Fíĺéš: Ţéẋţ.ţẋţ··</translation>
+        </message>
+        <message>
+            <source>Save clipboard as file</source>
+            <translation>Ĥíĉš Fíĺéš: Šáṽé ĉĺíṕƀóáŕđ áš ƒíĺé·······</translation>
+        </message>
+        <message>
+            <source>The destination changed. Reopen this dialog.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé đéšţíńáţíóń ĉĥáńĝéđ. Ŕéóṕéń ţĥíš đíáĺóĝ.···············</translation>
+        </message>
+        <message>
+            <source>Text · UTF-8</source>
+            <translation>Ĥíĉš Fíĺéš: Ţéẋţ · ÚŢƑ-8····</translation>
+        </message>
+        <message>
+            <source>Image · PNG</source>
+            <translation>Ĥíĉš Fíĺéš: Ímáĝé · ṔŃĜ···</translation>
+        </message>
+        <message>
+            <source>Reading clipboard…</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéáđíńĝ ĉĺíṕƀóáŕđ…······</translation>
+        </message>
+        <message>
+            <source>Clipboard changed. Read it again.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĺíṕƀóáŕđ ĉĥáńĝéđ. Ŕéáđ íţ áĝáíń.···········</translation>
+        </message>
+        <message>
+            <source>Clipboard data exceeds 32 MiB.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĺíṕƀóáŕđ đáţá éẋĉééđš 32 MíƁ.··········</translation>
+        </message>
+        <message>
+            <source>Copy a PNG image or UTF-8 text first.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóṕý á ṔŃĜ ímáĝé óŕ ÚŢƑ-8 ţéẋţ ƒíŕšţ.············</translation>
+        </message>
+        <message>
+            <source>This action requires the HICS Qt Wayland runtime.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥíš áĉţíóń ŕéqúíŕéš ţĥé ĤÍĈŠ Qţ Ŵáýĺáńđ ŕúńţímé.·················</translation>
+        </message>
+        <message>
+            <source>Could not read the clipboard.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóúĺđ ńóţ ŕéáđ ţĥé ĉĺíṕƀóáŕđ.··········</translation>
+        </message>
+        <message>
+            <source>File name</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒíĺé ńámé···</translation>
+        </message>
+        <message>
+            <source>The captured copy will be saved even if the clipboard changes.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé ĉáṕţúŕéđ ĉóṕý ŵíĺĺ ƀé šáṽéđ éṽéń íƒ ţĥé ĉĺíṕƀóáŕđ ĉĥáńĝéš.·····················</translation>
+        </message>
+        <message>
+            <source>Cancel</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉáńĉéĺ··</translation>
+        </message>
+        <message>
+            <source>Read again</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéáđ áĝáíń···</translation>
+        </message>
+        <message>
+            <source>Save</source>
+            <translation>Ĥíĉš Fíĺéš: Šáṽé·</translation>
         </message>
     </context>
 </TS>

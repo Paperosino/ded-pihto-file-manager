@@ -3116,6 +3116,14 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
             <translation>Пересчитать видимые миниатюры</translation>
         </message>
         <message>
+            <source>Save clipboard as file…</source>
+            <translation>Сохранить буфер обмена как файл…</translation>
+        </message>
+        <message>
+            <source>Choose a writable local folder</source>
+            <translation>Выберите доступную для записи локальную папку</translation>
+        </message>
+        <message>
             <source>Toggle terminal panel</source>
             <translation>Показать или скрыть панель терминала</translation>
         </message>
@@ -11165,6 +11173,77 @@ Changed: %2. Errors: %3.</source>
         <message>
             <source>Reset</source>
             <translation>Сбросить</translation>
+        </message>
+    </context>
+    <context>
+        <name>ClipboardDocumentDialog</name>
+        <message>
+            <source>Screenshot.png</source>
+            <translation>Снимок.png</translation>
+        </message>
+        <message>
+            <source>Text.txt</source>
+            <translation>Текст.txt</translation>
+        </message>
+        <message>
+            <source>Save clipboard as file</source>
+            <translation>Сохранить буфер обмена как файл</translation>
+        </message>
+        <message>
+            <source>The destination changed. Reopen this dialog.</source>
+            <translation>Папка назначения изменилась. Откройте диалог снова.</translation>
+        </message>
+        <message>
+            <source>Text · UTF-8</source>
+            <translation>Текст · UTF-8</translation>
+        </message>
+        <message>
+            <source>Image · PNG</source>
+            <translation>Изображение · PNG</translation>
+        </message>
+        <message>
+            <source>Reading clipboard…</source>
+            <translation>Чтение буфера обмена…</translation>
+        </message>
+        <message>
+            <source>Clipboard changed. Read it again.</source>
+            <translation>Буфер обмена изменился. Прочитайте его ещё раз.</translation>
+        </message>
+        <message>
+            <source>Clipboard data exceeds 32 MiB.</source>
+            <translation>В буфере обмена больше 32 МиБ данных.</translation>
+        </message>
+        <message>
+            <source>Copy a PNG image or UTF-8 text first.</source>
+            <translation>Сначала скопируйте изображение PNG или текст UTF-8.</translation>
+        </message>
+        <message>
+            <source>This action requires the HICS Qt Wayland runtime.</source>
+            <translation>Для этой команды требуется среда HICS Qt Wayland.</translation>
+        </message>
+        <message>
+            <source>Could not read the clipboard.</source>
+            <translation>Не удалось прочитать буфер обмена.</translation>
+        </message>
+        <message>
+            <source>File name</source>
+            <translation>Имя файла</translation>
+        </message>
+        <message>
+            <source>The captured copy will be saved even if the clipboard changes.</source>
+            <translation>Будет сохранена полученная копия, даже если буфер обмена изменится.</translation>
+        </message>
+        <message>
+            <source>Cancel</source>
+            <translation>Отмена</translation>
+        </message>
+        <message>
+            <source>Read again</source>
+            <translation>Прочитать снова</translation>
+        </message>
+        <message>
+            <source>Save</source>
+            <translation>Сохранить</translation>
         </message>
     </context>
 </TS>

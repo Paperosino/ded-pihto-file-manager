@@ -15,6 +15,7 @@ Hics.Files 1.0 BatchUndoBar qml
 Hics.Files 1.0 BlobMembraneFixture qml
 Hics.Files 1.0 BlobPopup qml
 Hics.Files 1.0 BookmarkEditor qml
+Hics.Files 1.0 ClipboardDocumentDialog qml
 Hics.Files 1.0 CollectionDialog qml
 Hics.Files 1.0 ColumnsView qml
 Hics.Files 1.0 CommandPalette qml
