@@ -17,6 +17,7 @@ Item {
     required property bool active
     required property bool descending
     required property bool secondary
+    property int rank: secondary ? 2 : 0
     signal activated(bool additive)
     Accessible.onPressAction: activated(false)
     Keys.onPressed: event => {
@@ -29,6 +30,8 @@ Item {
     activeFocusOnTab: true
     Accessible.role: Accessible.Button
     Accessible.name: text
+    //: %1 is the one-based priority of this column in a multi-key ordering.
+    Accessible.description: rank ? qsTr("Sort priority %1").arg(rank) : ""
     implicitHeight: Math.max(Theme.touchTargetSize, Theme.scaled(44))
     Rectangle {
         anchors.fill: parent
@@ -68,14 +71,15 @@ Item {
             textFormat: Text.PlainText
         }
         Rectangle {
-            visible: cell.secondary
-            implicitWidth: 18
-            implicitHeight: 18
+            objectName: "sortRank-" + cell.field
+            visible: cell.rank > 0
+            implicitWidth: Theme.scaled(18)
+            implicitHeight: Theme.scaled(18)
             radius: height / 2
             color: Theme.secondaryContainer
             Label {
                 anchors.centerIn: parent
-                text: "2"
+                text: String(cell.rank)
                 color: Theme.onSecondaryContainer
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSmall

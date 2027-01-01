@@ -127,6 +127,22 @@ impl qobject::FolderModel {
         let descending = !self.rust().sort_descending;
         self.sort_by(field, descending);
     }
+    /// One projection and one persistence update. MIME is the outer key,
+    /// followed by newest first and the existing ascending natural name key.
+    pub fn sort_type_date_name(self: Pin<&mut Self>) {
+        let state = self.rust();
+        let group =
+            if (state.group_field, state.sort_field, state.sort_descending, state.secondary_sort)
+                == (9, 2, true, 1)
+            {
+                0
+            } else {
+                9
+            };
+        let mixed = state.mix_directories;
+        self.request_sort(2, true, mixed, 1, group);
+    }
+
     pub fn sort_by(self: Pin<&mut Self>, field: i32, descending: bool) {
         let mixed = self.rust().mix_directories;
         let group = self.rust().group_field;

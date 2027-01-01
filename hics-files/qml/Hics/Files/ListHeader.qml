@@ -11,6 +11,12 @@ import Hics.Files 1.0
 /// never looks identical to one sorted by name.
 Item {
     id: header
+    readonly property bool byType: directoryModel.groupField === 9
+    function priority(primary, secondary) {
+        const offset = byType ? 1 : 0;
+        return secondary ? 2 + offset : primary && (byType || directoryModel.secondarySort !== 0)
+               ? 1 + offset : 0;
+    }
     property var providerColumns: []
     property real providerWidth: 0
     required property int propertyWidth
@@ -147,6 +153,7 @@ Item {
                     field: 0
                     active: header.directoryModel.sortField === 0
                     secondary: Math.abs(header.directoryModel.secondarySort) === field + 1
+                    rank: header.priority(active, secondary)
                     descending: secondary ? header.directoryModel.secondarySort < 0 :
                                             header.directoryModel.sortDescending
                 }
@@ -190,6 +197,7 @@ Item {
                     field: header.directoryModel.sortField === 3 ? 3 : 1
                     active: header.directoryModel.sortField === field
                     secondary: Math.abs(header.directoryModel.secondarySort) === field + 1
+                    rank: header.priority(active, secondary)
                     descending: secondary ? header.directoryModel.secondarySort < 0 :
                                             header.directoryModel.sortDescending
                 }
@@ -214,6 +222,7 @@ Item {
                     field: 2
                     active: header.directoryModel.sortField === 2
                     secondary: Math.abs(header.directoryModel.secondarySort) === field + 1
+                    rank: header.priority(active, secondary)
                     descending: secondary ? header.directoryModel.secondarySort < 0 :
                                             header.directoryModel.sortDescending
                 }
@@ -225,20 +234,16 @@ Item {
                                 + modifiedSlot.width + parent.gap
                 width: header.typeWidth
                 implicitHeight: header.implicitHeight
-                Label {
-                    // The invisible half of the header's slack (see `headerNameSlot`): it keeps
-                    // the Type label where the rows put their text.
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.rightMargin: Theme.hairlineInset
-                    anchors.top: parent.top
-                    anchors.bottom: parent.bottom
-                    verticalAlignment: Text.AlignVCenter
-                    horizontalAlignment: Text.AlignRight
+                HeaderCell {
+                    anchors.fill: parent
+                    objectName: "headerType"
+                    field: 4
                     text: qsTr("Type")
-                    color: Theme.mOnSurfaceVariant
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSmall
+                    active: header.byType
+                    secondary: false
+                    rank: active ? 1 : 0
+                    descending: false
+                    onActivated: header.directoryModel.sortTypeDateName()
                 }
             }
             Label {

@@ -2367,6 +2367,10 @@ Méŕĝé ĉómƀíńéš áĺĺ ƒóĺđéŕ ṕáíŕš áńđ áđđš óńĺ
             <translation>Ĥíĉš Fíĺéš: Móđíƒíéđ··</translation>
         </message>
         <message>
+            <source>Type → newest → name</source>
+            <translation>Ĥíĉš Fíĺéš: Ţýṕé → ńéŵéšţ → ńámé·······</translation>
+        </message>
+        <message>
             <source>Tab unavailable. Copy a local tab again in the other window.</source>
             <translation>Ĥíĉš Fíĺéš: Ţáƀ úńáṽáíĺáƀĺé. Ĉóṕý á ĺóĉáĺ ţáƀ áĝáíń íń ţĥé óţĥéŕ ŵíńđóŵ.·····················</translation>
         </message>
@@ -10634,6 +10638,14 @@ Changed: %2. Errors: %3.</source>
         <message>
             <source>Working…</source>
             <translation>Ĥíĉš Fíĺéš: Ŵóŕķíńĝ…··</translation>
+        </message>
+    </context>
+    <context>
+        <name>HeaderCell</name>
+        <message>
+            <source>Sort priority %1</source>
+            <extracomment>%1 is the one-based priority of this column in a multi-key ordering.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Šóŕţ ṕŕíóŕíţý %1·····</translation>
         </message>
     </context>
 </TS>

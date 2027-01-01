@@ -312,7 +312,18 @@ pub(crate) fn prepare_groups<'a>(
         context.check()?;
         let key = match group {
             8 if !mounted && root.is_local() => first_tag(root, entry).map(std::borrow::Cow::Owned),
-            9 => mime(entry),
+            // Deferred/virtual rows may not yet have a cached description.
+            // Compare a snapshot of MIME keys, never sniff paths in the comparator.
+            9 => mime(entry).filter(|v| !v.is_empty()).or_else(|| match entry.kind {
+                EntryKind::Directory => Some(std::borrow::Cow::Borrowed("inode/directory")),
+                EntryKind::Symlink => Some(std::borrow::Cow::Borrowed("inode/symlink")),
+                EntryKind::Special => Some(std::borrow::Cow::Borrowed("inode/special")),
+                EntryKind::File => {
+                    hics_fm_backend_local::mime_by_name(&entry.name.display_one_line())
+                        .map(std::borrow::Cow::Owned)
+                },
+                _ => None,
+            }),
             _ => None,
         };
         entry.group_key = key.and_then(|key| {
@@ -512,7 +523,14 @@ pub(crate) fn compare_entries(
     right: &DirEntry,
 ) -> std::cmp::Ordering {
     if matches!(sort.group, 8 | 9) {
-        let cmp = left.group_key.cmp(&right.group_key);
+        let cmp = if sort.group == 9 {
+            left.group_key
+                .is_none()
+                .cmp(&right.group_key.is_none())
+                .then_with(|| left.group_key.cmp(&right.group_key))
+        } else {
+            left.group_key.cmp(&right.group_key)
+        };
         if !cmp.is_eq() {
             return cmp;
         }

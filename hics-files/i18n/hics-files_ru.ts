@@ -2367,6 +2367,10 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
             <translation>Изменён</translation>
         </message>
         <message>
+            <source>Type → newest → name</source>
+            <translation>Тип → сначала новые → имя</translation>
+        </message>
+        <message>
             <source>Tab unavailable. Copy a local tab again in the other window.</source>
             <translation>Вкладка недоступна. Снова скопируйте вкладку локальной папки в другом окне.</translation>
         </message>
@@ -10634,6 +10638,14 @@ Changed: %2. Errors: %3.</source>
         <message>
             <source>Working…</source>
             <translation>Обработка…</translation>
+        </message>
+    </context>
+    <context>
+        <name>HeaderCell</name>
+        <message>
+            <source>Sort priority %1</source>
+            <extracomment>%1 is the one-based priority of this column in a multi-key ordering.</extracomment>
+            <translation>Приоритет сортировки %1</translation>
         </message>
     </context>
 </TS>

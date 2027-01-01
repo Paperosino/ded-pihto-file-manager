@@ -821,6 +821,9 @@ pub(crate) mod qobject {
         #[cxx_name = "groupBy"]
         fn group_by(self: Pin<&mut FolderModel>, group: i32);
         #[qinvokable]
+        #[cxx_name = "sortTypeDateName"]
+        fn sort_type_date_name(self: Pin<&mut FolderModel>);
+        #[qinvokable]
         #[cxx_name = "sortBy"]
         fn sort_by(self: Pin<&mut FolderModel>, field: i32, descending: bool);
         #[qinvokable]

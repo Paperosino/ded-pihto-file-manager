@@ -282,6 +282,43 @@ mod tests {
     }
 
     #[test]
+    fn type_date_name_orders_missing_and_equal_values() -> Result<(), Box<dyn std::error::Error>> {
+        let mut entries = Vec::new();
+        for (id, mime, stamp, name) in [
+            (1, None, Some(99), "unknown"),
+            (2, Some("text/plain"), None, "b"),
+            (3, Some("text/plain"), Some(1), "x10"),
+            (4, Some("image/png"), None, "z"),
+            (5, Some("text/plain"), Some(1), "x2"),
+            (6, Some("text/plain"), Some(2), "z"),
+            (7, Some("text/plain"), None, "a"),
+            (8, Some("text/plain"), Some(1), "x2"),
+        ] {
+            let mut item = super::super::DirEntry::new(
+                hics_fm_core::EntryId(id),
+                super::super::EntryName::new(name.as_bytes().to_vec())?,
+                super::super::EntryKind::File,
+            );
+            item.modified = stamp.map(|nsec| hics_fm_vfs::Timestamp { sec: -1, nsec });
+            item.group_key = mime.map(Into::into);
+            entries.push(item);
+        }
+        let sort = EntrySort {
+            group: 9,
+            field: SortField::Modified,
+            descending: true,
+            secondary: Some((SortField::Name, false)),
+            directories_first: true,
+        };
+        let mut order: Vec<_> = (0..entries.len()).rev().collect();
+        super::super::sort_indices(&entries, &mut order, sort);
+        let names = if super::super::byte_order() { [2, 4, 7] } else { [4, 7, 2] };
+        let [a, b, c] = names;
+        assert_eq!(order, [3, 5, a, b, c, 6, 1, 0]);
+        Ok(())
+    }
+
+    #[test]
     fn size_order_inside_types() {
         let mut rows =
             [("а.TXT", 3), ("я.png", 90), ("б.txt", 2), ("x.PNG", 8)].map(|(name, n)| SortEntry {

@@ -3301,6 +3301,14 @@ ApplicationWindow {
                                     checkable: true
                                     checked: folder.sortField === 2
                                 }
+                                HicsMenuItem {
+                                    objectName: "sortTypeDateName"
+                                    text: qsTr("Type → newest → name")
+                                    checkable: true
+                                    checked: folder.groupField === 9 && folder.sortField === 2
+                                             && folder.sortDescending && folder.secondarySort === 1
+                                    onTriggered: folder.sortTypeDateName()
+                                }
                                 MenuSeparator {}
                                 GroupMenu {
                                     objectName: "groupByMenu"
