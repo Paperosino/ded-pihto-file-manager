@@ -7730,8 +7730,12 @@ Details: %2</source>
             <translation>Рабочая копия изменена. Отправить изменения на исходный сервер?</translation>
         </message>
         <message>
-            <source>Conflict · The server version changed. Your copy is retained.</source>
-            <translation>Конфликт · Версия на сервере изменилась. Ваша копия сохранена.</translation>
+            <source>Version conflict</source>
+            <translation>Конфликт версий</translation>
+        </message>
+        <message>
+            <source>Your changes are saved locally. Reopen your copy or detach it before opening the server version.</source>
+            <translation>Изменения сохранены на компьютере. Откройте свою копию или отсоедините её, чтобы открыть версию с сервера.</translation>
         </message>
         <message>
             <source>Delivery not confirmed. Check the server before retrying.</source>

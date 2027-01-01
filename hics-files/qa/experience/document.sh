@@ -2,7 +2,12 @@
 set -euo pipefail
 umask 077
 ulimit -c 0
-[[ $# == 2 && $(findmnt -no FSTYPE -T "$(dirname "$2")") =~ ^(btrfs|ext4)$ ]] || exit 2
+case ${3:-en} in
+    en) locale=en_US.UTF-8 ;;
+    ru) locale=ru_RU.UTF-8 ;;
+    *) exit 2 ;;
+esac
+[[ ( $# == 2 || $# == 3 ) && $(findmnt -no FSTYPE -T "$(dirname "$2")") =~ ^(btrfs|ext4)$ ]] || exit 2
 app=$(realpath -e "$1")
 mkdir -- "$2"
 out=$(realpath -e "$2")
@@ -38,6 +43,6 @@ timeout -k 3 110 bwrap --die-with-parent --unshare-all --new-session --cap-drop 
     --bind "$work/storage" /var/tmp --bind "$work/storage" /tmp --chdir /work/home \
     /usr/bin/env -i HOME=/work/home XDG_STATE_HOME=/work/state XDG_CACHE_HOME=/work/cache \
     XDG_CONFIG_HOME=/work/config XDG_DATA_HOME=/work/data XDG_RUNTIME_DIR=/work/run \
-    TMPDIR=/work/run PATH=/usr/bin LANG=en_US.UTF-8 QT_QPA_PLATFORM=offscreen \
+    TMPDIR=/work/run PATH=/usr/bin LANG="$locale" QT_QPA_PLATFORM=offscreen \
     QT_QUICK_BACKEND=software PYTHONPATH=/scripts dbus-run-session -- python3 -B /fixture.py
 echo 'PASS E10 DAVS working copy'

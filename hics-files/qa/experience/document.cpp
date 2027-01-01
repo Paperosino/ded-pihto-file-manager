@@ -225,6 +225,8 @@ static void exercise(QQuickWindow *window, QQuickItem *view) {
           "network failure");
       if (read(local) != "local edit" || state() != "dirty")
         fail("offline copy");
+      if (item("workingConflictCard") || !item("storageError"))
+        fail("connection failure mistaken for conflict");
       capture("offline");
       click("reopenWorkingCopy");
       wait([&] { return ready() && read("/work/launches").count('\n') == 2; },
@@ -237,11 +239,52 @@ static void exercise(QQuickWindow *window, QQuickItem *view) {
             return ready() && state() == "conflict" && !item("sendWorkingCopy");
           },
           "conflict");
+      wait([&] { return item("workingConflictCard") && item("workingConflictDetails"); },
+           "conflict card");
+      if (item("storageError") || item("workingConflictReason") || read(local) != "local edit")
+        fail("duplicate or prematurely expanded conflict");
       capture("conflict");
+      click("workingConflictDetails");
+      wait([&] {
+        auto *reason = item("workingConflictReason");
+        return reason && reason->property("text").toString().contains("HTTP 412");
+      }, "server precondition detail");
+      auto checkCard = [&] {
+        auto *panel = item("workingConflictCard");
+        if (!panel)
+          fail("missing conflict surface");
+        const auto bounds = panel->mapRectToScene(panel->boundingRect());
+        if (!window->contentItem()->boundingRect().contains(bounds))
+          fail("conflict surface outside window");
+        auto *list = item("remoteList");
+        auto *entry = item("remoteRowName");
+        if (!list || !entry || !list->mapRectToScene(list->boundingRect())
+                                    .contains(entry->mapRectToScene(entry->boundingRect())))
+          fail("conflict obscures remote entry");
+        for (auto *id : {"reopenWorkingCopy", "detachWorkingCopy", "workingCopyPath",
+                         "workingCopyStatus", "workingConflictDetails", "workingConflictReason"}) {
+          auto *control = item(id);
+          if (!control || !bounds.contains(control->mapRectToScene(control->boundingRect())))
+            fail(id);
+        }
+      };
+      const auto originalSize = window->size();
+      window->resize(580, 720);
+      wait([&] { return dialog->property("width").toInt() < 580; }, "narrow dialog");
+      window->grabWindow();
+      checkCard();
+      capture("conflict-narrow");
+      window->resize(originalSize);
+      wait([&] { return window->size() == originalSize; }, "regular window");
+      window->grabWindow();
+      checkCard();
+      capture("conflict-details");
       close();
       open();
       if (path() != local || state() != "conflict" || !item("workingCopyPath"))
         fail("lost recovery path");
+      if (!item("workingConflictCard") || item("workingConflictReason"))
+        fail("reopened conflict should start collapsed");
       submit(true);
       wait([&] { return ready() && item("remoteRowName"); }, "fresh listing");
       if (item("sendWorkingCopy"))

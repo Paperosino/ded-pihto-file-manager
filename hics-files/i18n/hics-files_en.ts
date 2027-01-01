@@ -7687,8 +7687,12 @@ Details: %2</translation>
             <translation>Working copy changed. Send changes to the original server?</translation>
         </message>
         <message>
-            <source>Conflict · The server version changed. Your copy is retained.</source>
-            <translation>Conflict · The server version changed. Your copy is retained.</translation>
+            <source>Version conflict</source>
+            <translation>Version conflict</translation>
+        </message>
+        <message>
+            <source>Your changes are saved locally. Reopen your copy or detach it before opening the server version.</source>
+            <translation>Your changes are saved locally. Reopen your copy or detach it before opening the server version.</translation>
         </message>
         <message>
             <source>Delivery not confirmed. Check the server before retrying.</source>

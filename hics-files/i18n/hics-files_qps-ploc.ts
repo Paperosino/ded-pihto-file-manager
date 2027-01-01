@@ -7730,8 +7730,12 @@ Details: %2</source>
             <translation>Ĥíĉš Fíĺéš: Ŵóŕķíńĝ ĉóṕý ĉĥáńĝéđ. Šéńđ ĉĥáńĝéš ţó ţĥé óŕíĝíńáĺ šéŕṽéŕ?····················</translation>
         </message>
         <message>
-            <source>Conflict · The server version changed. Your copy is retained.</source>
-            <translation>Ĥíĉš Fíĺéš: Ĉóńƒĺíĉţ · Ţĥé šéŕṽéŕ ṽéŕšíóń ĉĥáńĝéđ. Ýóúŕ ĉóṕý íš ŕéţáíńéđ.·····················</translation>
+            <source>Version conflict</source>
+            <translation>Ĥíĉš Fíĺéš: Ṽéŕšíóń ĉóńƒĺíĉţ·····</translation>
+        </message>
+        <message>
+            <source>Your changes are saved locally. Reopen your copy or detach it before opening the server version.</source>
+            <translation>Ĥíĉš Fíĺéš: Ýóúŕ ĉĥáńĝéš áŕé šáṽéđ ĺóĉáĺĺý. Ŕéóṕéń ýóúŕ ĉóṕý óŕ đéţáĉĥ íţ ƀéƒóŕé óṕéńíńĝ ţĥé šéŕṽéŕ ṽéŕšíóń.·································</translation>
         </message>
         <message>
             <source>Delivery not confirmed. Check the server before retrying.</source>

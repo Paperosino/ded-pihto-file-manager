@@ -336,6 +336,7 @@ Dialog {
             closeButton.forceActiveFocus();
     }
     onAboutToHide: {
+        workDetails.checked = false;
         ejectReview.close();
         serverPinOffer = "";
         ++revealEpoch;
@@ -372,7 +373,11 @@ Dialog {
     modal: true
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
     width: Math.min(660, parent.width - Theme.space3XL)
-    height: Math.min(550, parent.height - Theme.space3XL)
+    // Keep the first remote rows reachable when actions wrap below the card.
+    height: Math.min(parent.height - Theme.space3XL,
+                     workPanel.conflict && remoteList.visible
+                     ? Math.max(550, contentItem.implicitHeight + topPadding + bottomPadding
+                                + Theme.rowHeights[4] * 2) : 550)
     padding: Theme.padXL
     background: Rectangle {
         color: Theme.surfaceContainerHigh
@@ -731,81 +736,152 @@ Dialog {
             text: qsTr(
                       "Leave the password blank to use the saved one. A new password is saved after sign-in.")
         }
-        ColumnLayout {
+        Pane {
+            id: workPanel
+            property string reason: ""
+            property bool ownFailure: false
+            readonly property bool conflict: service.workStatus === "conflict"
+            onConflictChanged: {
+                reason = conflict ? service.protocolReason : "";
+                ownFailure = conflict;
+                workDetails.checked = false;
+            }
+            Connections {
+                target: service
+                function onBusyChanged() {
+                    if (service.busy)
+                        workPanel.ownFailure = false;
+                }
+            }
             Layout.fillWidth: true
             visible: !!service.workPath
-            spacing: Theme.spaceXS
-            Connections {
-                function onActiveChanged() {
-                    if (dialog.opened && dialog.parent.Window.window.active && service.workPath)
-                        service.workAction("check");
-                }
-                target: dialog.parent?.Window.window ?? null
+            padding: conflict ? Theme.spaceM : 0
+            background: Rectangle {
+                objectName: "workingConflictCard"
+                visible: workPanel.conflict
+                color: Theme.surfaceContainer
+                border.color: Theme.error
+                radius: Theme.radiusMedium
             }
-            Label {
-                readonly property bool workError: ["conflict", "uncertain", "local"].includes(service.workStatus)
-                Layout.fillWidth: true
-                objectName: "workingCopyStatus"
-                text: {
-                    switch (service.workStatus) {
-                    case "dirty": return qsTr("Working copy changed. Send changes to the original server?");
-                    case "conflict": return qsTr("Conflict · The server version changed. Your copy is retained.");
-                    case "uncertain": return qsTr("Delivery not confirmed. Check the server before retrying.");
-                    case "sent": return qsTr("Changes sent. The local file is retained.");
-                    case "handler": return qsTr("Cannot open the editor. Open the saved file manually.");
-                    case "local": return qsTr("Cannot read the working copy. Check the recovery path.");
-                    default: return qsTr("Working copy · Save in the editor, then return here.");
+            contentItem: ColumnLayout {
+                spacing: Theme.spaceXS
+                RowLayout {
+                    Layout.fillWidth: true
+                    visible: workPanel.conflict
+                    MaterialIcon {
+                        symbol: "warning"
+                        color: Theme.error
+                        font.pixelSize: Theme.iconMedium
+                    }
+                    Label {
+                        Layout.fillWidth: true
+                        text: qsTr("Version conflict")
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontLarge
+                        font.bold: true
+                        color: Theme.error
+                        wrapMode: Text.Wrap
+                        Accessible.role: Accessible.AlertMessage
+                    }
+                    ToolbarButton {
+                        id: workDetails
+                        objectName: "workingConflictDetails"
+                        visible: !!workPanel.reason
+                        checkable: true
+                        compact: dialog.width < Theme.scaled(530)
+                        symbol: checked ? "expand_less" : "expand_more"
+                        text: checked ? qsTranslate("HicsFileManager", "Hide details")
+                                      : qsTranslate("HicsFileManager", "Show details")
                     }
                 }
-                font.family: Theme.fontFamily
-                wrapMode: Text.Wrap
-                color: workError ?
-                           Theme.error : Theme.primary
-            }
-            TextEdit {
-                Layout.fillWidth: true
-                objectName: "workingCopyPath"
-                Accessible.name: qsTr("Recovery path")
-                text: service.workPath
-                textFormat: TextEdit.PlainText
-                readOnly: true
-                selectByMouse: true
-                wrapMode: TextEdit.WrapAnywhere
-                color: Theme.mOnSurface
-                font.family: Theme.fontFamily
-            }
-            RowLayout {
-                Layout.fillWidth: true
-                enabled: !service.busy && !service.workChecking
-                ToolbarButton {
-                    onClicked: service.workAction("reopen")
-                    objectName: "reopenWorkingCopy"
-                    symbol: "open_in_new"
-                    compact: dialog.width < Theme.scaled(640)
-                    text: qsTr("Reopen copy")
+                Label {
+                    objectName: "workingConflictReason"
+                    Layout.fillWidth: true
+                    visible: workPanel.conflict && workDetails.checked && !!text
+                    text: workPanel.reason
+                    textFormat: Text.PlainText
+                    color: Theme.mOnSurfaceVariant
+                    wrapMode: Text.WrapAnywhere
                 }
-                ToolbarButton {
-                    onClicked: service.workAction("check")
-                    objectName: "checkWorkingCopy"
-                    symbol: "refresh"
-                    compact: true
-                    text: qsTr("Check changes")
+                Connections {
+                    function onActiveChanged() {
+                        if (dialog.opened && dialog.parent.Window.window.active && service.workPath)
+                            service.workAction("check");
+                    }
+                    target: dialog.parent?.Window.window ?? null
                 }
-                ToolbarButton {
-                    onClicked: service.transfer("sendDocument", -1, "", "")
-                    objectName: "sendWorkingCopy"
-                    visible: service.workStatus === "dirty"
-                    enabled: !!dialog.listing && !dialog.offline && !service.waiting
-                    symbol: "upload"
-                    compact: dialog.width < Theme.scaled(400)
-                    text: qsTr("Send changes")
+                Label {
+                    readonly property bool workError: ["conflict", "uncertain", "local"].includes(service.workStatus)
+                    Layout.fillWidth: true
+                    objectName: "workingCopyStatus"
+                    text: {
+                        switch (service.workStatus) {
+                        case "dirty": return qsTr("Working copy changed. Send changes to the original server?");
+                        case "conflict": return qsTr("Your changes are saved locally. Reopen your copy or detach it before opening the server version.");
+                        case "uncertain": return qsTr("Delivery not confirmed. Check the server before retrying.");
+                        case "sent": return qsTr("Changes sent. The local file is retained.");
+                        case "handler": return qsTr("Cannot open the editor. Open the saved file manually.");
+                        case "local": return qsTr("Cannot read the working copy. Check the recovery path.");
+                        default: return qsTr("Working copy · Save in the editor, then return here.");
+                        }
+                    }
+                    font.family: Theme.fontFamily
+                    wrapMode: Text.Wrap
+                    color: workPanel.conflict ? Theme.mOnSurface : workError ?
+                               Theme.error : Theme.primary
                 }
-                ToolbarButton {
-                    onClicked: service.workAction("detach")
-                    objectName: "detachWorkingCopy"
-                    compact: true
-                    symbol: "link_off"
-                    text: qsTr("Keep file and detach")
+                TextEdit {
+                    Layout.fillWidth: true
+                    objectName: "workingCopyPath"
+                    Accessible.name: qsTr("Recovery path")
+                    text: service.workPath
+                    textFormat: TextEdit.PlainText
+                    readOnly: true
+                    selectByMouse: true
+                    wrapMode: TextEdit.WrapAnywhere
+                    color: Theme.mOnSurface
+                    font.family: Theme.fontFamily
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    enabled: !service.busy && !service.workChecking
+                    ToolbarButton {
+                        onClicked: service.workAction("reopen")
+                        objectName: "reopenWorkingCopy"
+                        symbol: "open_in_new"
+                        compact: dialog.width < Theme.scaled(420)
+                        contentColor: workPanel.conflict ? Theme.onPrimary : Theme.onSurface
+                        background: Rectangle {
+                            radius: Theme.radiusMedium
+                            color: workPanel.conflict ? Theme.primary : parent.hovered ? Theme.surfaceContainer : "transparent"
+                            border.width: parent.activeFocus ? Theme.focusStrokeWidth : 0
+                            border.color: Theme.focusRingColor
+                        }
+                        text: qsTr("Reopen copy")
+                    }
+                    ToolbarButton {
+                        onClicked: service.workAction("check")
+                        objectName: "checkWorkingCopy"
+                        symbol: "refresh"
+                        compact: true
+                        text: qsTr("Check changes")
+                    }
+                    ToolbarButton {
+                        onClicked: service.transfer("sendDocument", -1, "", "")
+                        objectName: "sendWorkingCopy"
+                        visible: service.workStatus === "dirty"
+                        enabled: !!dialog.listing && !dialog.offline && !service.waiting
+                        symbol: "upload"
+                        compact: dialog.width < Theme.scaled(400)
+                        text: qsTr("Send changes")
+                    }
+                    ToolbarButton {
+                        onClicked: service.workAction("detach")
+                        objectName: "detachWorkingCopy"
+                        compact: !workPanel.conflict || dialog.width < Theme.scaled(600)
+                        symbol: "link_off"
+                        text: qsTr("Keep file and detach")
+                    }
                 }
             }
         }
@@ -1174,6 +1250,7 @@ Dialog {
             objectName: "storageError"
             textFormat: Text.PlainText
             visible: !service.waiting && (service.failure.length > 0 || dialog.needsLogin)
+                     && !(workPanel.ownFailure && service.failure === "changed" && !dialog.needsLogin)
             //: %1 is the leading label or value, %2 its accompanying detail. Localize the separator.
             text: service.protocolReason && !dialog.needsLogin ? Format.pair(qsTr("%1 · %2"),
                                                                              message, service.protocolReason) :
