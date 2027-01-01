@@ -11,6 +11,8 @@
 #include <QUrl>
 #include <QUuid>
 
+#include "portal_parent.inc"
+
 namespace hics {
 namespace {
 const QString service = QStringLiteral("org.freedesktop.impl.portal.desktop.hicsfiles");
@@ -243,6 +245,8 @@ PortalProvider::PortalProvider(QObject* parent)
     : QDBusVirtualObject(parent), m_bus(QDBusConnection::sessionBus()),
       m_desktop(desktop, m_bus, QDBusServiceWatcher::WatchForOwnerChange, this)
 {
+    if (QGuiApplication::platformName().startsWith("wayland"))
+        m_parent = new PortalParent(this);
     qDBusRegisterMetaType<Rule>();
     qDBusRegisterMetaType<QList<Rule>>();
     qDBusRegisterMetaType<Group>();
@@ -357,6 +361,7 @@ void PortalProvider::clearRequest()
     m_call = QDBusMessage{};
     m_request.clear();
     emit requestChanged();
+    if (m_parent && m_handle.isEmpty()) m_parent->reset();
 }
 
 void PortalProvider::complete(uint response, const QVariantMap& results)

@@ -97,7 +97,7 @@ jobs:
               pacman -Syu --noconfirm --needed git rustup python clang cmake ninja acl fuse3 \
                 qt6-tools 7zip dbus bubblewrap libcap openssh \
                 glib2 icu libarchive libmtp libsecret libseccomp qt6-base qt6-declarative \
-                qt6-wayland qt6-multimedia qt6-shadertools sqlite wayland ffmpeg poppler libraw
+                qt6-wayland qt6-multimedia qt6-shadertools sqlite wayland wayland-protocols ffmpeg poppler libraw
               useradd -m -u "$(stat -c %u /crate-cache)" replay
               runuser -u replay -- mkdir -p /home/replay/.cargo/registry
               runuser -u replay -- ln -s /crate-cache /home/replay/.cargo/registry/cache

@@ -37,7 +37,7 @@ jobs:
               pacman -Syu --noconfirm --needed git rustup python clang cmake ninja acl fuse3 \
                 qt6-tools 7zip dbus bubblewrap libcap openssh rsync python-pillow python-dbus \
                 python-gobject glib2 icu libarchive libmtp libsecret libseccomp qt6-base \
-                qt6-declarative qt6-wayland qt6-multimedia qt6-shadertools sqlite wayland \
+                qt6-declarative qt6-wayland qt6-multimedia qt6-shadertools sqlite wayland wayland-protocols \
                 ffmpeg poppler libraw ttf-dejavu
               useradd -m bench
               install -d -o bench -m 700 /var/tmp/dpfm/pr

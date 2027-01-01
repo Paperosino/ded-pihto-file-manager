@@ -32,6 +32,7 @@ ApplicationWindow {
             return;
         }
         show();
+        portalProvider.attach(host, input.token);
         activePicker.open();
         requestActivate();
     }

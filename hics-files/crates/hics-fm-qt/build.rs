@@ -422,6 +422,22 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         _ => out.join("cxxqtbuild"),
     }
     .join("include");
+    let protocols = pkg_config::get_variable("wayland-protocols", "pkgdatadir")?;
+    let xml = Path::new(&protocols).join("unstable/xdg-foreign/xdg-foreign-unstable-v2.xml");
+    println!("cargo:rerun-if-changed={}", xml.display());
+    println!("cargo:rerun-if-changed=cpp/portal_parent.inc");
+    for (mode, file) in [("client-header", "foreign.h"), ("public-code", "foreign.inc")] {
+        if !Command::new("wayland-scanner")
+            .arg(mode)
+            .arg(&xml)
+            .arg(out.join(file))
+            .status()?
+            .success()
+        {
+            return Err("wayland-scanner failed for xdg-foreign v2".into());
+        }
+    }
+    cc.include(&out);
     cc.include("cpp")
         .includes(sdk.include_paths())
         .include(&generated)
