@@ -592,6 +592,9 @@ pub(crate) mod qobject {
         #[cxx_name = "selectionHasOtherLinks"]
         fn selection_has_other_links(self: &FolderModel, tree: bool) -> bool;
         #[qinvokable]
+        #[cxx_name = "projectFilesJson"]
+        fn project_files_json(self: &FolderModel) -> QString;
+        #[qinvokable]
         #[cxx_name = "sourceNamesJson"]
         fn source_names_json(self: &FolderModel, sources_json: &QString) -> QString;
         #[qinvokable]
@@ -1000,6 +1003,8 @@ mod navigation;
 #[path = "model/ordering.rs"]
 mod ordering;
 mod paired;
+#[path = "model/project_files.rs"]
+mod project_files;
 #[path = "model/selection.rs"]
 mod selection;
 #[path = "model/tabs.rs"]

@@ -3116,6 +3116,10 @@ Méŕĝé ĉómƀíńéš áĺĺ ƒóĺđéŕ ṕáíŕš áńđ áđđš óńĺ
             <translation>Ĥíĉš Fíĺéš: Ŕéĝéńéŕáţé ṽíšíƀĺé ţĥúmƀńáíĺš··········</translation>
         </message>
         <message>
+            <source>Photo project groups…</source>
+            <translation>Ĥíĉš Fíĺéš: Ṕĥóţó ṕŕóĵéĉţ ĝŕóúṕš…·······</translation>
+        </message>
+        <message>
             <source>Compare photos…</source>
             <translation>Ĥíĉš Fíĺéš: Ĉómṕáŕé ṕĥóţóš…·····</translation>
         </message>
@@ -11366,6 +11370,41 @@ Changed: %2. Errors: %3.</source>
             <source>Rate %1 out of 5</source>
             <extracomment>%1 is the chosen number of stars, from one to five.</extracomment>
             <translation>Ĥíĉš Fíĺéš: Ŕáţé %1 óúţ óƒ 5·····</translation>
+        </message>
+    </context>
+    <context>
+        <name>ProjectFiles</name>
+        <message>
+            <source>Photo project groups</source>
+            <translation>Ĥíĉš Fíĺéš: Ṕĥóţó ṕŕóĵéĉţ ĝŕóúṕš·······</translation>
+        </message>
+        <message>
+            <source>Refresh the folder or filter it to at most 10,000 files.</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéƒŕéšĥ ţĥé ƒóĺđéŕ óŕ ƒíĺţéŕ íţ ţó áţ móšţ 10,000 ƒíĺéš.···················</translation>
+        </message>
+        <message>
+            <source>Expand a group to review its files. The folder selection stays unchanged.</source>
+            <translation>Ĥíĉš Fíĺéš: Éẋṕáńđ á ĝŕóúṕ ţó ŕéṽíéŵ íţš ƒíĺéš. Ţĥé ƒóĺđéŕ šéĺéĉţíóń šţáýš úńĉĥáńĝéđ.·························</translation>
+        </message>
+        <message>
+            <source>No visible RAW, JPEG or XMP files share a base name.</source>
+            <translation>Ĥíĉš Fíĺéš: Ńó ṽíšíƀĺé ŔÁŴ, ĴṔÉĜ óŕ ẊMṔ ƒíĺéš šĥáŕé á ƀášé ńámé.··················</translation>
+        </message>
+        <message>
+            <source>Copy to…</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóṕý ţó…··</translation>
+        </message>
+        <message>
+            <source>Batch rename…</source>
+            <translation>Ĥíĉš Fíĺéš: Ɓáţĉĥ ŕéńámé…····</translation>
+        </message>
+        <message>
+            <source>Refresh</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéƒŕéšĥ··</translation>
+        </message>
+        <message>
+            <source>Close</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĺóšé·</translation>
         </message>
     </context>
 </TS>

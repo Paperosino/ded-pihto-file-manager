@@ -64,6 +64,7 @@ Hics.Files 1.0 PlacesSidebar qml
 Hics.Files 1.0 PortalPicker qml
 Hics.Files 1.0 PreferencesModel rust
 Hics.Files 1.0 PreviewModel rust
+Hics.Files 1.0 ProjectFiles qml
 Hics.Files 1.0 PropertiesDialog qml
 Hics.Files 1.0 PropertiesModel rust
 Hics.Files 1.0 PropertyColumnDialog qml

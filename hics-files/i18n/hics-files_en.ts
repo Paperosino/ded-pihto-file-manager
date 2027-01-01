@@ -3091,6 +3091,10 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
             <translation>Regenerate visible thumbnails</translation>
         </message>
         <message>
+            <source>Photo project groups…</source>
+            <translation>Photo project groups…</translation>
+        </message>
+        <message>
             <source>Compare photos…</source>
             <translation>Compare photos…</translation>
         </message>
@@ -11319,6 +11323,41 @@ Changed: %2. Errors: %3.</translation>
             <source>Rate %1 out of 5</source>
             <extracomment>%1 is the chosen number of stars, from one to five.</extracomment>
             <translation>Rate %1 out of 5</translation>
+        </message>
+    </context>
+    <context>
+        <name>ProjectFiles</name>
+        <message>
+            <source>Photo project groups</source>
+            <translation>Photo project groups</translation>
+        </message>
+        <message>
+            <source>Refresh the folder or filter it to at most 10,000 files.</source>
+            <translation>Refresh the folder or filter it to at most 10,000 files.</translation>
+        </message>
+        <message>
+            <source>Expand a group to review its files. The folder selection stays unchanged.</source>
+            <translation>Expand a group to review its files. The folder selection stays unchanged.</translation>
+        </message>
+        <message>
+            <source>No visible RAW, JPEG or XMP files share a base name.</source>
+            <translation>No visible RAW, JPEG or XMP files share a base name.</translation>
+        </message>
+        <message>
+            <source>Copy to…</source>
+            <translation>Copy to…</translation>
+        </message>
+        <message>
+            <source>Batch rename…</source>
+            <translation>Batch rename…</translation>
+        </message>
+        <message>
+            <source>Refresh</source>
+            <translation>Refresh</translation>
+        </message>
+        <message>
+            <source>Close</source>
+            <translation>Close</translation>
         </message>
     </context>
 </TS>

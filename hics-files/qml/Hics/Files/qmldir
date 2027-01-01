@@ -54,6 +54,7 @@ BlobMembraneFixture 1.0 BlobMembraneFixture.qml
 ClipboardDocumentDialog 1.0 ClipboardDocumentDialog.qml
 ImageActionDialog 1.0 ImageActionDialog.qml
 PhotoReview 1.0 PhotoReview.qml
+ProjectFiles 1.0 ProjectFiles.qml
 CollectionDialog 1.0 CollectionDialog.qml
 ColumnsView 1.0 ColumnsView.qml
 GalleryView 1.0 GalleryView.qml

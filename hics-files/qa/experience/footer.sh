@@ -95,6 +95,11 @@ elif [[ $3 == caption ]]; then
     magick -size 731x219 gradient:orange-purple "$base/home/very-long-name-$(printf "a%.0s" {1..120}).png"
     printf unreadable > "$base/home/broken.png"
     printf text > "$base/home/note.txt"
+elif [[ $3 == project-* ]]; then
+    for name in set.01.NEF set.01.jpg set.01.XmP set.01.txt SET.01.cr2 other.jpg other.jpeg; do printf "%s" "$name" >"$base/home/$name"; done
+    mkdir "$base/home/set.01.dng"
+    ln -s set.01.NEF "$base/home/set.01.raw"
+    sha256sum "$base/home/"*.{NEF,jpg,XmP,txt,cr2,jpeg,raw} >"$base/originals.sha"
 elif [[ $3 == timeline ]]; then
     ffmpeg -nostdin -loglevel error -f lavfi -i color=red:s=480x270:d=3 \
         -f lavfi -i color=lime:s=480x270:d=3 -f lavfi -i color=blue:s=480x270:d=3 \
@@ -222,3 +227,7 @@ PY
     fi
 fi
 if [[ $3 == photos ]]; then sha256sum -c "$base/photos.sha"; fi
+if [[ $3 == project-* ]]; then
+    sha256sum -c "$base/originals.sha"
+    test -L "$base/home/set.01.raw" && test -d "$base/home/set.01.dng"
+fi

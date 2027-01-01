@@ -139,7 +139,7 @@ ApplicationWindow {
     readonly property bool unrelatedModalOpen: trashPanel.visible || nonTrashModalOpen
     readonly property bool nonTrashModalOpen: telemetryDialog.visible || collection.visible || workspacePicker.visible || tabFinder.visible
                                               || propertyChooserLoader.showing || tarDialog.visible
-                                              || photoReview.visible || imageActions.visible || clipboardDocument.visible || settingsCenter.visible || settingsTransfer.visible || keyEditor.visible || elementHelpDialog.visible
+                                              || projectFiles.visible || photoReview.visible || imageActions.visible || clipboardDocument.visible || settingsCenter.visible || settingsTransfer.visible || keyEditor.visible || elementHelpDialog.visible
                                               || desktop.visible || pickerOpen
                                               || commandPalette.visible || patternDialog.visible || namedSets.visible || visitFinder.visible
                                               || undoConflict.visible || properties.visible
@@ -1802,6 +1802,10 @@ ApplicationWindow {
                                 }
                                 ApplicationCommand {
                                     actionId: "newFile"
+                                }
+                                ApplicationCommand {
+                                    objectName: "projectFilesEntry"
+                                    actionId: "projectFiles"
                                 }
                                 ApplicationCommand {
                                     objectName: "photoReviewEntry"
@@ -9154,6 +9158,9 @@ ApplicationWindow {
                                                                  "create_new_folder",
                                                                  ["Ctrl+Shift+N", "F7"], busy, ()
                                                                  => activeFileView.beginNewFolder()),
+            action("projectFiles", qsTr("Photo project groups…"), "collections", [],
+                   activeFileView.localTemplateTarget && !activeFileView.treeActive
+                   ? busy : qsTr("Choose a local folder"), () => projectFiles.open()),
             action("photoReview", qsTr("Compare photos…"), "compare", [],
                    activeFileView.localTemplateTarget && activeFileView.selectionCount >= 2 && activeFileView.selectionCount <= 128
                    ? busy : qsTr("Select 2–128 local photos"),
@@ -9810,6 +9817,18 @@ ApplicationWindow {
         autoRepeat: false
         enabled: !window.anyModalOpen && !activeFileView.contextMenuShowing &&
                  !address.inputMethodComposing && !activeFileView.typeAheadComposing
+    }
+    ProjectFiles {
+        id: projectFiles
+        view: window.activeFileView
+        onConfirmed: (capturedView, snapshot, location, rename) => {
+            if (capturedView !== window.activeFileView || location !== window.activeFolder.location)
+                return;
+            if (rename)
+                batchRenameDialogLoader.ensure().showFor(snapshot, capturedView, location);
+            else
+                operations.startFor(capturedView, snapshot, location);
+        }
     }
     PhotoReview {
         id: photoReview
