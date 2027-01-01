@@ -16,7 +16,9 @@ QtObject {
     // this FileView's factory and keeps its target identity and guards.
     function prepare(loader: var, kind: string): void {
         const rows = profile?.[kind]
-        const key = rows?.length ? kind + JSON.stringify(rows) : ""
+        // The background factory already has the default order and a native separator.
+        const nativeBackground = kind === "background" && !rows?.length
+        const key = nativeBackground ? "" : kind + JSON.stringify(rows || [])
         if (loader.layoutKey !== key) {
             loader.sourceMenus = []
             loader.active = false
@@ -25,7 +27,7 @@ QtObject {
         if (loader.active)
             return
         loader.active = true
-        if (!key)
+        if (nativeBackground)
             return
         const menu = loader.item
         const items = new Map()

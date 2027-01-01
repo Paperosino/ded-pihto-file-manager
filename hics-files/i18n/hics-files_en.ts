@@ -1187,6 +1187,11 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
             <translation>Hard links</translation>
         </message>
         <message>
+            <source>Copy (%1)</source>
+            <extracomment>%1 is the number of selected entries.</extracomment>
+            <translation>Copy (%1)</translation>
+        </message>
+        <message>
             <source>Paste as</source>
             <translation>Paste as</translation>
         </message>

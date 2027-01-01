@@ -1199,6 +1199,11 @@ Méŕĝé ĉómƀíńéš áĺĺ ƒóĺđéŕ ṕáíŕš áńđ áđđš óńĺ
             <translation>Ĥíĉš Fíĺéš: Ĥáŕđ ĺíńķš···</translation>
         </message>
         <message>
+            <source>Copy (%1)</source>
+            <extracomment>%1 is the number of selected entries.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Ĉóṕý (%1)···</translation>
+        </message>
+        <message>
             <source>Paste as</source>
             <translation>Ĥíĉš Fíĺéš: Ṕášţé áš··</translation>
         </message>

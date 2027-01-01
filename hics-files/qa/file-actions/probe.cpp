@@ -75,6 +75,13 @@ static void run() {
                 } else if (step == 1 && model->property("selectedCount").toInt() == 5 && click("rowNameSlot", true)) {
                     ++step;
                 } else if (step == 2 && item("groupSelectionAction")) {
+                    auto *command = item("groupSelectionAction");
+                    auto *menu = command->property("menu").value<QObject *>();
+                    if (!menu || !menu->property("opened").toBool()) return;
+                    if (!command->property("hovered").toBool()) {
+                        QTest::mouseMove(w, command->mapToScene(command->boundingRect().center()).toPoint());
+                        return;
+                    }
                     w->grabWindow().save(QString::fromUtf8(qgetenv("FILES_PICKER_FRAME")));
                     if (click("groupSelectionAction")) ++step;
                 } else if (step == 3 && item("newFolderName") && item("newFolderName")->hasActiveFocus()) {

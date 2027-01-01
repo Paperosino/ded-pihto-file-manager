@@ -417,6 +417,7 @@ FocusScope {
     property string vimBlockRevision: ""
     // Session-local receipts, never row numbers. Keep the opaque snapshot intact.
     property var vimMarks: ({})
+    signal otherPaneRequested(string uri)
     signal shareRequested(int row)
     signal refreshVisibleThumbnails
     // A background retry may confirm the same match after the user scrolled.
@@ -1334,12 +1335,32 @@ FocusScope {
             text: qsTr("Quick preview")
             symbol: "visibility"
         }
+        HicsMenuItem {
+            onTriggered: root.newTabUriRequested(treeContext.targetUri, true)
+            actionId: "openTab"
+            symbol: "tab"
+            text: qsTranslate("HicsFileManager", "Open in new tab")
+            visible: treeContext.targetDirectory && root.selectionCount <= 1
+            height: visible ? implicitHeight : 0
+            enabled: visible
+        }
+        HicsMenuItem {
+            onTriggered: root.otherPaneRequested(treeContext.targetUri)
+            actionId: "openOtherPane"
+            commands: root.contextCommands
+            symbol: "view_column"
+            text: qsTranslate("HicsFileManager", "Open in other pane")
+            visible: treeContext.targetDirectory && root.selectionCount <= 1
+            height: visible ? implicitHeight : 0
+            enabled: visible
+        }
         MenuSeparator {}
         HicsMenuItem {
             onTriggered: root.copySelectedFiles()
             actionId: "copy"
             commands: root.contextCommands
-            text: qsTr("Copy")
+            //: %1 is the number of selected entries.
+            text: root.selectionCount > 1 ? qsTr("Copy (%1)").arg(Format.number(root.selectionCount)) : qsTr("Copy")
             symbol: "content_copy"
             enabled: root.selectionCount > 0
         }
@@ -1488,6 +1509,7 @@ FocusScope {
             enabled: root.writableLocation && root.selectionCount > 0 &&
                      !root.activeDirectoryModel.busy && !root.activeDirectoryModel.trashing
         }
+        MenuSeparator {}
         HicsMenuItem {
             onTriggered: root.permanentDeleteRequested()
             actionId: "deletePermanent"
@@ -1791,6 +1813,21 @@ FocusScope {
             enabled: contextMenu.singleTarget
         }
         HicsMenuItem {
+            onTriggered: if (enabled) root.newTabUriRequested(contextMenu.targetUri, true)
+            actionId: "openTab"
+            symbol: "tab"
+            text: qsTranslate("HicsFileManager", "Open in new tab")
+            enabled: contextMenu.singleTarget && root.activeDirectoryModel.isDirectoryRow(contextMenu.targetRow)
+        }
+        HicsMenuItem {
+            onTriggered: if (enabled) root.otherPaneRequested(contextMenu.targetUri)
+            actionId: "openOtherPane"
+            commands: root.contextCommands
+            symbol: "view_column"
+            text: qsTranslate("HicsFileManager", "Open in other pane")
+            enabled: contextMenu.singleTarget && root.activeDirectoryModel.isDirectoryRow(contextMenu.targetRow)
+        }
+        HicsMenuItem {
             onTriggered: root.contextOpenRequested(contextMenu.targetRow, true)
             actionId: "openWith"
             commands: root.contextCommands
@@ -1803,11 +1840,11 @@ FocusScope {
         }
         HicsMenuItem {
             onTriggered: root.shareRequested(contextMenu.targetRow)
+            actionId: "sendTo"
             symbol: "share"
             visible: contextMenu.singleTarget && !root.activeDirectoryModel.isDirectoryRow(contextMenu.targetRow)
             height: visible ? implicitHeight : 0
             text: qsTr("Send to…")
-        MenuSeparator {}
         }
         HicsMenuItem {
             onTriggered: root.activeDirectoryModel.copySelectionFiles()
@@ -1815,7 +1852,8 @@ FocusScope {
             commands: root.contextCommands
             symbol: "content_copy"
             objectName: "copyFilesAction"
-            text: qsTr("Copy")
+            //: %1 is the number of selected entries.
+            text: root.selectionCount > 1 ? qsTr("Copy (%1)").arg(Format.number(root.selectionCount)) : qsTr("Copy")
             enabled: root.activeDirectoryModel.selectedCount > 0 && !root.activeDirectoryModel.busy
         }
         HicsMenuItem {

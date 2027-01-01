@@ -18,6 +18,18 @@ ApplicationWindow {
     // Keep the service, credentials flow and mount callbacks alive once requested.
     // Synchronous creation guarantees the initiating address/click is never dropped.
     property var resultReturn: null
+    function openFolderOpposite(location) {
+        const open = () => {
+            const target = window.otherFileView;
+            if (target)
+                target.navigateTo(location);
+        };
+        if (!splitOpen) {
+            toggleSplit();
+            Qt.callLater(open);
+        } else
+            open();
+    }
     function revealResult(pane, hit, receipt, basket) {
         if (!pane || pane !== activeFileView)
             return;
@@ -1475,16 +1487,7 @@ ApplicationWindow {
             return;
         const location = source.treeActive || model.isDirectoryRow(row) ? uri :
                                                                           source.activeLocation;
-        const open = () => {
-            const target = window.otherFileView;
-            if (target)
-                target.navigateTo(location);
-        };
-        if (!splitOpen) {
-            toggleSplit();
-            Qt.callLater(open);
-        } else
-            open();
+        openFolderOpposite(location);
     }
     /// Freeze visible sources before opening the existing copy destination picker.
     function sendToOtherPanel() {
@@ -9029,6 +9032,10 @@ ApplicationWindow {
             const model = window.activeFileView.activeDirectoryModel;
             if (model)
                 window.middleTab(model.rowUri(row), model.isDirectoryRow(row));
+        }
+        function onOtherPaneRequested(uri) {
+            if (uri.length && !window.anyModalOpen)
+                window.openFolderOpposite(uri);
         }
         function onNewTabUriRequested(uri, directory) {
             window.middleTab(uri, directory);

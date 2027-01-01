@@ -30,7 +30,7 @@ MenuItem {
     property bool choice: false
     property bool firstChoice: false
     property bool lastChoice: false
-    readonly property color foreground: !enabled ? Qt.alpha(Theme.onSurface, 0.72) : checked
+    readonly property color foreground: !enabled ? Qt.alpha(Theme.onSurface, 0.72) : actionId === "deletePermanent" ? Theme.error : checked
                                                    ? Theme.onTertiaryContainer : Theme.onSurface
     Accessible.description: disabledReason || shortcutLabel
 

@@ -10,23 +10,27 @@ function defaults(kind) {
         for (const id of ids)
             rows.push({id, group, hidden: false})
     }
-    if (kind !== "background") {
-        add("", ["open"])
-        if (kind === "file")
-            add("", ["openWith"])
-        add("", ["copy", "cut"])
-    }
-    add("", ["paste"])
-    add("paste", ["pasteMove", "pasteCopy", "pasteLink"])
     if (kind === "background") {
+        add("", ["paste"])
+        add("paste", ["pasteMove", "pasteCopy", "pasteLink"])
         add("", ["newFolder", "newFile", "createTemplate"])
     } else {
+        add("", ["open"])
+        if (kind === "file")
+            add("transfer", ["openWith", "sendTo"])
+        if (kind === "folder")
+            add("", ["openTab", "openOtherPane"])
+        add("", ["copy"])
+        add(kind === "file" ? "" : "transfer", ["cut"])
         if (kind === "folder")
             add("", ["pasteInto"])
-        add("", ["rename", "groupSelection", "moveTo"])
-        add("transfer", ["copyTo", "newFolder", "copyPath", "copyUri", "copyName"])
-        add("selection", ["all", "invert", "clear"])
-        add("", ["trash", "deletePermanent", "properties"])
+        add(kind === "folder" ? "transfer" : "", ["paste"])
+        add("paste", ["pasteMove", "pasteCopy", "pasteLink"])
+        add("", ["rename"])
+        add(kind === "mixed" ? "" : "transfer", ["groupSelection"])
+        add("transfer", ["moveTo", "copyTo", "newFolder", "copyPath", "copyUri", "copyName",
+                         "all", "invert", "clear", "deletePermanent"])
+        add("", ["trash", "properties"])
     }
     return rows
 }

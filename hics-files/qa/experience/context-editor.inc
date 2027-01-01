@@ -66,6 +66,7 @@ if (qgetenv("FOOTER_MODE").startsWith("context-")) {
           }),
           "fixture");
   std::array<QStringList, 4> previews;
+  const bool defaults = qgetenv("FOOTER_MODE") == "context-default";
   const bool editing = qgetenv("FOOTER_MODE") == "context-edit";
   if (editing) {
     open();
@@ -76,6 +77,8 @@ if (qgetenv("FOOTER_MODE").startsWith("context-")) {
         click(find("contextToggle-paste"));
       if (n == 1) {
         click(find("contextToggle-copy"));
+        // File actions -> Selection -> More -> Top level
+        for (int step=0; step<3; ++step) click(find("contextGroup-openWith"));
         click(find("contextDown-open"));
         click(find("contextGroup-cut"));
       }
@@ -107,7 +110,7 @@ if (qgetenv("FOOTER_MODE").startsWith("context-")) {
   }
   auto profile = saved();
   for (auto key : {"background", "file", "folder", "mixed"})
-    require(!profile[key].toArray().isEmpty(), key);
+    require(profile[key].toArray().isEmpty() == defaults, key);
   auto selectRow = [&](int row, int mods) {
     require(QMetaObject::invokeMethod(model, "selectRow", Q_ARG(int, row),
                                       Q_ARG(int, mods)),
@@ -174,6 +177,24 @@ if (qgetenv("FOOTER_MODE").startsWith("context-")) {
     if (editing)
       require(ids == previews[mode], "live menu differs from preview");
     require(!ids.contains("more/extension.absent"), "disabled provider");
+    if (defaults) {
+      auto count = menu->property("count").toInt();
+      require(count <= (mode == 2 ? 10 : 9), "short default menu");
+      require(ids.contains("pasteAs/pasteCopy") && ids.contains("pasteAs/pasteMove") &&
+              ids.contains("pasteAs/pasteLink"), "grouped paste operations");
+      if (mode == 0)
+        require(ids.contains("paste") && ids.contains("newFolder") && ids.contains("newFile"), "create");
+      else
+        require(ids.contains("rename") && ids.contains("trash") &&
+                ids.contains("transfer/deletePermanent") && ids.contains("properties"), "safe actions");
+      if (mode == 1) require(ids.contains("open") && ids.contains("transfer/sendTo") &&
+                             ids.contains("transfer/openWith"), "open and send");
+      if (mode == 2) require(ids.contains("openTab") && ids.contains("openOtherPane") &&
+                             ids.contains("pasteInto"), "folder routes");
+      if (mode == 3) require(ids.contains("groupSelection") &&
+          item("copyFilesAction")->property("text").toString().contains("2"), "selection count");
+      require(w->grabWindow().save(QString("/work/default-%1.png").arg(mode)), "default menu frame");
+    } else {
     if (mode == 0)
       require(!ids.contains("paste") && ids.contains("newFile"), "background");
     if (mode == 1)
@@ -187,13 +208,61 @@ if (qgetenv("FOOTER_MODE").startsWith("context-")) {
               "folder");
     if (mode == 3)
       require(!ids.contains("paste") && ids.contains("copy") &&
-                  ids.contains("cut") && !ids.contains("pasteInto"),
+                  ids.contains("transfer/cut") && !ids.contains("pasteInto"),
               "mixed");
-    QTest::keyClick(w, Qt::Key_Escape);
+    }
+    if (defaults && mode == 0)
+      QTest::mouseClick(w, Qt::LeftButton, Qt::NoModifier, QPoint(3,3));
+    else
+      QTest::keyClick(w, Qt::Key_Escape);
     require(
         QTest::qWaitFor([&] { return !menu->property("visible").toBool(); }),
         "close");
     frame();
+  }
+  if (defaults) {
+    auto tabs = [&] { return w->property("tabLocations").value<QJSValue>().toVariant().toList(); };
+    const auto initial = tabs().size();
+    for (QString action : {"openTab","openOtherPane"}) {
+      selectRow(0,0);
+      frame();
+      auto owner = engine->newQObject(view);
+      owner.property("showContext").callWithInstance(owner, {0,true,120,100});
+      QObject *menu = nullptr;
+      require(QTest::qWaitFor([&] {
+        for (auto *m : w->findChildren<QObject *>("fileContextMenu"))
+          if (m->property("opened").toBool()) {
+            menu = m;
+            return true;
+          }
+        return false;
+      }), "folder open");
+      frame();
+      auto js = engine->newQObject(menu);
+      QQuickItem *hit = nullptr;
+      for (int n=0; n<menu->property("count").toInt(); ++n) {
+        auto *entry = js.property("itemAt").callWithInstance(js, {n}).toQObject();
+        if (entry && entry->property("actionId").toString() == action)
+          hit = qobject_cast<QQuickItem *>(entry);
+      }
+      require(hit && hit->isEnabled() && hit->isVisible(), "folder command");
+      QSignalSpy triggered(hit, SIGNAL(triggered()));
+      QTest::mouseMove(w, rect(hit).center().toPoint());
+      frame();
+      click(hit);
+      require(triggered.count() == 1, "folder action triggered once");
+      if (action == "openTab")
+        require(QTest::qWaitFor([&] {return tabs().size() == initial+1 &&
+            tabs().last().toString().endsWith("/folder");}), "correct tab");
+      else
+        require(QTest::qWaitFor([&] {
+          auto *other = w->property("otherFileView").value<QObject *>();
+          return other && other->property("activeLocation").toString().endsWith("/folder");
+        }), "correct opposite folder");
+    }
+    fprintf(stderr,"PASS footer context-default\n");
+    qApp->quit();
+    return;
   }
   view->forceActiveFocus();
   QTest::keyClick(w, Qt::Key_P, Qt::ControlModifier | Qt::ShiftModifier);

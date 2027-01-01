@@ -31,7 +31,7 @@ names-exfat|names-smbnetfs|names-unknown|names-paste)
     test "$base/out/sample" -ef "$base/out/Sample"
     ;;
 esac
-if [[ $3 == context-edit ]]; then mkdir "$base/home/folder"; fi
+if [[ $3 == context-edit || $3 == context-default ]]; then mkdir "$base/home/folder"; fi
 if [[ $3 == builder-edit ]]; then
     plugins="$base/data/hics-fm/plugins"
     mkdir -p "$plugins"/{directory,invalid}
