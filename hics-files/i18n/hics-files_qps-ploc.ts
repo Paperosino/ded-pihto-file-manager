@@ -1052,6 +1052,10 @@ Méŕĝé ĉómƀíńéš áĺĺ ƒóĺđéŕ ṕáíŕš áńđ áđđš óńĺ
             <translation>Ĥíĉš Fíĺéš: %1, šóŕţéđ ƀý %2·····</translation>
         </message>
         <message>
+            <source>Send to…</source>
+            <translation>Ĥíĉš Fíĺéš: Šéńđ ţó…··</translation>
+        </message>
+        <message>
             <source>New folder</source>
             <translation>Ĥíĉš Fíĺéš: Ńéŵ ƒóĺđéŕ···</translation>
         </message>
@@ -2381,6 +2385,10 @@ Méŕĝé ĉómƀíńéš áĺĺ ƒóĺđéŕ ṕáíŕš áńđ áđđš óńĺ
         <message>
             <source>Type → newest → name</source>
             <translation>Ĥíĉš Fíĺéš: Ţýṕé → ńéŵéšţ → ńámé·······</translation>
+        </message>
+        <message>
+            <source>Send to…</source>
+            <translation>Ĥíĉš Fíĺéš: Šéńđ ţó…··</translation>
         </message>
         <message>
             <source>Tab unavailable. Copy a local tab again in the other window.</source>
@@ -8081,6 +8089,10 @@ Details: %2</source>
             <translation>Ĥíĉš Fíĺéš: Ĉóúĺđ ńóţ šúƀšĉŕíƀé ţó ţĥé ƒíĺé óṕéńíńĝ šéŕṽíĉé ŕéšṕóńšé···················</translation>
         </message>
         <message>
+            <source>Invalid recipient address</source>
+            <translation>Ĥíĉš Fíĺéš: Íńṽáĺíđ ŕéĉíṕíéńţ áđđŕéšš········</translation>
+        </message>
+        <message>
             <source>Could not check whether application selection is supported</source>
             <translation>Ĥíĉš Fíĺéš: Ĉóúĺđ ńóţ ĉĥéĉķ ŵĥéţĥéŕ áṕṕĺíĉáţíóń šéĺéĉţíóń íš šúṕṕóŕţéđ····················</translation>
         </message>
@@ -11680,6 +11692,76 @@ Changed: %2. Errors: %3.</source>
             <source>Extract %1 archives</source>
             <extracomment>%1 number of archives passing preflight.</extracomment>
             <translation>Ĥíĉš Fíĺéš: Éẋţŕáĉţ %1 áŕĉĥíṽéš······</translation>
+        </message>
+    </context>
+    <context>
+        <name>ShareDialog</name>
+        <message>
+            <source>Choose a local file.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĥóóšé á ĺóĉáĺ ƒíĺé.·······</translation>
+        </message>
+        <message>
+            <source>The selection changed. Choose the file again.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé šéĺéĉţíóń ĉĥáńĝéđ. Ĉĥóóšé ţĥé ƒíĺé áĝáíń.···············</translation>
+        </message>
+        <message>
+            <source>Request handed to KDE Connect.</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéqúéšţ ĥáńđéđ ţó ĶĐÉ Ĉóńńéĉţ.··········</translation>
+        </message>
+        <message>
+            <source>KDE Connect could not accept the request.</source>
+            <translation>Ĥíĉš Fíĺéš: ĶĐÉ Ĉóńńéĉţ ĉóúĺđ ńóţ áĉĉéṕţ ţĥé ŕéqúéšţ.··············</translation>
+        </message>
+        <message>
+            <source>Send to…</source>
+            <translation>Ĥíĉš Fíĺéš: Šéńđ ţó…··</translation>
+        </message>
+        <message>
+            <source>Another application</source>
+            <translation>Ĥíĉš Fíĺéš: Áńóţĥéŕ áṕṕĺíĉáţíóń······</translation>
+        </message>
+        <message>
+            <source>Email draft</source>
+            <translation>Ĥíĉš Fíĺéš: Émáíĺ đŕáƒţ···</translation>
+        </message>
+        <message>
+            <source>Recipient email</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéĉíṕíéńţ émáíĺ·····</translation>
+        </message>
+        <message>
+            <source>Connected phone (MTP)</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóńńéĉţéđ ṕĥóńé (MŢṔ)·······</translation>
+        </message>
+        <message>
+            <source>KDE Connect · %1 · %2</source>
+            <extracomment>%1 is the paired device name and %2 its identifier.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: ĶĐÉ Ĉóńńéĉţ · %1 · %2·······</translation>
+        </message>
+        <message>
+            <source>Review and send the draft in your email app.</source>
+            <extracomment>%1 identifies the receiving device.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Ŕéṽíéŵ áńđ šéńđ ţĥé đŕáƒţ íń ýóúŕ émáíĺ áṕṕ.···············</translation>
+        </message>
+        <message>
+            <source>Send now to %1?</source>
+            <extracomment>%1 identifies the receiving device.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Šéńđ ńóŵ ţó %1?·····</translation>
+        </message>
+        <message>
+            <source>Choose the recipient in the next window.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĥóóšé ţĥé ŕéĉíṕíéńţ íń ţĥé ńéẋţ ŵíńđóŵ.··············</translation>
+        </message>
+        <message>
+            <source>Cancel</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉáńĉéĺ··</translation>
+        </message>
+        <message>
+            <source>Send</source>
+            <translation>Ĥíĉš Fíĺéš: Šéńđ·</translation>
+        </message>
+        <message>
+            <source>Continue</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóńţíńúé··</translation>
         </message>
     </context>
 </TS>

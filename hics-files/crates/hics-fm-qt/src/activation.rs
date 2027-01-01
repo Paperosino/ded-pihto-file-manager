@@ -19,7 +19,7 @@ mod qobject {
     unsafe extern "C++" {
         include!("portal_client.h");
         type PortalClient;
-        fn portal_worker(ask: bool, writable: bool) -> i32;
+        fn portal_worker(ask: bool, writable: bool, email: bool) -> i32;
     }
     extern "RustQt" {
         #[qobject]
@@ -75,6 +75,20 @@ mod qobject {
     // SAFETY: all inherited Qt operations and signals are used only on the object's Qt thread.
     unsafe extern "RustQt" {
         #[inherit]
+        fn compose_mail(
+            self: Pin<&mut FileActivation>,
+            descriptor: i32,
+            recipient: &QString,
+        ) -> bool;
+        #[qinvokable]
+        #[cxx_name = "shareMail"]
+        fn share_mail(
+            self: Pin<&mut FileActivation>,
+            uri: &QString,
+            name: &QString,
+            recipient: &QString,
+        );
+        #[inherit]
         fn start_portal(
             self: Pin<&mut FileActivation>,
             descriptor: i32,
@@ -109,6 +123,12 @@ use std::{
     time::{Duration, Instant},
 };
 use tokio_util::sync::CancellationToken;
+
+enum Delivery {
+    Normal,
+    External,
+    Mail(String),
+}
 
 #[derive(Default)]
 pub struct FileActivationRust {
@@ -328,16 +348,19 @@ impl qobject::FileActivation {
         });
     }
     pub fn open(self: Pin<&mut Self>, uri: &QString, name: &QString, ask: bool) {
-        self.prepare(uri, name, ask, false, false, false);
+        self.prepare(uri, name, ask, false, Delivery::Normal, false);
     }
     pub fn open_double_click(self: Pin<&mut Self>, uri: &QString, name: &QString) {
-        self.prepare(uri, name, false, false, false, true);
+        self.prepare(uri, name, false, false, Delivery::Normal, true);
     }
     pub fn open_external(self: Pin<&mut Self>, uri: &QString, name: &QString) {
-        self.prepare(uri, name, true, false, true, false);
+        self.prepare(uri, name, true, false, Delivery::External, false);
     }
     pub fn open_preferred(self: Pin<&mut Self>, uri: &QString, name: &QString) {
-        self.prepare(uri, name, false, true, false, false);
+        self.prepare(uri, name, false, true, Delivery::Normal, false);
+    }
+    pub fn share_mail(self: Pin<&mut Self>, uri: &QString, name: &QString, recipient: &QString) {
+        self.prepare(uri, name, false, false, Delivery::Mail(recipient.to_string()), false);
     }
     fn prepare(
         mut self: Pin<&mut Self>,
@@ -345,12 +368,13 @@ impl qobject::FileActivation {
         name: &QString,
         ask: bool,
         preferred: bool,
-        external: bool,
+        delivery: Delivery,
         double_click: bool,
     ) {
         self.as_mut().cancel();
         self.as_mut().clear_portal_error();
         self.as_mut().set_preparation_error(QString::default());
+        let external = !matches!(delivery, Delivery::Normal);
         self.as_mut().set_display_name(name.clone());
         let uri = match Uri::parse(&uri.to_string()) {
             Ok(uri) => uri,
@@ -430,6 +454,11 @@ impl qobject::FileActivation {
                 }
                 model.as_mut().set_preparing(false);
                 match result {
+                    Ok(PreparedOpen::File(file)) if matches!(delivery, Delivery::Mail(_)) => {
+                        if let Delivery::Mail(address) = delivery {
+                            model.compose_mail(file.file.as_raw_fd(), &QString::from(&address));
+                        }
+                    },
                     Ok(PreparedOpen::Directory(directory)) => {
                         if ask {
                             model.start_portal(directory.as_raw_fd(), true, false, false);

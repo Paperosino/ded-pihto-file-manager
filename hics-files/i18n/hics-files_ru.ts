@@ -1052,6 +1052,10 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
             <translation>%1. Критерий сортировки — %2</translation>
         </message>
         <message>
+            <source>Send to…</source>
+            <translation>Отправить…</translation>
+        </message>
+        <message>
             <source>New folder</source>
             <translation>Новая папка</translation>
         </message>
@@ -2381,6 +2385,10 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
         <message>
             <source>Type → newest → name</source>
             <translation>Тип → сначала новые → имя</translation>
+        </message>
+        <message>
+            <source>Send to…</source>
+            <translation>Отправить…</translation>
         </message>
         <message>
             <source>Tab unavailable. Copy a local tab again in the other window.</source>
@@ -8081,6 +8089,10 @@ Details: %2</source>
             <translation>Не удалось подписаться на ответ службы открытия</translation>
         </message>
         <message>
+            <source>Invalid recipient address</source>
+            <translation>Неверный адрес получателя</translation>
+        </message>
+        <message>
             <source>Could not check whether application selection is supported</source>
             <translation>Не удалось проверить поддержку выбора приложения</translation>
         </message>
@@ -11680,6 +11692,76 @@ Changed: %2. Errors: %3.</source>
             <source>Extract %1 archives</source>
             <extracomment>%1 number of archives passing preflight.</extracomment>
             <translation>Распаковать архивы (%1)</translation>
+        </message>
+    </context>
+    <context>
+        <name>ShareDialog</name>
+        <message>
+            <source>Choose a local file.</source>
+            <translation>Выберите локальный файл.</translation>
+        </message>
+        <message>
+            <source>The selection changed. Choose the file again.</source>
+            <translation>Выделение изменилось. Выберите файл заново.</translation>
+        </message>
+        <message>
+            <source>Request handed to KDE Connect.</source>
+            <translation>Запрос передан KDE Connect.</translation>
+        </message>
+        <message>
+            <source>KDE Connect could not accept the request.</source>
+            <translation>KDE Connect не принял запрос.</translation>
+        </message>
+        <message>
+            <source>Send to…</source>
+            <translation>Отправить…</translation>
+        </message>
+        <message>
+            <source>Another application</source>
+            <translation>Другое приложение</translation>
+        </message>
+        <message>
+            <source>Email draft</source>
+            <translation>Черновик письма</translation>
+        </message>
+        <message>
+            <source>Recipient email</source>
+            <translation>Адрес получателя</translation>
+        </message>
+        <message>
+            <source>Connected phone (MTP)</source>
+            <translation>Телефон по USB (MTP)</translation>
+        </message>
+        <message>
+            <source>KDE Connect · %1 · %2</source>
+            <extracomment>%1 is the paired device name and %2 its identifier.</extracomment>
+            <translation>KDE Connect · %1 · %2</translation>
+        </message>
+        <message>
+            <source>Review and send the draft in your email app.</source>
+            <extracomment>%1 identifies the receiving device.</extracomment>
+            <translation>Проверьте и отправьте письмо в почтовом приложении.</translation>
+        </message>
+        <message>
+            <source>Send now to %1?</source>
+            <extracomment>%1 identifies the receiving device.</extracomment>
+            <translation>Отправить сейчас на %1?</translation>
+        </message>
+        <message>
+            <source>Choose the recipient in the next window.</source>
+            <translation>Выберите получателя в следующем окне.</translation>
+        </message>
+        <message>
+            <source>Cancel</source>
+            <translation>Отмена</translation>
+        </message>
+        <message>
+            <source>Send</source>
+            <translation>Отправить</translation>
+        </message>
+        <message>
+            <source>Continue</source>
+            <translation>Продолжить</translation>
         </message>
     </context>
 </TS>

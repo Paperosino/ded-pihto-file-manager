@@ -1,8 +1,8 @@
 //! Rust/Qt projection bridge. Filesystem work stays on the Rust runtime and blocking pool.
 mod activation;
 /// Send the inherited file descriptor to OpenURI from a fresh unprivileged process.
-pub fn portal_worker(ask: bool, writable: bool) -> i32 {
-    activation::portal_worker(ask, writable)
+pub fn portal_worker(ask: bool, writable: bool, email: bool) -> i32 {
+    activation::portal_worker(ask, writable, email)
 }
 #[cfg(feature = "fuzz")]
 pub use activation::{fuzz_desktop_entry, fuzz_exec_string};

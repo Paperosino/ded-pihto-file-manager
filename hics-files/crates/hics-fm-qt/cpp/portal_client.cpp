@@ -1,5 +1,7 @@
 #include "portal_client.h"
 #include <QDBusMessage>
+#include <QDBusMetaType>
+#include <QRegularExpression>
 #include <QDBusObjectPath>
 #include <QDBusPendingCallWatcher>
 #include <QDBusPendingReply>
@@ -165,6 +167,20 @@ void PortalClient::portal_response(uint response, const QVariantMap& results) {
     else fail(tr("Could not open the file in the application"));
 }
 bool PortalClient::start_portal(int descriptor, bool ask, bool writable, bool localFallback) {
+    return start_request(descriptor, ask, writable, localFallback, {});
+}
+
+bool PortalClient::compose_mail(int descriptor, const QString& recipient) {
+    static const QRegularExpression address(QStringLiteral(R"(^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\z)"));
+    if (recipient.size() > 254 || !address.match(recipient).hasMatch()) {
+        fail(tr("Invalid recipient address"));
+        return false;
+    }
+    return start_request(descriptor, false, false, false, recipient);
+}
+
+bool PortalClient::start_request(int descriptor, bool ask, bool writable, bool localFallback,
+                                 const QString& recipient) {
     m_localFallback = localFallback;
     cancel_portal();
     clear_portal_error();
@@ -175,7 +191,7 @@ bool PortalClient::start_portal(int descriptor, bool ask, bool writable, bool lo
     }
     // The portal inspects /proc/<sender>/root. Never make the GUI dumpable.
     if (!localFallback && ::prctl(PR_GET_DUMPABLE) == 0)
-        return start_worker(descriptor, ask, writable);
+        return start_worker(descriptor, ask, writable, recipient);
     const QDBusUnixFileDescriptor file(descriptor); // Qt duplicates; caller retains ownership.
     if (!file.isValid()) { fail(tr("Could not transfer the file descriptor")); return false; }
     auto sender = m_bus.baseService();
@@ -189,6 +205,16 @@ bool PortalClient::start_portal(int descriptor, bool ask, bool writable, bool lo
     emit portalBusyChanged();
     m_timeout.start();
     const auto serial = m_serial;
+    if (!recipient.isEmpty()) {
+        qDBusRegisterMetaType<QList<QDBusUnixFileDescriptor>>();
+        m_pendingOpen = QDBusMessage::createMethodCall(service, QStringLiteral("/org/freedesktop/portal/desktop"),
+            QStringLiteral("org.freedesktop.portal.Email"), QStringLiteral("ComposeEmail"));
+        const auto attachments = QVariant::fromValue(QList<QDBusUnixFileDescriptor>{file});
+        m_pendingOpen << QString{} << QVariantMap{{"handle_token", token}, {"address", recipient},
+                                                 {"attachment_fds", attachments}};
+        send_open(m_pendingOpen, serial);
+        return true;
+    }
     auto message = QDBusMessage::createMethodCall(service, QStringLiteral("/org/freedesktop/portal/desktop"),
         QStringLiteral("org.freedesktop.portal.OpenURI"), QStringLiteral("OpenFile"));
     const QVariantMap options{{"handle_token",token},{"ask",ask},{"writable",writable}};
@@ -199,7 +225,7 @@ bool PortalClient::start_portal(int descriptor, bool ask, bool writable, bool lo
     return true;
 }
 // Fresh exec, no GUI state. Share only the pinned file and a cancellation pipe.
-int portal_worker(bool ask, bool writable) {
+int portal_worker(bool ask, bool writable, bool email) {
     if (::prctl(PR_GET_DUMPABLE) != 1 || ::fcntl(3, F_GETFD) < 0) return 2;
     int argc = 1;
     char name[] = "hics-fm-app";
@@ -218,7 +244,9 @@ int portal_worker(bool ask, bool writable) {
     QObject::connect(&client, &PortalClient::portalFinished, &app, [&](uint code) {
         app.exit(int(code));
     });
-    const int result = client.start_portal(3, ask, writable, false) ? app.exec() : 2;
+    const bool started = email ? client.compose_mail(3, qEnvironmentVariable("HICS_MAIL_RECIPIENT"))
+                               : client.start_portal(3, ask, writable, false);
+    const int result = started ? app.exec() : 2;
     if (result == 2) std::fprintf(stderr, "%s", qPrintable(client.portalError().left(1024)));
     return result;
 }
@@ -231,7 +259,7 @@ void PortalClient::stop_worker() {
     QTimer::singleShot(1500, child, &QProcess::kill);
 }
 
-bool PortalClient::start_worker(int fd, bool ask, bool writable) {
+bool PortalClient::start_worker(int fd, bool ask, bool writable, const QString& recipient) {
     const QDBusUnixFileDescriptor pinned(fd);
     if (!pinned.isValid()) { fail(tr("Could not transfer the file descriptor")); return false; }
     auto *child = new QProcess(QCoreApplication::instance());
@@ -269,8 +297,13 @@ bool PortalClient::start_worker(int fd, bool ask, bool writable) {
             fail(details.isEmpty() ? tr("Could not open the file in the application") : details);
         }
     });
+    if (!recipient.isEmpty()) {
+        auto environment = QProcessEnvironment::systemEnvironment();
+        environment.insert(QStringLiteral("HICS_MAIL_RECIPIENT"), recipient);
+        child->setProcessEnvironment(environment);
+    }
     child->start(QStringLiteral("/proc/self/exe"),
-                 {QStringLiteral("--portal-worker"), QString::number(int(ask) + 2 * int(writable))});
+                 {QStringLiteral("--portal-worker"), QString::number(recipient.isEmpty() ? int(ask) + 2 * int(writable) : 4)});
     emit portalBusyChanged();
     return true;
 }

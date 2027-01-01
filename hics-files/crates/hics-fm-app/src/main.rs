@@ -26,8 +26,8 @@ fn main() -> ExitCode {
     }
     if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--portal-worker")) {
         let flags = std::env::args_os().nth(2).and_then(|v| v.to_str()?.parse::<u8>().ok());
-        let Some(bits @ 0..=3) = flags else { return ExitCode::FAILURE };
-        return match hics_fm_qt::portal_worker(bits & 1 != 0, bits & 2 != 0) {
+        let Some(bits @ 0..=4) = flags else { return ExitCode::FAILURE };
+        return match hics_fm_qt::portal_worker(bits & 1 != 0, bits & 2 != 0, bits == 4) {
             0 => ExitCode::SUCCESS,
             1 => ExitCode::FAILURE,
             _ => ExitCode::from(2),

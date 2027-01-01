@@ -1040,6 +1040,10 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
             <translation>%1, sorted by %2</translation>
         </message>
         <message>
+            <source>Send to…</source>
+            <translation>Send to…</translation>
+        </message>
+        <message>
             <source>New folder</source>
             <translation>New folder</translation>
         </message>
@@ -2368,6 +2372,10 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
         <message>
             <source>Type → newest → name</source>
             <translation>Type → newest → name</translation>
+        </message>
+        <message>
+            <source>Send to…</source>
+            <translation>Send to…</translation>
         </message>
         <message>
             <source>Tab unavailable. Copy a local tab again in the other window.</source>
@@ -8037,6 +8045,10 @@ Details: %2</translation>
             <translation>Could not subscribe to the file opening service response</translation>
         </message>
         <message>
+            <source>Invalid recipient address</source>
+            <translation>Invalid recipient address</translation>
+        </message>
+        <message>
             <source>Could not check whether application selection is supported</source>
             <translation>Could not check whether application selection is supported</translation>
         </message>
@@ -11633,6 +11645,76 @@ Changed: %2. Errors: %3.</translation>
             <source>Extract %1 archives</source>
             <extracomment>%1 number of archives passing preflight.</extracomment>
             <translation>Extract %1 archives</translation>
+        </message>
+    </context>
+    <context>
+        <name>ShareDialog</name>
+        <message>
+            <source>Choose a local file.</source>
+            <translation>Choose a local file.</translation>
+        </message>
+        <message>
+            <source>The selection changed. Choose the file again.</source>
+            <translation>The selection changed. Choose the file again.</translation>
+        </message>
+        <message>
+            <source>Request handed to KDE Connect.</source>
+            <translation>Request handed to KDE Connect.</translation>
+        </message>
+        <message>
+            <source>KDE Connect could not accept the request.</source>
+            <translation>KDE Connect could not accept the request.</translation>
+        </message>
+        <message>
+            <source>Send to…</source>
+            <translation>Send to…</translation>
+        </message>
+        <message>
+            <source>Another application</source>
+            <translation>Another application</translation>
+        </message>
+        <message>
+            <source>Email draft</source>
+            <translation>Email draft</translation>
+        </message>
+        <message>
+            <source>Recipient email</source>
+            <translation>Recipient email</translation>
+        </message>
+        <message>
+            <source>Connected phone (MTP)</source>
+            <translation>Connected phone (MTP)</translation>
+        </message>
+        <message>
+            <source>KDE Connect · %1 · %2</source>
+            <extracomment>%1 is the paired device name and %2 its identifier.</extracomment>
+            <translation>KDE Connect · %1 · %2</translation>
+        </message>
+        <message>
+            <source>Review and send the draft in your email app.</source>
+            <extracomment>%1 identifies the receiving device.</extracomment>
+            <translation>Review and send the draft in your email app.</translation>
+        </message>
+        <message>
+            <source>Send now to %1?</source>
+            <extracomment>%1 identifies the receiving device.</extracomment>
+            <translation>Send now to %1?</translation>
+        </message>
+        <message>
+            <source>Choose the recipient in the next window.</source>
+            <translation>Choose the recipient in the next window.</translation>
+        </message>
+        <message>
+            <source>Cancel</source>
+            <translation>Cancel</translation>
+        </message>
+        <message>
+            <source>Send</source>
+            <translation>Send</translation>
+        </message>
+        <message>
+            <source>Continue</source>
+            <translation>Continue</translation>
         </message>
     </context>
 </TS>

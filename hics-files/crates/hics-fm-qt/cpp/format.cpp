@@ -1163,3 +1163,58 @@ QString FormatHelper::shortcutSheet(const QVariantList& rows) const {
     return QString::fromLatin1(bytes.toHex());
 }
 #include "window_index.inc"
+
+#include <QDBusMetaType>
+#include <QProcess>
+#include <QRegularExpression>
+
+void FormatHelper::shareDevices(QJSValue ready)
+{
+    using Names = QMap<QString, QString>;
+    qDBusRegisterMetaType<Names>();
+    auto message = QDBusMessage::createMethodCall("org.kde.kdeconnect", "/modules/kdeconnect",
+                                                 "org.kde.kdeconnect.daemon", "deviceNames");
+    message.setAutoStartService(false);
+    message << true << true; // reachable and paired only
+    auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(message, 3000), this);
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [watcher, ready]() mutable {
+        const QDBusPendingReply<Names> reply = *watcher;
+        watcher->deleteLater();
+        QJsonArray rows;
+        if (!reply.isError()) {
+            const auto names = reply.value();
+            for (auto it = names.cbegin(); it != names.cend() && rows.size() < 64; ++it)
+                rows.append(QJsonObject{{"key", it.key()}, {"name", it.value().left(100)}});
+        }
+        if (ready.isCallable()) ready.call({QString::fromUtf8(QJsonDocument(rows).toJson(QJsonDocument::Compact))});
+    });
+}
+
+void FormatHelper::shareDevice(const QString& device, const QString& uri, QJSValue ready)
+{
+    static const QRegularExpression identifier(QStringLiteral(R"(^[a-zA-Z0-9_-]{1,128}\z)"));
+    const auto url = QUrl::fromEncoded(uri.toUtf8(), QUrl::StrictMode);
+    if (!identifier.match(device).hasMatch() || !url.isLocalFile() || !url.host().isEmpty()
+        || !url.path().startsWith('/') || url.hasQuery() || url.hasFragment()) {
+        ready.call({false});
+        return;
+    }
+    auto *job = new QProcess(this);
+    auto *deadline = new QTimer(job);
+    deadline->setSingleShot(true);
+    connect(deadline, &QTimer::timeout, job, &QProcess::kill);
+    auto done = [job, ready](bool ok) mutable {
+        job->deleteLater();
+        if (ready.isCallable()) ready.call({ok});
+    };
+    connect(job, &QProcess::finished, job, [done](int code, QProcess::ExitStatus status) mutable {
+        done(status == QProcess::NormalExit && code == 0);
+    });
+    connect(job, &QProcess::errorOccurred, job, [done](QProcess::ProcessError error) mutable {
+        if (error == QProcess::FailedToStart) done(false);
+    });
+    job->setStandardOutputFile(QProcess::nullDevice());
+    job->setStandardErrorFile(QProcess::nullDevice());
+    job->start("/usr/bin/kdeconnect-cli", {"--device", device, "--share", url.toString(QUrl::FullyEncoded)}, QIODevice::ReadOnly);
+    deadline->start(15000);
+}

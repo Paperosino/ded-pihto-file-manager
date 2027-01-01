@@ -3434,6 +3434,12 @@ ApplicationWindow {
                             text: qsTr("Open with…")
                         }
                         HicsMenuItem {
+                            onTriggered: shareDialog.showFor(activeFileView, activeFileView.currentIndex)
+                            enabled: activeFileView.currentIndex >= 0
+                            symbol: "share"
+                            text: qsTr("Send to…")
+                        }
+                        HicsMenuItem {
                             onTriggered: registry.dispatch("externalFile")
                             objectName: "externalFileAction"
                             symbol: "file_open"
@@ -5724,6 +5730,12 @@ ApplicationWindow {
         }
         target: activation
     }
+    ShareDialog {
+        id: shareDialog
+        onPhone: source => window.ensureStorageDialog().showFor(source)
+        onNotice: message => tabNotice.show(message)
+        launcher: activation
+    }
     ApplicationChooser {
         id: appChooser
         onOpened: window.announceOpened(title, false)
@@ -6603,6 +6615,7 @@ ApplicationWindow {
             }
             FileView {
                 id: view
+                onShareRequested: row => shareDialog.showFor(view, row)
                 motionStage: windowMotionStage
                 onActivated: window.secondaryActive = false
                 onTreeActivationRequested: (uri, name) => window.activateUriWithGesture(
@@ -6745,6 +6758,7 @@ ApplicationWindow {
                     readonly property FileView fileView: secondaryView
                     FileView {
                         id: secondaryView
+                        onShareRequested: row => shareDialog.showFor(secondaryView, row)
                         motionStage: windowMotionStage
                         onActiveLocationChanged: if (window.splitOpen && !window.restoringSplit)
                                                      Qt.callLater(window.saveSplit)

@@ -26,6 +26,8 @@ class FormatHelper : public QObject
 public:
     /// Offer an immutable local URI snapshot to the platform's copy-only data device.
     bool touchScreen() const;
+    Q_INVOKABLE void shareDevices(QJSValue ready);
+    Q_INVOKABLE void shareDevice(const QString& device, const QString& uri, QJSValue ready);
     Q_INVOKABLE void prepareExternalMember(const QString& uri, QJSValue ready);
     Q_INVOKABLE QString webDrop(const QString& raw) const;
     Q_INVOKABLE QString webHost(const QString& raw) const;

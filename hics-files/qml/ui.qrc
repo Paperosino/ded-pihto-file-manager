@@ -70,6 +70,7 @@
 <file alias="TrashPanel.qml">Hics/Files/TrashPanel.qml</file>
 <file alias="PortalPicker.qml">Hics/Files/PortalPicker.qml</file>
 <file alias="FilePicker.qml">Hics/Files/FilePicker.qml</file>
+<file alias="ShareDialog.qml">Hics/Files/ShareDialog.qml</file>
 <file alias="MoveDialog.qml">Hics/Files/MoveDialog.qml</file>
 <file alias="FilterBar.qml">Hics/Files/FilterBar.qml</file>
 <file alias="QuickView.qml">Hics/Files/QuickView.qml</file>

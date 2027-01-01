@@ -9,7 +9,7 @@
 
 #include <QProcess>
 namespace hics {
-int portal_worker(bool ask, bool writable);
+int portal_worker(bool ask, bool writable, bool email);
 // Thin OpenFile client; callers provide a checked regular-file descriptor, never an Exec command.
 class PortalResponseReceiver final : public QObject {
     Q_OBJECT
@@ -34,6 +34,7 @@ public:
     bool portalBusy() const { return m_busy; }
     QString portalError() const { return m_error; }
     bool start_portal(int descriptor, bool ask, bool writable, bool localFallback);
+    bool compose_mail(int descriptor, const QString& recipient);
     void cancel_portal();
     void clear_portal_error();
 signals:
@@ -48,7 +49,8 @@ private slots:
 private:
     QProcess *m_worker = nullptr;
     void stop_worker();
-    bool start_worker(int fd, bool ask, bool writable);
+    bool start_worker(int fd, bool ask, bool writable, const QString& recipient = {});
+    bool start_request(int descriptor, bool ask, bool writable, bool localFallback, const QString& recipient);
     void disconnect_request();
     bool subscribe();
     void check_version(const QString& interface, quint64 serial);

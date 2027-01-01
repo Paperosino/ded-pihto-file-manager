@@ -392,6 +392,7 @@ FocusScope {
     property string vimBlockRevision: ""
     // Session-local receipts, never row numbers. Keep the opaque snapshot intact.
     property var vimMarks: ({})
+    signal shareRequested(int row)
     signal refreshVisibleThumbnails
     // A background retry may confirm the same match after the user scrolled.
     // Only a new match or explicit navigation should reveal the cursor again.
@@ -1726,7 +1727,14 @@ FocusScope {
             text: qsTr("Open with…")
             enabled: contextMenu.singleTarget
         }
+        HicsMenuItem {
+            onTriggered: root.shareRequested(contextMenu.targetRow)
+            symbol: "share"
+            visible: contextMenu.singleTarget && !root.activeDirectoryModel.isDirectoryRow(contextMenu.targetRow)
+            height: visible ? implicitHeight : 0
+            text: qsTr("Send to…")
         MenuSeparator {}
+        }
         HicsMenuItem {
             onTriggered: root.activeDirectoryModel.copySelectionFiles()
             actionId: "copy"
