@@ -1398,7 +1398,7 @@ FocusScope {
                                         id: columnName
                                         Layout.fillWidth: true
                                         objectName: "cutVisualName"
-                                        text: row.name
+                                        text: Format.fileCaption(row.name, font, width, card.folderModel, row.index, card.folderModel.count, row.entryUri, false)
                                         opacity: columns.renameEditingUri === row.entryUri ? 0 :
                                                                                              row.cutPending
                                                                                              ? 0.55 : 1

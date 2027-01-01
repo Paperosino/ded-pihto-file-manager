@@ -512,7 +512,7 @@ ListView {
                             id: treeName
                             Layout.fillWidth: true
                             objectName: "cutVisualName"
-                            text: treeRow.modelData.name
+                            text: Format.fileCaption(treeRow.modelData.name, font, width, treeView.rows, treeRow.index, treeView.rows.length, treeRow.modelData.uri, false)
                             opacity: treeView.renameEditingUri === treeRow.modelData.uri ? 0 :
                                                                                            treeRow.cutPending
                                                                                            ? 0.55 : 1

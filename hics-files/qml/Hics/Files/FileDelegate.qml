@@ -269,7 +269,10 @@ Rectangle {
                 spacing: Theme.small
                 Label {
                     id: nameLabel
-                    readonly property string highlighted: visible ? row.marked(row.name) : ""
+                    readonly property string plainName: !visible || row.disposing ? "" :
+                        Format.fileCaption(row.name, font, width, row.controller.directoryModel,
+                                           row.index, row.controller.entryCount, row.entryUri, false)
+                    readonly property string highlighted: visible ? row.marked(plainName) : ""
                     readonly property real measured: nameMeasure.advanceWidth
                     horizontalAlignment: Qt.application.layoutDirection === Qt.RightToLeft
                                          ? Text.AlignRight : Text.AlignLeft
@@ -279,7 +282,7 @@ Rectangle {
                     opacity: row.controller.inlineRenameUri === row.entryUri ? 0 : row.cutPending
                                                                                ? 0.55 : 1
                     objectName: "cutVisualName"
-                    text: highlighted || row.name
+                    text: highlighted || plainName
                     textFormat: highlighted ? Text.StyledText : Text.PlainText
                     color: Theme.mOnSurface
                     Layout.fillWidth: true
@@ -729,9 +732,9 @@ Rectangle {
         }
         Label {
             id: captionLabel
-            readonly property string plainCaption: !visible || row.disposing ? "" : row.controller.compactGrid
-                ? Format.elideName(row.name, font, width)
-                : Format.gridCaption(row.name, font, width, row.controller.directoryModel, row.index, row.controller.entryCount, row.entryUri)
+            readonly property string plainCaption: !visible || row.disposing ? "" : Format.fileCaption(
+                    row.name, font, width, row.controller.directoryModel, row.index,
+                    row.controller.entryCount, row.entryUri, !row.controller.compactGrid)
             readonly property string highlighted: visible ? row.marked(plainCaption) : ""
             // REQ-A11Y-012: the caption is the row's name drawn again under the icon.
             Accessible.ignored: true

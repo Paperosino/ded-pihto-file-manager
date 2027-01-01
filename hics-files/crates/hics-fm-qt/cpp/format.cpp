@@ -405,8 +405,8 @@ QString FormatHelper::elideToWidth(const QString& text, QVariantList prefixWidth
 
 // Limit name comparisons to the local model neighbourhood. Never look up
 // paths or modify the display role used for accessibility and file operations.
-QString FormatHelper::gridCaption(const QString& name, const QFont& font, qreal width,
-                                  QObject* model, int row, int count, const QString& uri) const
+QString FormatHelper::fileCaption(const QString& name, const QFont& font, qreal width,
+                                  const QJSValue& model, int row, int count, const QString& uri, bool twoLines) const
 {
     if (!(width > 0)) return {};
     const QFontMetricsF metrics(font);
@@ -442,9 +442,16 @@ QString FormatHelper::gridCaption(const QString& name, const QFont& font, qreal 
         offset = boundary;
     }
     qsizetype split = 0;
-    while (split+1 < cuts.size() && fits(body.left(cuts[split+1]))) ++split;
-    if (!split) return elideName(name, font, width);
-    if (fits(body.mid(cuts[split]))) return lines(body.left(cuts[split]), body.mid(cuts[split]));
+    if (twoLines) {
+        auto high = cuts.size()-1;
+        while (split < high) {
+            const auto middle = (split+high+1)/2;
+            if (fits(body.left(cuts[middle]))) split = middle;
+            else high = middle-1;
+        }
+        if (!split) return elideName(name, font, width);
+        if (fits(body.mid(cuts[split]))) return lines(body.left(cuts[split]), body.mid(cuts[split]));
+    }
 
     auto dot = body.lastIndexOf(u'.');
     if (dot > 4 && body.mid(dot-4, 4).compare(QStringLiteral(".tar"), Qt::CaseInsensitive) == 0)
@@ -453,10 +460,12 @@ QString FormatHelper::gridCaption(const QString& name, const QFont& font, qreal 
         dot = body.size();
     const auto suffix = body.mid(dot);
     qsizetype common = 0;
-    if (auto* list = qobject_cast<QAbstractItemModel*>(model)) {
+    auto* list = qobject_cast<QAbstractItemModel*>(model.toQObject());
+    if (list || model.isArray()) {
         for (int i = qMax(0, row-4); i < qMin(count, row+5); ++i) {
             if (i == row) continue;
-            const auto other = bodyOf(list->index(i, 0).data(Qt::DisplayRole).toString());
+            const auto other = bodyOf(list ? list->index(i, 0).data(Qt::DisplayRole).toString()
+                                           : model.property(i).property("name").toString());
             qsizetype n = 0;
             while (n < dot && n < other.size() && other[n] == body[n]) ++n;
             if (n < dot) common = qMax(common, n);
@@ -465,13 +474,25 @@ QString FormatHelper::gridCaption(const QString& name, const QFont& font, qreal 
     const auto end = cuts.indexOf(dot);
     if (end <= 0) return elideName(name, font, width);
     qsizetype first = end - 1;
-    if (common >= cuts[split])
+    if (common && common >= cuts[split])
         while (first && cuts[first] > common) --first;
     qsizetype last = first + 1;
     const auto fragment = [&](qsizetype a, qsizetype b) {
         return QStringLiteral("…") + body.mid(cuts[a], cuts[b]-cuts[a])
             + (b < end ? QStringLiteral("…") : QString()) + suffix;
     };
+    if (!twoLines) {
+        if (!fits(fragment(first,last))) return elideName(name, font, width);
+        // Keep the distinguishing cluster, then share remaining space
+        // between a recognisable prefix and context around that cluster.
+        qsizetype prefix = 0;
+        while (prefix < first && fits(body.left(cuts[prefix+1]) + fragment(first,last))) {
+            ++prefix;
+            if (first > prefix && fits(body.left(cuts[prefix]) + fragment(first-1,last))) --first;
+        }
+        const auto text = body.left(cuts[prefix]) + fragment(first,last);
+        return body == name ? text : QChar(0x2068) + text + QChar(0x2069);
+    }
     if (!fits(fragment(first,last))) return lines(body.left(cuts[split]), elideName(body.mid(cuts[split]), font, width));
     while (first > 0 && fits(fragment(first-1,last))) --first;
     while (last < end && fits(fragment(first,last+1))) ++last;

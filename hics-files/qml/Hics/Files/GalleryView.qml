@@ -953,7 +953,7 @@ FocusScope {
                             id: ribbonName
                             objectName: "cutVisualName"
                             Layout.fillWidth: true
-                            text: card.name
+                            text: Format.fileCaption(card.name, font, width, gallery.directoryModel, card.index, gallery.directoryModel.count, card.entryUri, false)
                             opacity: gallery.renameEditingUri === card.entryUri ? 0 :
                                                                                   card.cutPending
                                                                                   ? 0.55 : 1

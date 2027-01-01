@@ -70,3 +70,22 @@ context-edit и ux-path. Qt offscreen software, изолированный бу�
 перезапуска присутствуют transfer/copyPath и transfer/copyUri.
 Прошли update-translations.sh --check, check-interaction-map.py --self-test,
 check-motion.py. Реальная передача через Wayland в этом прогоне не проверена.
+
+### UX-01 · однострочные имена
+
+На dev 2acf3960 в eng7159 длинные одинаковые начало и конец скрывали
+номера версий в середине. Кадры polish7159/views, в том числе columns-760.png.
+В FormatHelper::fileCaption добавлен однострочный режим для FileDelegate,
+ColumnsView, FolderTree и GalleryView. Контекст ограничен четырьмя соседями
+с каждой стороны. Исходные роли, редактируемое имя и URI сохраняются.
+Нет гарантии уникальности для произвольных далёких друг от друга записей.
+
+Dev 4b66b7ae43d135753a8f09c4f293f8ff8314c09522aad6fda710287588f4ed6f.
+eng7161: ux-grid, ux-grid-rtl, caption, Motion прошли. В широкой галерее
+проба дополнительно находила полное имя в панели. После разделения
+проверок ленты и сведений eng7163 прошли ux-views и ux-views-rtl.
+Команда bash qa/experience/footer.sh APP OUT MODE 100. Ctrl+2…5, Qt
+offscreen software, 760×520 и 1100×760, ru_RU и ar_EG с английским
+резервным текстом. Подписи содержат 2 и 3 и составное расширение .tar.gz.
+Кадры polish7163/ux-views и polish7163/ux-views-rtl, осмотрен columns-760.png.
+Доступ к полному имени на всех устройствах ввода отдельно не подтверждён.

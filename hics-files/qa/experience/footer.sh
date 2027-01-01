@@ -85,6 +85,8 @@ elif [[ $3 == ux-address ]]; then
     printf sentinel >"$base/home/Музыка 100% #1.txt"
 elif [[ $3 == ux-path ]]; then
     mkdir "$base/home/Музыка"
+elif [[ $3 == ux-views* ]]; then
+    for i in 2 3; do touch "$base/home/Длинное одинаковое начало документа для проверки различимости версии-$i-очень-длинный-общий-хвост-документа.tar.gz"; done
 elif [[ $3 == ux-grid* ]]; then
     for i in 2 3; do
         touch "$base/home/Отчёт-январь-2026-версия-$i.pdf" "$base/home/Проект 100% 👩‍💻-версия-$i-итоговый-архив.tar.gz" "$base/home/تقرير-2026-$i-ملف-طويل-جداً.txt"
@@ -233,7 +235,7 @@ if [[ $3 == toolbar-move ]]; then modes+=(toolbar-move-restart); fi
 if [[ $3 == toolbar-nav ]]; then modes+=(toolbar-nav-restart); fi
 if [[ $3 == toolbar-edit ]]; then modes+=(toolbar-restart); fi
 lang=ru_RU.UTF-8
-if [[ $3 == rtl-toolbar || $3 == ux-grid-rtl ]]; then lang=ar_EG.UTF-8; fi
+if [[ $3 == rtl-toolbar || $3 == ux-grid-rtl || $3 == ux-views-rtl ]]; then lang=ar_EG.UTF-8; fi
 for mode in "${modes[@]}"; do
 log="$base/preview.log"
 if [[ $mode == art-reset ]]; then log="$base/reset.log"; fi
