@@ -20,6 +20,7 @@ pub(crate) mod qobject {
         modified: i64,
         modified_available: bool,
         modified_nsec: u32,
+        execute_bits: bool,
         /// The entry's kind as a stable identifier (REQ-META-002): directory, file,
         /// symlink, special or unknown. Named `kind_id` because `class` is a C++ keyword.
         kind_id: String,

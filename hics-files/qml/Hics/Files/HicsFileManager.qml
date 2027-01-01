@@ -2798,6 +2798,35 @@ ApplicationWindow {
                                 symbol: "view_list"
                             }
                             HicsMenu {
+                                objectName: "rowRulesMenu"
+                                title: qsTr("Row highlighting")
+                                enabled: hicsPreferences.ready && !hicsPreferences.busy
+                                Repeater {
+                                    model: [qsTr("Documents unchanged for 30 days"),
+                                            qsTr("Documents unchanged for 90 days"),
+                                            qsTr("Documents unchanged for 365 days"),
+                                            qsTr("Files from 100 MiB"), qsTr("Files from 1 GiB"),
+                                            qsTr("Files from 10 GiB"), qsTr("Execute permission")]
+                                    delegate: MenuOption {
+                                        required property int index
+                                        required property string modelData
+                                        function ruleMask() { return index < 3 ? 3 : index < 6 ? 12 : 16; }
+                                        readonly property int valueBits: index < 3 ? index + 1
+                                                                         : index < 6 ? (index - 2) * 4 : 16
+                                        objectName: "rowRule" + index
+                                        text: modelData
+                                        checkable: true
+                                        checked: (hicsPreferences.rowRules & ruleMask()) === valueBits
+                                        onTriggered: {
+                                            const old = hicsPreferences.rowRules;
+                                            const next = (old & ruleMask()) === valueBits ? 0 : valueBits;
+                                            hicsPreferences.requestRowRules((old & ~ruleMask()) | next);
+                                            checked = Qt.binding(() => (hicsPreferences.rowRules & ruleMask()) === valueBits);
+                                        }
+                                    }
+                                }
+                            }
+                            HicsMenu {
                                 objectName: "folderPurposeMenu"
                                 title: qsTr("Folder profile")
                                 enabled: window.activeFileView.mode === "list" && !folder.busy

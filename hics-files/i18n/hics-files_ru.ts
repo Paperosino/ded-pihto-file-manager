@@ -889,6 +889,18 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
             <translation>Владелец: %1</translation>
         </message>
         <message>
+            <source>Old document</source>
+            <translation>Старый документ</translation>
+        </message>
+        <message>
+            <source>Large</source>
+            <translation>Большой</translation>
+        </message>
+        <message>
+            <source>Execute bit</source>
+            <translation>Бит исполнения</translation>
+        </message>
+        <message>
             <source>On disk: %1</source>
             <extracomment>%1 is a localized storage amount including the unit.</extracomment>
             <translation>Занято на диске: %1</translation>
@@ -2172,6 +2184,38 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
         <message>
             <source>Telemetry…</source>
             <translation>Телеметрия…</translation>
+        </message>
+        <message>
+            <source>Row highlighting</source>
+            <translation>Оформление строк</translation>
+        </message>
+        <message>
+            <source>Documents unchanged for 30 days</source>
+            <translation>Документы без изменений 30 дней</translation>
+        </message>
+        <message>
+            <source>Documents unchanged for 90 days</source>
+            <translation>Документы без изменений 90 дней</translation>
+        </message>
+        <message>
+            <source>Documents unchanged for 365 days</source>
+            <translation>Документы без изменений 365 дней</translation>
+        </message>
+        <message>
+            <source>Files from 100 MiB</source>
+            <translation>Файлы от 100 МиБ</translation>
+        </message>
+        <message>
+            <source>Files from 1 GiB</source>
+            <translation>Файлы от 1 ГиБ</translation>
+        </message>
+        <message>
+            <source>Files from 10 GiB</source>
+            <translation>Файлы от 10 ГиБ</translation>
+        </message>
+        <message>
+            <source>Execute permission</source>
+            <translation>Право на запуск</translation>
         </message>
         <message>
             <source>Increase icon size</source>

@@ -110,7 +110,7 @@ struct FolderModelShim::BatchText {
         }
         return {std::move(label), describe(row, std::move(prefix)),
                 row.id, row.size, row.modified, row.allocated, row.modified_nsec,
-                row.directory, row.modified_available, false};
+                row.directory, row.modified_available, false, row.execute_bits};
     }
 };
 
@@ -424,6 +424,7 @@ QVariant FolderModelShim::data(const QModelIndex& index, int role) const {
     case SizeBytesRole: return row.size < 0 ? QString() : QString::number(row.size);
     case ModifiedTextRole: return row.modifiedAvailable ? QString::number(row.modified) : QString();
     case ModifiedAvailableRole: return row.modifiedAvailable;
+    case ExecuteBitsRole: return row.executeBits;
     case ModifiedNsecRole: return row.modifiedNsec;
     case ModifiedRole: return QVariant::fromValue(row.modified);
     case AllocatedRole: return QVariant::fromValue(row.allocated);
@@ -438,7 +439,7 @@ QVariant FolderModelShim::data(const QModelIndex& index, int role) const {
     }
 }
 QHash<int, QByteArray> FolderModelShim::roleNames() const {
-    static const QHash<int, QByteArray> roles{{NameRole,"name"},{IsDirectoryRole,"isDirectory"},{IdentityRole,"entryId"},{UriRole,"entryUri"},{SelectedRole,"isSelected"},{SizeRole,"size"},{ModifiedRole,"modified"},{AllocatedRole,"allocated"},{ClassRole,"kindId"},{NameHexRole,"nameHex"},{MimeRole,"mime"},{IconRole,"iconSymbol"},{LinkBadgeRole,"linkBadge"},{SizeBytesRole,"sizeBytes"},{AllocatedBytesRole,"allocatedBytes"},{TypeDescriptionRole,"typeDescription"},{ModifiedAvailableRole,"modifiedAvailable"},{ModifiedNsecRole,"modifiedNsec"},{ModifiedTextRole,"modifiedText"}};
+    static const QHash<int, QByteArray> roles{{NameRole,"name"},{IsDirectoryRole,"isDirectory"},{IdentityRole,"entryId"},{UriRole,"entryUri"},{SelectedRole,"isSelected"},{SizeRole,"size"},{ModifiedRole,"modified"},{AllocatedRole,"allocated"},{ClassRole,"kindId"},{NameHexRole,"nameHex"},{MimeRole,"mime"},{IconRole,"iconSymbol"},{LinkBadgeRole,"linkBadge"},{SizeBytesRole,"sizeBytes"},{AllocatedBytesRole,"allocatedBytes"},{TypeDescriptionRole,"typeDescription"},{ModifiedAvailableRole,"modifiedAvailable"},{ModifiedNsecRole,"modifiedNsec"},{ModifiedTextRole,"modifiedText"},{ExecuteBitsRole,"executeBits"}};
     return roles;
 }
 void FolderModelShim::update_selection(::rust::Slice<const SelectionChange> changes) {
@@ -524,6 +525,7 @@ bool FolderModelShim::update_rows(::rust::Slice<const RowInsertion> updates) {
             roles.append(ModifiedTextRole);
         replace(cached.modified, entry.modified, ModifiedRole);
         replace(cached.modifiedAvailable, entry.modified_available, ModifiedAvailableRole);
+        replace(cached.executeBits, entry.execute_bits, ExecuteBitsRole);
         replace(cached.modifiedNsec, entry.modified_nsec, ModifiedNsecRole);
         if (cached.allocated != entry.allocated) {
             cached.allocated = entry.allocated;

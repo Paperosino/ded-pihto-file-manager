@@ -784,3 +784,21 @@ fn list_thumbnail_size_roundtrips_with_density() -> TestResult {
     }
     Ok(())
 }
+
+#[test]
+fn row_rule_choices_survive_reload_and_reject_unknown_bits() -> TestResult {
+    let dir = tempfile::tempdir()?;
+    let path = dir.path().join("config.toml");
+    fs::write(&path, "version=1\n[view]\nselection_boxes=true\n")?;
+    for mask in [1, 4, 16, 31, 0] {
+        save_setting(&path, Change::RowRules(mask)).map_err(|e| e.details)?;
+        let policy = load_policies(&path).map_err(|e| e.details)?;
+        assert_eq!(policy.11.row_rules, mask);
+        assert!(policy.11.selection_boxes);
+    }
+    for value in ["true", "-1", "32", "1.5"] {
+        fs::write(&path, format!("version=1\n[view]\nrow_rules={value}\n"))?;
+        assert!(load_policies(&path).is_err());
+    }
+    Ok(())
+}

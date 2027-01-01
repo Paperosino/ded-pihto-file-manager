@@ -39,6 +39,26 @@ Rectangle {
     /// Unix seconds: epoch zero and negative dates are valid.
     required property string modifiedText
     required property bool modifiedAvailable
+    required property bool executeBits
+    // Pure projection of listing roles. Never probe a path from a delegate.
+    function ruleText() {
+        const rules = hicsPreferences.rowRules;
+        if (!rules || controller.icons || kindId !== "file" || nameHex.length
+                || iconSymbol === "warning" || cutPending || controller.inlineRenameUri === entryUri)
+            return "";
+        const labels = [];
+        const days = [0, 30, 90, 365][rules & 3];
+        const mib = [0, 100, 1024, 10240][(rules >> 2) & 3];
+        if (days && modifiedAvailable && Format.clockSeconds - Number(modified) >= days * 86400
+                && (/^(text\/plain|application\/(pdf|msword|rtf|vnd\.(oasis\.opendocument|openxmlformats-officedocument|ms-)))/.test(mime)
+                    || /\.(txt|md|pdf|docx?|xlsx?|pptx?|odt|ods|odp|rtf)\u2069?$/i.test(name)))
+            labels.push(qsTr("Old document"));
+        if (mib && sizeBytes.length && Number(sizeBytes) >= mib * 1048576)
+            labels.push(qsTr("Large"));
+        if ((rules & 16) && executeBits)
+            labels.push(qsTr("Execute bit"));
+        return labels.join(" · ");
+    }
     required property int modifiedNsec
     required property var modified
     readonly property alias renameAnchorUri: row.entryUri
@@ -67,6 +87,8 @@ Rectangle {
     }
     readonly property string accessibilityItemDescription: {
         const parts = [itemKindText];
+        if (ruleLabel.text.length)
+            parts.push(ruleLabel.text);
         //: %1 is a localized storage amount including the unit.
         if (controller.activeDirectoryModel.sortField === 3 && allocatedBytes.length)
             parts.push(qsTr("On disk: %1").arg(Format.dataSizeText(allocatedBytes)));
@@ -261,6 +283,17 @@ Rectangle {
                         font: nameLabel.font
                         text: row.name
                     }
+                }
+                Label {
+                    objectName: "rowRuleLabel"
+                    id: ruleLabel
+                    visible: text.length > 0
+                    text: row.ruleText()
+                    color: row.isSelected ? Theme.mOnSurface : Theme.mPrimary
+                    font.pixelSize: Theme.fontSmall
+                    Layout.maximumWidth: Math.max(0, nameLayout.width * 0.45)
+                    elide: Text.ElideRight
+                    Accessible.ignored: true
                 }
                 // REQ-A11Y-012: the Cut badge repeats what the row's description and its
                 // dimmed name already say.

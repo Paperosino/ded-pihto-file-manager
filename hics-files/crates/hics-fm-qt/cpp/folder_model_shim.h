@@ -47,7 +47,7 @@ public:
     Q_INVOKABLE void copySelectionFiles();
     Q_INVOKABLE void cutSelectionFiles();
     Q_INVOKABLE void copyUris(const QStringList& uris, int kind);
-    enum Role { NameRole = Qt::UserRole + 1, IsDirectoryRole, IdentityRole, UriRole, SelectedRole, SizeRole, ModifiedRole, AllocatedRole, ClassRole, NameHexRole, MimeRole, IconRole, LinkBadgeRole, SizeBytesRole, AllocatedBytesRole, TypeDescriptionRole, ModifiedAvailableRole, ModifiedNsecRole, ModifiedTextRole };
+    enum Role { NameRole = Qt::UserRole + 1, IsDirectoryRole, IdentityRole, UriRole, SelectedRole, SizeRole, ModifiedRole, AllocatedRole, ClassRole, NameHexRole, MimeRole, IconRole, LinkBadgeRole, SizeBytesRole, AllocatedBytesRole, TypeDescriptionRole, ModifiedAvailableRole, ModifiedNsecRole, ModifiedTextRole, ExecuteBitsRole };
     int count() const { return static_cast<int>(m_rows.size()); }
     int rowCount(const QModelIndex& parent = {}) const override { return parent.isValid() ? 0 : count(); }
     QVariant data(const QModelIndex&, int role) const override;
@@ -109,7 +109,7 @@ private:
         quint64 id;
         qint64 size, modified, allocated;
         quint32 modifiedNsec;
-        bool directory, modifiedAvailable, selected;
+        bool directory, modifiedAvailable, selected, executeBits;
     };
     QVector<CachedRow> m_rows;
     enum class ClipboardKind { Paths, Names, Files, CutFiles };

@@ -75,6 +75,13 @@ ZIP
     cp "$base/home/archive.zip" "$base/archive-before"
 elif [[ $3 == names ]]; then
     for name in Readme README "a:b" NUL.txt plain; do printf "%s" "$name" >"$base/home/$name"; done
+elif [[ $3 == rules ]]; then
+    touch "$base/home/fresh.txt" "$base/home/old.txt" "$base/home/tool"
+    truncate -s 100M "$base/home/big" "$base/home/all.pdf"
+    truncate -s 104857599 "$base/home/small"
+    chmod 755 "$base/home/tool" "$base/home/all.pdf"
+    touch -d "60 days ago" "$base/home/old.txt" "$base/home/all.pdf"
+    ln -s missing "$base/home/broken"
 elif [[ $3 == thumbs ]]; then
     magick -size 96x96 gradient:orange-purple "$base/home/image.png"
 elif [[ $3 == sizes ]]; then
@@ -87,6 +94,7 @@ for n in {001..080}; do echo abc >"$base/home/file$n"; done
 fi
 g++ -shared -fPIC -o "$base/probe.so" "$probe" $(pkg-config --cflags --libs Qt6Quick Qt6Test)
 modes=("$3")
+if [[ $3 == rules ]]; then modes+=(rules-restart); fi
 if [[ $3 == purpose ]]; then modes+=(purpose-restart); fi
 if [[ $3 == thumbs ]]; then modes+=(thumbs-restart); fi
 if [[ $3 == widths ]]; then modes+=(widths-restart); fi

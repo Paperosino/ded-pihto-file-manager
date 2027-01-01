@@ -424,6 +424,7 @@ pub(crate) fn make_row(
             _ => -1,
         },
         modified: entry.modified.map_or(0, |time| time.sec),
+        execute_bits: entry.execute_bits,
         modified_available: entry.modified.is_some(),
         modified_nsec: entry.modified.map_or(0, |time| time.nsec),
         name_hex: hics_fm_core::malformed_name(entry.name.as_bytes())

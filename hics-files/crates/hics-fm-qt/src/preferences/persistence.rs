@@ -99,6 +99,7 @@ pub(super) fn preserve_unknown(
                 "hover_preview",
                 "selection_boxes",
                 "list_thumbnail_size",
+                "row_rules",
             ],
         ),
         (

@@ -889,6 +889,18 @@ Méŕĝé ĉómƀíńéš áĺĺ ƒóĺđéŕ ṕáíŕš áńđ áđđš óńĺ
             <translation>Ĥíĉš Fíĺéš: Óŵńéŕ: %1···</translation>
         </message>
         <message>
+            <source>Old document</source>
+            <translation>Ĥíĉš Fíĺéš: Óĺđ đóĉúméńţ····</translation>
+        </message>
+        <message>
+            <source>Large</source>
+            <translation>Ĥíĉš Fíĺéš: Ĺáŕĝé·</translation>
+        </message>
+        <message>
+            <source>Execute bit</source>
+            <translation>Ĥíĉš Fíĺéš: Éẋéĉúţé ƀíţ···</translation>
+        </message>
+        <message>
             <source>On disk: %1</source>
             <extracomment>%1 is a localized storage amount including the unit.</extracomment>
             <translation>Ĥíĉš Fíĺéš: Óń đíšķ: %1···</translation>
@@ -2172,6 +2184,38 @@ Méŕĝé ĉómƀíńéš áĺĺ ƒóĺđéŕ ṕáíŕš áńđ áđđš óńĺ
         <message>
             <source>Telemetry…</source>
             <translation>Ĥíĉš Fíĺéš: Ţéĺéméţŕý…···</translation>
+        </message>
+        <message>
+            <source>Row highlighting</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕóŵ ĥíĝĥĺíĝĥţíńĝ·····</translation>
+        </message>
+        <message>
+            <source>Documents unchanged for 30 days</source>
+            <translation>Ĥíĉš Fíĺéš: Đóĉúméńţš úńĉĥáńĝéđ ƒóŕ 30 đáýš··········</translation>
+        </message>
+        <message>
+            <source>Documents unchanged for 90 days</source>
+            <translation>Ĥíĉš Fíĺéš: Đóĉúméńţš úńĉĥáńĝéđ ƒóŕ 90 đáýš··········</translation>
+        </message>
+        <message>
+            <source>Documents unchanged for 365 days</source>
+            <translation>Ĥíĉš Fíĺéš: Đóĉúméńţš úńĉĥáńĝéđ ƒóŕ 365 đáýš···········</translation>
+        </message>
+        <message>
+            <source>Files from 100 MiB</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒíĺéš ƒŕóm 100 MíƁ······</translation>
+        </message>
+        <message>
+            <source>Files from 1 GiB</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒíĺéš ƒŕóm 1 ĜíƁ·····</translation>
+        </message>
+        <message>
+            <source>Files from 10 GiB</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒíĺéš ƒŕóm 10 ĜíƁ·····</translation>
+        </message>
+        <message>
+            <source>Execute permission</source>
+            <translation>Ĥíĉš Fíĺéš: Éẋéĉúţé ṕéŕmíššíóń······</translation>
         </message>
         <message>
             <source>Increase icon size</source>

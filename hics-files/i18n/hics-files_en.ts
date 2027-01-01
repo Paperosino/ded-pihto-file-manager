@@ -879,6 +879,18 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
             <translation>Owner: %1</translation>
         </message>
         <message>
+            <source>Old document</source>
+            <translation>Old document</translation>
+        </message>
+        <message>
+            <source>Large</source>
+            <translation>Large</translation>
+        </message>
+        <message>
+            <source>Execute bit</source>
+            <translation>Execute bit</translation>
+        </message>
+        <message>
             <source>On disk: %1</source>
             <extracomment>%1 is a localized storage amount including the unit.</extracomment>
             <translation>On disk: %1</translation>
@@ -2159,6 +2171,38 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
         <message>
             <source>Telemetry…</source>
             <translation>Telemetry…</translation>
+        </message>
+        <message>
+            <source>Row highlighting</source>
+            <translation>Row highlighting</translation>
+        </message>
+        <message>
+            <source>Documents unchanged for 30 days</source>
+            <translation>Documents unchanged for 30 days</translation>
+        </message>
+        <message>
+            <source>Documents unchanged for 90 days</source>
+            <translation>Documents unchanged for 90 days</translation>
+        </message>
+        <message>
+            <source>Documents unchanged for 365 days</source>
+            <translation>Documents unchanged for 365 days</translation>
+        </message>
+        <message>
+            <source>Files from 100 MiB</source>
+            <translation>Files from 100 MiB</translation>
+        </message>
+        <message>
+            <source>Files from 1 GiB</source>
+            <translation>Files from 1 GiB</translation>
+        </message>
+        <message>
+            <source>Files from 10 GiB</source>
+            <translation>Files from 10 GiB</translation>
+        </message>
+        <message>
+            <source>Execute permission</source>
+            <translation>Execute permission</translation>
         </message>
         <message>
             <source>Increase icon size</source>

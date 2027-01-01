@@ -317,6 +317,8 @@ pub struct DirEntry {
     pub kind: EntryKind,
     /// BROKEN_LINK: the target is missing or cyclic. Permission errors are inconclusive.
     pub broken_link: bool,
+    /// Execute permission bits from existing observations, never a launch decision.
+    pub execute_bits: bool,
     /// Reconstructed archive member without a central directory.
     pub archive_truncated: bool,
     /// Alternate display labels for archive members.
@@ -1083,6 +1085,7 @@ impl DirEntry {
         if meta.kind != EntryKind::Unknown {
             self.kind = meta.kind;
         }
+        self.execute_bits = meta.mode.is_some_and(|mode| mode & 0o111 != 0);
         self.size = meta.size;
         self.uid = meta.uid;
         self.gid = meta.gid;
@@ -1123,6 +1126,7 @@ impl DirEntry {
             name,
             kind,
             broken_link: false,
+            execute_bits: false,
             uri_override: None,
             archive_truncated: false,
             archive_names: None,
