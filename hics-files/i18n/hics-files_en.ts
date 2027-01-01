@@ -7650,6 +7650,54 @@ Details: %2</translation>
             <translation>Use GVfs</translation>
         </message>
         <message>
+            <source>Working copy changed. Send changes to the original server?</source>
+            <translation>Working copy changed. Send changes to the original server?</translation>
+        </message>
+        <message>
+            <source>Conflict · The server version changed. Your copy is retained.</source>
+            <translation>Conflict · The server version changed. Your copy is retained.</translation>
+        </message>
+        <message>
+            <source>Delivery not confirmed. Check the server before retrying.</source>
+            <translation>Delivery not confirmed. Check the server before retrying.</translation>
+        </message>
+        <message>
+            <source>Changes sent. The local file is retained.</source>
+            <translation>Changes sent. The local file is retained.</translation>
+        </message>
+        <message>
+            <source>Cannot open the editor. Open the saved file manually.</source>
+            <translation>Cannot open the editor. Open the saved file manually.</translation>
+        </message>
+        <message>
+            <source>Cannot read the working copy. Check the recovery path.</source>
+            <translation>Cannot read the working copy. Check the recovery path.</translation>
+        </message>
+        <message>
+            <source>Working copy · Save in the editor, then return here.</source>
+            <translation>Working copy · Save in the editor, then return here.</translation>
+        </message>
+        <message>
+            <source>Recovery path</source>
+            <translation>Recovery path</translation>
+        </message>
+        <message>
+            <source>Reopen copy</source>
+            <translation>Reopen copy</translation>
+        </message>
+        <message>
+            <source>Check changes</source>
+            <translation>Check changes</translation>
+        </message>
+        <message>
+            <source>Send changes</source>
+            <translation>Send changes</translation>
+        </message>
+        <message>
+            <source>Keep file and detach</source>
+            <translation>Keep file and detach</translation>
+        </message>
+        <message>
             <source>Imported: %1 · Identical: %2 · Conflicts kept: %3</source>
             <extracomment>%1 new files, %2 byte-identical copies, %3 conflicting names left intact.</extracomment>
             <translation>Imported: %1 · Identical: %2 · Conflicts kept: %3</translation>
@@ -7707,6 +7755,10 @@ Details: %2</translation>
         <message>
             <source>Import into date folders</source>
             <translation>Import into date folders</translation>
+        </message>
+        <message>
+            <source>Edit a working copy</source>
+            <translation>Edit a working copy</translation>
         </message>
         <message>
             <source>This folder is empty.</source>

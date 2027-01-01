@@ -731,6 +731,84 @@ Dialog {
                       "Leave the password blank to use the saved one. A new password is saved after sign-in.")
         }
         ColumnLayout {
+            Layout.fillWidth: true
+            visible: !!service.workPath
+            spacing: Theme.spaceXS
+            Connections {
+                function onActiveChanged() {
+                    if (dialog.opened && dialog.parent.Window.window.active && service.workPath)
+                        service.workAction("check");
+                }
+                target: dialog.parent?.Window.window ?? null
+            }
+            Label {
+                readonly property bool workError: ["conflict", "uncertain", "local"].includes(service.workStatus)
+                Layout.fillWidth: true
+                objectName: "workingCopyStatus"
+                text: {
+                    switch (service.workStatus) {
+                    case "dirty": return qsTr("Working copy changed. Send changes to the original server?");
+                    case "conflict": return qsTr("Conflict · The server version changed. Your copy is retained.");
+                    case "uncertain": return qsTr("Delivery not confirmed. Check the server before retrying.");
+                    case "sent": return qsTr("Changes sent. The local file is retained.");
+                    case "handler": return qsTr("Cannot open the editor. Open the saved file manually.");
+                    case "local": return qsTr("Cannot read the working copy. Check the recovery path.");
+                    default: return qsTr("Working copy · Save in the editor, then return here.");
+                    }
+                }
+                font.family: Theme.fontFamily
+                wrapMode: Text.Wrap
+                color: workError ?
+                           Theme.error : Theme.primary
+            }
+            TextEdit {
+                Layout.fillWidth: true
+                objectName: "workingCopyPath"
+                Accessible.name: qsTr("Recovery path")
+                text: service.workPath
+                textFormat: TextEdit.PlainText
+                readOnly: true
+                selectByMouse: true
+                wrapMode: TextEdit.WrapAnywhere
+                color: Theme.mOnSurface
+                font.family: Theme.fontFamily
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                enabled: !service.busy && !service.workChecking
+                ToolbarButton {
+                    onClicked: service.workAction("reopen")
+                    objectName: "reopenWorkingCopy"
+                    symbol: "open_in_new"
+                    compact: dialog.width < Theme.scaled(640)
+                    text: qsTr("Reopen copy")
+                }
+                ToolbarButton {
+                    onClicked: service.workAction("check")
+                    objectName: "checkWorkingCopy"
+                    symbol: "refresh"
+                    compact: true
+                    text: qsTr("Check changes")
+                }
+                ToolbarButton {
+                    onClicked: service.transfer("sendDocument", -1, "", "")
+                    objectName: "sendWorkingCopy"
+                    visible: service.workStatus === "dirty"
+                    enabled: !!dialog.listing && !dialog.offline && !service.waiting
+                    symbol: "upload"
+                    compact: dialog.width < Theme.scaled(400)
+                    text: qsTr("Send changes")
+                }
+                ToolbarButton {
+                    onClicked: service.workAction("detach")
+                    objectName: "detachWorkingCopy"
+                    compact: true
+                    symbol: "link_off"
+                    text: qsTr("Keep file and detach")
+                }
+            }
+        }
+        ColumnLayout {
             onVisibleChanged: if (!visible && bridgeLocationPaste)
                                   bridgeLocationPaste.invalidateScope()
             Layout.fillWidth: true
@@ -1731,6 +1809,16 @@ Dialog {
                         font.family: Theme.fontFamily
                         elide: Text.ElideMiddle
                         color: Theme.onSurface
+                    }
+                    ToolbarButton {
+                        onClicked: service.transfer("editDocument", remoteRow.sourceIndex, "", "")
+                        objectName: "editDocument-" + remoteRow.sourceIndex
+                        visible: !dialog.offline && dialog.listing?.scheme === "https" &&
+                                 !!remoteRow.modelData.guarded && !service.workPath
+                        enabled: !service.busy
+                        compact: true
+                        symbol: "edit"
+                        text: qsTr("Edit a working copy")
                     }
                     ToolbarButton {
                         onClicked: service.transfer("external", remoteRow.sourceIndex, "", "")

@@ -12,6 +12,7 @@ use std::{
 use tokio::io::{AsyncRead, AsyncWrite, AsyncWriteExt};
 
 mod backoff;
+pub(super) mod document;
 mod locking;
 mod photos;
 #[cfg(feature = "native-sftp")]

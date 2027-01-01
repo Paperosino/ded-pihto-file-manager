@@ -7693,6 +7693,54 @@ Details: %2</source>
             <translation>Ĥíĉš Fíĺéš: Úšé ĜṼƒš··</translation>
         </message>
         <message>
+            <source>Working copy changed. Send changes to the original server?</source>
+            <translation>Ĥíĉš Fíĺéš: Ŵóŕķíńĝ ĉóṕý ĉĥáńĝéđ. Šéńđ ĉĥáńĝéš ţó ţĥé óŕíĝíńáĺ šéŕṽéŕ?····················</translation>
+        </message>
+        <message>
+            <source>Conflict · The server version changed. Your copy is retained.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóńƒĺíĉţ · Ţĥé šéŕṽéŕ ṽéŕšíóń ĉĥáńĝéđ. Ýóúŕ ĉóṕý íš ŕéţáíńéđ.·····················</translation>
+        </message>
+        <message>
+            <source>Delivery not confirmed. Check the server before retrying.</source>
+            <translation>Ĥíĉš Fíĺéš: Đéĺíṽéŕý ńóţ ĉóńƒíŕméđ. Ĉĥéĉķ ţĥé šéŕṽéŕ ƀéƒóŕé ŕéţŕýíńĝ.···················</translation>
+        </message>
+        <message>
+            <source>Changes sent. The local file is retained.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĥáńĝéš šéńţ. Ţĥé ĺóĉáĺ ƒíĺé íš ŕéţáíńéđ.··············</translation>
+        </message>
+        <message>
+            <source>Cannot open the editor. Open the saved file manually.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉáńńóţ óṕéń ţĥé éđíţóŕ. Óṕéń ţĥé šáṽéđ ƒíĺé máńúáĺĺý.··················</translation>
+        </message>
+        <message>
+            <source>Cannot read the working copy. Check the recovery path.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉáńńóţ ŕéáđ ţĥé ŵóŕķíńĝ ĉóṕý. Ĉĥéĉķ ţĥé ŕéĉóṽéŕý ṕáţĥ.··················</translation>
+        </message>
+        <message>
+            <source>Working copy · Save in the editor, then return here.</source>
+            <translation>Ĥíĉš Fíĺéš: Ŵóŕķíńĝ ĉóṕý · Šáṽé íń ţĥé éđíţóŕ, ţĥéń ŕéţúŕń ĥéŕé.··················</translation>
+        </message>
+        <message>
+            <source>Recovery path</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéĉóṽéŕý ṕáţĥ····</translation>
+        </message>
+        <message>
+            <source>Reopen copy</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéóṕéń ĉóṕý···</translation>
+        </message>
+        <message>
+            <source>Check changes</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĥéĉķ ĉĥáńĝéš····</translation>
+        </message>
+        <message>
+            <source>Send changes</source>
+            <translation>Ĥíĉš Fíĺéš: Šéńđ ĉĥáńĝéš····</translation>
+        </message>
+        <message>
+            <source>Keep file and detach</source>
+            <translation>Ĥíĉš Fíĺéš: Ķééṕ ƒíĺé áńđ đéţáĉĥ·······</translation>
+        </message>
+        <message>
             <source>Imported: %1 · Identical: %2 · Conflicts kept: %3</source>
             <extracomment>%1 new files, %2 byte-identical copies, %3 conflicting names left intact.</extracomment>
             <translation>Ĥíĉš Fíĺéš: Ímṕóŕţéđ: %1 · Íđéńţíĉáĺ: %2 · Ĉóńƒĺíĉţš ķéṕţ: %3·················</translation>
@@ -7750,6 +7798,10 @@ Details: %2</source>
         <message>
             <source>Import into date folders</source>
             <translation>Ĥíĉš Fíĺéš: Ímṕóŕţ íńţó đáţé ƒóĺđéŕš········</translation>
+        </message>
+        <message>
+            <source>Edit a working copy</source>
+            <translation>Ĥíĉš Fíĺéš: Éđíţ á ŵóŕķíńĝ ĉóṕý······</translation>
         </message>
         <message>
             <source>This folder is empty.</source>

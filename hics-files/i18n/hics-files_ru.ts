@@ -7693,6 +7693,54 @@ Details: %2</source>
             <translation>Через GVfs</translation>
         </message>
         <message>
+            <source>Working copy changed. Send changes to the original server?</source>
+            <translation>Рабочая копия изменена. Отправить изменения на исходный сервер?</translation>
+        </message>
+        <message>
+            <source>Conflict · The server version changed. Your copy is retained.</source>
+            <translation>Конфликт · Версия на сервере изменилась. Ваша копия сохранена.</translation>
+        </message>
+        <message>
+            <source>Delivery not confirmed. Check the server before retrying.</source>
+            <translation>Отправка не подтверждена. Проверьте файл на сервере.</translation>
+        </message>
+        <message>
+            <source>Changes sent. The local file is retained.</source>
+            <translation>Изменения отправлены. Локальный файл сохранён.</translation>
+        </message>
+        <message>
+            <source>Cannot open the editor. Open the saved file manually.</source>
+            <translation>Не удалось открыть редактор. Откройте сохранённый файл вручную.</translation>
+        </message>
+        <message>
+            <source>Cannot read the working copy. Check the recovery path.</source>
+            <translation>Не удалось прочитать рабочую копию. Проверьте путь восстановления.</translation>
+        </message>
+        <message>
+            <source>Working copy · Save in the editor, then return here.</source>
+            <translation>Рабочая копия · Сохраните изменения в редакторе и вернитесь сюда.</translation>
+        </message>
+        <message>
+            <source>Recovery path</source>
+            <translation>Путь восстановления</translation>
+        </message>
+        <message>
+            <source>Reopen copy</source>
+            <translation>Открыть копию</translation>
+        </message>
+        <message>
+            <source>Check changes</source>
+            <translation>Проверить изменения</translation>
+        </message>
+        <message>
+            <source>Send changes</source>
+            <translation>Отправить изменения</translation>
+        </message>
+        <message>
+            <source>Keep file and detach</source>
+            <translation>Оставить файл и отключить связь</translation>
+        </message>
+        <message>
             <source>Imported: %1 · Identical: %2 · Conflicts kept: %3</source>
             <extracomment>%1 new files, %2 byte-identical copies, %3 conflicting names left intact.</extracomment>
             <translation>Импортировано: %1 · Совпадают: %2 · Конфликты без замены: %3</translation>
@@ -7750,6 +7798,10 @@ Details: %2</source>
         <message>
             <source>Import into date folders</source>
             <translation>Импорт в папки по датам</translation>
+        </message>
+        <message>
+            <source>Edit a working copy</source>
+            <translation>Изменить рабочую копию</translation>
         </message>
         <message>
             <source>This folder is empty.</source>

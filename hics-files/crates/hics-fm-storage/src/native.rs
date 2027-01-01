@@ -17,6 +17,7 @@ pub use export::export_camera;
 pub use ftp::CertificateChoice;
 #[cfg(feature = "native-sftp")]
 use space::sftp_space;
+pub use transfer::document::WorkingCopy;
 pub use transfer::pump;
 
 const MAX_ROWS: usize = 10000;

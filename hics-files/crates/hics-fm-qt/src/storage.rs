@@ -24,6 +24,9 @@ mod qobject {
         #[qproperty(QString, holders)]
         #[qproperty(QString, remote)]
         #[qproperty(QString, preview)]
+        #[qproperty(QString, work_path, cxx_name = "workPath")]
+        #[qproperty(QString, work_status, cxx_name = "workStatus")]
+        #[qproperty(bool, work_checking, cxx_name = "workChecking")]
         #[qproperty(QString, bridge_path, cxx_name = "bridgePath")]
         #[qproperty(QString, transfer_rate, cxx_name = "transferRate")]
         #[qproperty(QString, preliminary)]
@@ -48,6 +51,9 @@ mod qobject {
             remember: bool,
             fingerprint: QString,
         );
+        #[qinvokable]
+        #[cxx_name = "workAction"]
+        fn work_action(self: Pin<&mut StorageModel>, command: QString);
         #[qinvokable]
         fn transfer(
             self: Pin<&mut StorageModel>,
@@ -120,6 +126,10 @@ pub struct StorageModelRust {
     holders: QString,
     remote: QString,
     preview: QString,
+    work_path: QString,
+    work_status: QString,
+    work_checking: bool,
+    working: Option<hics_fm_storage::native::WorkingCopy>,
     bridge_path: QString,
     transfer_rate: QString,
     preliminary: QString,
@@ -378,7 +388,63 @@ impl qobject::StorageModel {
         }
         self.remote_task(Task::Visit(index));
     }
+    fn work_action(mut self: Pin<&mut Self>, command: QString) {
+        if *self.work_checking() || *self.busy() {
+            return;
+        }
+        let Some(copy) = self.rust().working.clone() else {
+            return;
+        };
+        let action = command.to_string();
+        if action == "detach" {
+            // Detach never deletes the file or an editor's unsaved changes.
+            self.as_mut().rust_mut().working = None;
+            self.as_mut().set_work_path(QString::default());
+            self.set_work_status(QString::default());
+            return;
+        }
+        let launch = action == "reopen";
+        if !launch && action != "check" {
+            return;
+        }
+        let Some(runtime) = crate::runtime_handle() else {
+            return;
+        };
+        self.as_mut().set_work_checking(true);
+        let qt = self.qt_thread();
+        runtime.spawn(async move {
+            let result = tokio::time::timeout(
+                Duration::from_secs(10),
+                crate::worker::recover_worker("working copy", copy.inspect(launch)),
+            )
+            .await;
+            crate::delivery(qt.queue(move |mut model| {
+                crate::require_gui_thread();
+                let previous = model.rust().work_status.to_string();
+                let status = match result {
+                    _ if matches!(previous.as_str(), "sent" | "conflict" | "uncertain") => {
+                        previous.as_str()
+                    },
+                    Ok(Ok(Ok(true))) => "dirty",
+                    Ok(Ok(Ok(false))) => "clean",
+                    Ok(Ok(Err(StorageError::NoHandler))) => "handler",
+                    _ => "local",
+                };
+                model.as_mut().set_work_status(QString::from(status));
+                model.set_work_checking(false);
+            }));
+        });
+    }
     fn transfer(self: Pin<&mut Self>, action: QString, index: i32, source: QString, name: QString) {
+        match action.to_string().as_str() {
+            "editDocument" if self.rust().working.is_some() => return,
+            "sendDocument"
+                if *self.work_checking() || self.rust().work_status.to_string() != "dirty" =>
+            {
+                return;
+            },
+            _ => {},
+        }
         self.remote_task(Task::Transfer(
             action.to_string(),
             index,
@@ -398,6 +464,7 @@ impl qobject::StorageModel {
             self.set_failure(QString::from("backendUnavailable"));
             return;
         }
+        let mut working = self.rust().working.clone();
         let mut browser = self.as_mut().rust_mut().browser.take();
         let token = CancellationToken::new();
         self.rust().token.cancel();
@@ -416,9 +483,11 @@ impl qobject::StorageModel {
                     Some(Task::Transfer(action.clone(),*index,source.clone(),name.clone())),
                 _=>None,
             };
-            let download=matches!(&task,Task::Transfer(action,..) if matches!(action.as_str(),"download"|"importJpeg"));
+            let editing=matches!(&task,Task::Transfer(action,..) if action=="editDocument");
+            let sending=matches!(&task,Task::Transfer(action,..) if action=="sendDocument");
+            let download=editing || matches!(&task,Task::Transfer(action,..) if matches!(action.as_str(),"download"|"importJpeg"));
             let writing=matches!(&task,Task::Transfer(..)|Task::SendCamera(_));
-            let measured=matches!(&task,Task::Transfer(action,..) if matches!(action.as_str(),"download"|"upload"|"replace"));
+            let measured=editing || sending || matches!(&task,Task::Transfer(action,..) if matches!(action.as_str(),"download"|"upload"|"replace"));
             let listing=matches!(&task,Task::Login(..)|Task::Visit(_)|Task::PickerStep(_));
             let metric=hics_fm_storage::metrics::Scope::new(
                 match &task{
@@ -436,6 +505,8 @@ impl qobject::StorageModel {
             // Unknown actions fail closed in begin_storage before polling the protocol.
             let mutation = match &task {
                 Task::SendCamera(_) => Some("sendCamera"),
+                _ if editing => Some("download"),
+                _ if sending => Some("replace"),
                 Task::Transfer(action,..) if !action.starts_with("prepare-")
                     && !matches!(action.as_str(),"external"|"bridge"|"releaseBridge") => Some(action.as_str()),
                 _ => None,
@@ -503,6 +574,14 @@ impl qobject::StorageModel {
                     Task::Visit(index)=>browser.as_mut().ok_or(StorageError::Changed)?.select(index).await,
                     Task::Transfer(action,index,source,name)=>{
                         let remote=browser.as_mut().ok_or(StorageError::Changed)?;
+                        if editing {
+                            working=Some(remote.edit_document(index).await?);
+                            return Ok(serde_json::json!({}));
+                        }
+                        if sending {
+                            let copy=working.as_ref().ok_or(StorageError::Changed)?;
+                            return remote.send_document(copy).await;
+                        }
                         if action=="releaseBridge" {
                             remote.release_export();
                             return Ok(serde_json::json!({"bridgePath":""}));
@@ -697,6 +776,20 @@ impl qobject::StorageModel {
                     model.as_mut().rust_mut().gvfs_current=None;
                     model.as_mut().rust_mut().gvfs_page=None;
                 }
+                if editing && let Some(copy)=working {
+                    model.as_mut().set_work_path(QString::from(copy.path()));
+                    model.as_mut().rust_mut().working=Some(copy);
+                    model.as_mut().set_work_status(QString::from("clean"));
+                }
+                if sending {
+                    let status=match &result {
+                        Ok(_)=>"sent",
+                        Err("changed")=>"conflict",
+                        Err("unconfirmed")=>"uncertain",
+                        Err(_)=>"dirty",
+                    };
+                    model.as_mut().set_work_status(QString::from(status));
+                }
                 model.as_mut().rust_mut().browser=browser;
                 match result{
                     Ok(value)=>{
@@ -716,7 +809,10 @@ impl qobject::StorageModel {
                         model.as_mut().set_failure(QString::from(code));
                     },
                 }
-                model.set_busy(false);
+                model.as_mut().set_busy(false);
+                if editing && model.rust().working.is_some() {
+                    model.work_action(QString::from("reopen"));
+                }
             }));
         });
     }
