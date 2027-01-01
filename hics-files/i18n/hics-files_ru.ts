@@ -2346,6 +2346,22 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
             <translation>Показывать скрытые файлы</translation>
         </message>
         <message>
+            <source>Hide without renaming</source>
+            <translation>Скрыть без переименования</translation>
+        </message>
+        <message>
+            <source>Hide current item until leaving this folder</source>
+            <translation>Скрыть текущий объект до выхода из папки</translation>
+        </message>
+        <message>
+            <source>Hide current item in this pane for this session</source>
+            <translation>Скрыть текущий объект в этой панели до конца сеанса</translation>
+        </message>
+        <message>
+            <source>Clear my hiding rules for this folder</source>
+            <translation>Сбросить мои правила скрытия в этой папке</translation>
+        </message>
+        <message>
             <source>Property column…</source>
             <translation>Колонка свойств…</translation>
         </message>
@@ -2541,6 +2557,11 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
         <message>
             <source>Could not start the terminal shell.</source>
             <translation>Не удалось запустить командную оболочку терминала.</translation>
+        </message>
+        <message>
+            <source>Hidden: %1</source>
+            <extracomment>%1 is the number of hidden entries in this folder.</extracomment>
+            <translation>Скрыто: %1</translation>
         </message>
         <message>
             <source>File transfer</source>
@@ -7108,12 +7129,16 @@ Details: %2</source>
             <translation>Чтобы исключить папку, создайте в ней файл .hics-noindex. Чтобы отключить индексацию везде, задайте search.index.enabled = false в config.toml.</translation>
         </message>
         <message>
-            <source>Current folder and subfolders · Depth starts at 1 · Hidden and excluded items are omitted</source>
-            <translation>Текущая папка и вложенные · Глубина от 1 · Скрытые и исключённые объекты пропущены</translation>
-        </message>
-        <message>
             <source>Indexed document text only. Skipped files are not searched.</source>
             <translation>Только текст из индекса. Пропущенные файлы не участвуют в поиске.</translation>
+        </message>
+        <message>
+            <source>View-only hiding and .hidden do not exclude matches from search.</source>
+            <translation>Скрытие в представлении и файл .hidden не исключают совпадения из поиска.</translation>
+        </message>
+        <message>
+            <source>Current folder and subfolders · Depth starts at 1 · Dot names and search exclusions are skipped. View rules and .hidden do not restrict search.</source>
+            <translation>Текущая папка и подпапки · Глубина от 1 · Имена с точкой в начале и исключения поиска пропускаются. Правила представления и .hidden не ограничивают поиск.</translation>
         </message>
         <message>
             <source>Indexed names only. File contents are not searched.</source>

@@ -2333,6 +2333,22 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
             <translation>Show hidden files</translation>
         </message>
         <message>
+            <source>Hide without renaming</source>
+            <translation>Hide without renaming</translation>
+        </message>
+        <message>
+            <source>Hide current item until leaving this folder</source>
+            <translation>Hide current item until leaving this folder</translation>
+        </message>
+        <message>
+            <source>Hide current item in this pane for this session</source>
+            <translation>Hide current item in this pane for this session</translation>
+        </message>
+        <message>
+            <source>Clear my hiding rules for this folder</source>
+            <translation>Clear my hiding rules for this folder</translation>
+        </message>
+        <message>
             <source>Property column…</source>
             <translation>Property column…</translation>
         </message>
@@ -2528,6 +2544,11 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
         <message>
             <source>Could not start the terminal shell.</source>
             <translation>Could not start the terminal shell.</translation>
+        </message>
+        <message>
+            <source>Hidden: %1</source>
+            <extracomment>%1 is the number of hidden entries in this folder.</extracomment>
+            <translation>Hidden: %1</translation>
         </message>
         <message>
             <source>File transfer</source>
@@ -7069,12 +7090,16 @@ Details: %2</translation>
             <translation>Exclude a folder with .hics-noindex. To disable all indexing, set search.index.enabled = false in config.toml.</translation>
         </message>
         <message>
-            <source>Current folder and subfolders · Depth starts at 1 · Hidden and excluded items are omitted</source>
-            <translation>Current folder and subfolders · Depth starts at 1 · Hidden and excluded items are omitted</translation>
-        </message>
-        <message>
             <source>Indexed document text only. Skipped files are not searched.</source>
             <translation>Indexed document text only. Skipped files are not searched.</translation>
+        </message>
+        <message>
+            <source>View-only hiding and .hidden do not exclude matches from search.</source>
+            <translation>View-only hiding and .hidden do not exclude matches from search.</translation>
+        </message>
+        <message>
+            <source>Current folder and subfolders · Depth starts at 1 · Dot names and search exclusions are skipped. View rules and .hidden do not restrict search.</source>
+            <translation>Current folder and subfolders · Depth starts at 1 · Dot names and search exclusions are skipped. View rules and .hidden do not restrict search.</translation>
         </message>
         <message>
             <source>Indexed names only. File contents are not searched.</source>

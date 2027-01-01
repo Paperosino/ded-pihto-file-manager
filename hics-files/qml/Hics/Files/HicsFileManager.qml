@@ -3016,6 +3016,31 @@ ApplicationWindow {
                                 checkable: true
                                 checked: folder.showHidden
                             }
+                            HicsMenu {
+                                objectName: "hideInViewMenu"
+                                title: qsTr("Hide without renaming")
+                                enabled: !folder.busy && !folder.refreshing && !folder.sorting
+                                         && (folder.location.startsWith("/") || folder.location.startsWith("file:///"))
+                                         && (folder.personalHidden || (!folder.showHidden && activeFileView.currentIndex >= 0))
+                                HicsMenuItem {
+                                    onTriggered: folder.hideInView(activeFileView.currentIndex, 1)
+                                    objectName: "hideForVisit"
+                                    text: qsTr("Hide current item until leaving this folder")
+                                    enabled: !folder.showHidden && activeFileView.currentIndex >= 0
+                                }
+                                HicsMenuItem {
+                                    onTriggered: folder.hideInView(activeFileView.currentIndex, 2)
+                                    objectName: "hideForPane"
+                                    text: qsTr("Hide current item in this pane for this session")
+                                    enabled: !folder.showHidden && activeFileView.currentIndex >= 0
+                                }
+                                HicsMenuItem {
+                                    onTriggered: folder.hideInView(-1, 0)
+                                    objectName: "clearHiddenRules"
+                                    text: qsTr("Clear my hiding rules for this folder")
+                                    enabled: folder.personalHidden
+                                }
+                            }
                             HicsMenuItem {
                                 onTriggered: Qt.callLater(() => propertyChooserLoader.ensure().open(
                                                                     ))
@@ -7574,7 +7599,12 @@ ApplicationWindow {
                                                                                                    window.selectionStatusModel.refreshing
                                                                                                    ? qsTr("Refreshing folder…") :
                                                                                                      "")
-                readonly property string selectionText: window.selectionStatusView.selectionCount > 0
+                readonly property string selectionText: window.selectionStatusModel.showHidden
+                    || !window.selectionStatusModel.hiddenCount ? selectionBase
+                    : Format.pair(qsTr("%1: %2"), selectionBase,
+                                  //: %1 is the number of hidden entries in this folder.
+                                  qsTr("Hidden: %1").arg(Format.number(window.selectionStatusModel.hiddenCount)))
+                readonly property string selectionBase: window.selectionStatusView.selectionCount > 0
                                                         ? selectedText : objectText
                 readonly property string objectText: {
                     const total = Format.number(window.selectionStatusView.statusTotal);

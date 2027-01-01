@@ -51,6 +51,7 @@ impl qobject::FolderModel {
             .child_token();
         let generation = self.rust().generation;
         let show_hidden = self.rust().show_hidden;
+        let rules = self.rust().hidden_rules.snapshot_child(&uri);
         let tree_epoch = self.rust().tree_epoch.load(std::sync::atomic::Ordering::Relaxed);
         let selection_owner = Arc::clone(&self.rust().selection_context);
         let observation = selection_owner
@@ -65,7 +66,13 @@ impl qobject::FolderModel {
             let listed = crate::worker::recover_worker("tree.children", async {
                 #[cfg(test)]
                 crate::worker::progress_fault().await;
-                crate::model::list_tree_children(&uri, context, true).await
+                let names = crate::model::list_tree_children(&uri, context.child(), true).await?;
+                let excluded = if !show_hidden && uri.is_local() && names.contains("/.hidden") {
+                    hidden::local_names(&uri, &context).await
+                } else {
+                    Default::default()
+                };
+                Ok::<_, VfsError>((names, excluded))
             })
             .await;
             // The Qt thread delivers the result; the model is not touched from here.
@@ -78,7 +85,7 @@ impl qobject::FolderModel {
                     return;
                 }
                 match listed {
-                    Ok(Ok(names)) => {
+                    Ok(Ok((names, excluded))) => {
                         let Ok(mut values) = serde_json::from_str::<Vec<serde_json::Value>>(&names)
                         else {
                             return;
@@ -115,7 +122,11 @@ impl qobject::FolderModel {
                                         !uri.local_bytes()
                                             .rsplit(|byte| *byte == b'/')
                                             .next()
-                                            .is_some_and(|name| name.starts_with(b"."))
+                                            .is_some_and(|name| {
+                                                name.starts_with(b".")
+                                                    || excluded.contains(name)
+                                                    || rules.contains(name)
+                                            })
                                     })
                             });
                         }

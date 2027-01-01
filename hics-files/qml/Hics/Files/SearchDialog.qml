@@ -444,6 +444,7 @@ Dialog {
                         if (!coverageDialog.visible)
                             return "";
                         const lines = [Format.displayPath(dialog.queryRoot)];
+                        lines.push(qsTr("View-only hiding and .hidden do not exclude matches from search."));
                         const report = dialog.report;
                         lines.push(report.content ? qsTr("Indexed document text only. Skipped files are not searched.") :
                                    report.nameOnly ? qsTr("Names only. File contents were not searched.") :
@@ -836,8 +837,7 @@ Dialog {
             ToolbarButton {
                 onClicked: coverageDialog.open()
                 objectName: "showSearchCoverage"
-                visible: !search.busy && !debounce.running && input.text.trim().length > 0 &&
-                         (!!dialog.report.scanIncomplete || !!dialog.report.indexUnavailable || !!dialog.report.coverage?.length)
+                visible: !search.busy && !debounce.running && input.text.trim().length > 0
                 text: qsTr("Search coverage")
                 symbol: "info"
             }
@@ -1003,7 +1003,7 @@ Dialog {
             textFormat: Text.PlainText
             wrapMode: Text.Wrap
             text: qsTr(
-                      "Current folder and subfolders · Depth starts at 1 · Hidden and excluded items are omitted")
+                      "Current folder and subfolders · Depth starts at 1 · Dot names and search exclusions are skipped. View rules and .hidden do not restrict search.")
         }
         Label {
             objectName: "searchFallback"

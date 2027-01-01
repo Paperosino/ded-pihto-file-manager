@@ -321,6 +321,8 @@ pub struct DirEntry {
     pub execute_bits: bool,
     /// Reconstructed archive member without a central directory.
     pub archive_truncated: bool,
+    /// Optional view-only exclusion, never a traversal or operation policy.
+    pub view_hidden: bool,
     /// Alternate display labels for archive members.
     pub archive_names: Option<Box<ArchiveNames>>,
     /// Logical byte size, absent when not queried or unavailable.
@@ -1080,6 +1082,12 @@ impl LocalIdentity {
 }
 
 impl DirEntry {
+    /// Apply both dot names and explicit view exclusions to the presentation.
+    #[must_use]
+    pub fn hidden_in_view(&self) -> bool {
+        self.view_hidden || self.name.is_hidden()
+    }
+
     /// Apply no-follow metadata identically to eager and visible-window rows.
     pub fn apply_observation(&mut self, meta: &StatxLike) {
         if meta.kind != EntryKind::Unknown {
@@ -1129,6 +1137,7 @@ impl DirEntry {
             execute_bits: false,
             uri_override: None,
             archive_truncated: false,
+            view_hidden: false,
             archive_names: None,
             size: None,
             uid: None,

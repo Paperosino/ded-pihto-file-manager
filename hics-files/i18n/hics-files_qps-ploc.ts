@@ -2346,6 +2346,22 @@ Méŕĝé ĉómƀíńéš áĺĺ ƒóĺđéŕ ṕáíŕš áńđ áđđš óńĺ
             <translation>Ĥíĉš Fíĺéš: Šĥóŵ ĥíđđéń ƒíĺéš·····</translation>
         </message>
         <message>
+            <source>Hide without renaming</source>
+            <translation>Ĥíĉš Fíĺéš: Ĥíđé ŵíţĥóúţ ŕéńámíńĝ·······</translation>
+        </message>
+        <message>
+            <source>Hide current item until leaving this folder</source>
+            <translation>Ĥíĉš Fíĺéš: Ĥíđé ĉúŕŕéńţ íţém úńţíĺ ĺéáṽíńĝ ţĥíš ƒóĺđéŕ···············</translation>
+        </message>
+        <message>
+            <source>Hide current item in this pane for this session</source>
+            <translation>Ĥíĉš Fíĺéš: Ĥíđé ĉúŕŕéńţ íţém íń ţĥíš ṕáńé ƒóŕ ţĥíš šéššíóń················</translation>
+        </message>
+        <message>
+            <source>Clear my hiding rules for this folder</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĺéáŕ mý ĥíđíńĝ ŕúĺéš ƒóŕ ţĥíš ƒóĺđéŕ············</translation>
+        </message>
+        <message>
             <source>Property column…</source>
             <translation>Ĥíĉš Fíĺéš: Ṕŕóṕéŕţý ĉóĺúmń…·····</translation>
         </message>
@@ -2541,6 +2557,11 @@ Méŕĝé ĉómƀíńéš áĺĺ ƒóĺđéŕ ṕáíŕš áńđ áđđš óńĺ
         <message>
             <source>Could not start the terminal shell.</source>
             <translation>Ĥíĉš Fíĺéš: Ĉóúĺđ ńóţ šţáŕţ ţĥé ţéŕmíńáĺ šĥéĺĺ.············</translation>
+        </message>
+        <message>
+            <source>Hidden: %1</source>
+            <extracomment>%1 is the number of hidden entries in this folder.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Ĥíđđéń: %1···</translation>
         </message>
         <message>
             <source>File transfer</source>
@@ -7108,12 +7129,16 @@ Details: %2</source>
             <translation>Ĥíĉš Fíĺéš: Éẋĉĺúđé á ƒóĺđéŕ ŵíţĥ .ĥíĉš-ńóíńđéẋ. Ţó đíšáƀĺé áĺĺ íńđéẋíńĝ, šéţ šéáŕĉĥ.íńđéẋ.éńáƀĺéđ = ƒáĺšé íń ĉóńƒíĝ.ţómĺ.······································</translation>
         </message>
         <message>
-            <source>Current folder and subfolders · Depth starts at 1 · Hidden and excluded items are omitted</source>
-            <translation>Ĥíĉš Fíĺéš: Ĉúŕŕéńţ ƒóĺđéŕ áńđ šúƀƒóĺđéŕš · Đéṕţĥ šţáŕţš áţ 1 · Ĥíđđéń áńđ éẋĉĺúđéđ íţémš áŕé ómíţţéđ·······························</translation>
-        </message>
-        <message>
             <source>Indexed document text only. Skipped files are not searched.</source>
             <translation>Ĥíĉš Fíĺéš: Íńđéẋéđ đóĉúméńţ ţéẋţ óńĺý. Šķíṕṕéđ ƒíĺéš áŕé ńóţ šéáŕĉĥéđ.····················</translation>
+        </message>
+        <message>
+            <source>View-only hiding and .hidden do not exclude matches from search.</source>
+            <translation>Ĥíĉš Fíĺéš: Ṽíéŵ-óńĺý ĥíđíńĝ áńđ .ĥíđđéń đó ńóţ éẋĉĺúđé máţĉĥéš ƒŕóm šéáŕĉĥ.······················</translation>
+        </message>
+        <message>
+            <source>Current folder and subfolders · Depth starts at 1 · Dot names and search exclusions are skipped. View rules and .hidden do not restrict search.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉúŕŕéńţ ƒóĺđéŕ áńđ šúƀƒóĺđéŕš · Đéṕţĥ šţáŕţš áţ 1 · Đóţ ńáméš áńđ šéáŕĉĥ éẋĉĺúšíóńš áŕé šķíṕṕéđ. Ṽíéŵ ŕúĺéš áńđ .ĥíđđéń đó ńóţ ŕéšţŕíĉţ šéáŕĉĥ.··················································</translation>
         </message>
         <message>
             <source>Indexed names only. File contents are not searched.</source>

@@ -256,7 +256,7 @@ pub(super) async fn fill_window(
     let mut targets = Vec::new();
     for (i, entry) in entries.iter().enumerate() {
         context.check()?;
-        if !show_hidden && entry.name.is_hidden() {
+        if !show_hidden && entry.hidden_in_view() {
             continue;
         }
         targets.push(entry.resolve_uri(uri).map_err(|e| VfsError::InvalidInput(e.to_string()))?);
@@ -365,6 +365,19 @@ async fn collect_once(
     let mut entries = result?;
     closed?;
     context.check()?;
+    if !mounted
+        && uri.is_local()
+        && entries.iter().any(|entry| {
+            entry.name.as_bytes() == b".hidden"
+                && matches!(entry.kind, EntryKind::File | EntryKind::Unknown)
+        })
+    {
+        let names = hidden::local_names(uri, &context).await;
+        context.check()?;
+        for entry in &mut entries {
+            entry.view_hidden = names.contains(entry.name.as_bytes());
+        }
+    }
     // Bound concurrent MIME/sniff workers across all cached columns and windows.
 
     // Slow network MIME reads must not occupy local permits or local workers.

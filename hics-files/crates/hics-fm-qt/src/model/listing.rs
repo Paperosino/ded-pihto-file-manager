@@ -199,6 +199,12 @@ impl qobject::FolderModel {
         let projection = self.rust().loading_projection;
         let retry = self.rust().begin_retry(&uri);
         let changed_folder = !projection && self.rust().uri.as_ref().is_some_and(|old| old != &uri);
+        if changed_folder {
+            self.as_mut().rust_mut().hidden_rules.leave();
+        }
+        let rules = self.rust().hidden_rules.snapshot(&uri);
+        self.as_mut().set_personal_hidden(rules.has_rules());
+        self.as_mut().set_hidden_count(0);
         // Publish the provider restriction before locationChanged can run commands.
         let read_only = navigation::initial_read_only(
             self.rust().uri.as_ref(),
@@ -311,7 +317,8 @@ impl qobject::FolderModel {
                 result
             };
             match result {
-                Ok((entries, deferred, batch_mime)) => {
+                Ok((mut entries, deferred, batch_mime)) => {
+                    let hidden_count = rules.apply(&mut entries);
                     let total = entries.len();
                     let mut batches = listing_batches(entries);
                     let mut next_delivery = None;
@@ -365,7 +372,7 @@ impl qobject::FolderModel {
                                     entry.archive_names.as_ref().is_some_and(|n| n.uncertain);
                                 visibility.push((
                                     entry.id,
-                                    entry.name.is_hidden(),
+                                    entry.hidden_in_view(),
                                     sort.folded(entry, &collapsed),
                                 ));
                                 make_row(&uri, entry, &mime_rows)
@@ -485,6 +492,7 @@ impl qobject::FolderModel {
                     crate::delivery(qt_thread.queue(move |mut model| {
                         crate::require_gui_thread();
                         if model.rust().generation == generation {
+                            model.as_mut().set_hidden_count(hidden_count);
                             if provisional {
                                 model.as_mut().finish_listing(generation);
                                 if model.rust().generation == generation {

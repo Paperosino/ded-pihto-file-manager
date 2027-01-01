@@ -624,7 +624,7 @@ impl qobject::FolderModel {
             .entries
             .iter()
             .enumerate()
-            .filter(|(_, entry)| next || !entry.name.is_hidden())
+            .filter(|(_, entry)| next || !entry.hidden_in_view())
             .filter(|(_, entry)| !order.folded(entry, &self.rust().collapsed_groups))
             .map(|(source, _)| source)
             .collect();
@@ -849,7 +849,7 @@ pub(super) fn filtered_indices(
     if filter.needle().is_empty() {
         let mut candidates = 0;
         let mut kept = project_rows(entries, cancel, |index, entry| {
-            if !hidden && entry.name.is_hidden() {
+            if !hidden && entry.hidden_in_view() {
                 return None;
             }
             candidates += 1;
@@ -869,7 +869,7 @@ pub(super) fn filtered_indices(
         if index % 1024 == 0 && cancel.is_cancelled() {
             return None;
         }
-        if !hidden && entry.name.is_hidden() {
+        if !hidden && entry.hidden_in_view() {
             continue;
         }
         sources.push(index);

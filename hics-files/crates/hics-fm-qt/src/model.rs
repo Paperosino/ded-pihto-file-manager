@@ -118,6 +118,8 @@ pub(crate) mod qobject {
         #[qproperty(i32, secondary_sort, cxx_name = "secondarySort")]
         #[qproperty(i32, sort_field, cxx_name = "sortField")]
         #[qproperty(bool, mix_directories, cxx_name = "mixDirectories")]
+        #[qproperty(i32, hidden_count, cxx_name = "hiddenCount")]
+        #[qproperty(bool, personal_hidden, cxx_name = "personalHidden")]
         #[qproperty(bool, show_hidden, cxx_name = "showHidden")]
         #[qproperty(i32, sized_selection_count, cxx_name = "sizedSelectionCount")]
         #[qproperty(i32, tree_sized_selection_count, cxx_name = "treeSizedSelectionCount")]
@@ -849,6 +851,9 @@ pub(crate) mod qobject {
         #[cxx_name = "clearTypeAhead"]
         fn clear_type_ahead(self: Pin<&mut FolderModel>);
         #[qinvokable]
+        #[cxx_name = "hideInView"]
+        fn hide_in_view(self: Pin<&mut FolderModel>, row: i32, scope: i32);
+        #[qinvokable]
         #[cxx_name = "toggleHidden"]
         fn toggle_hidden(self: Pin<&mut FolderModel>, current: i32) -> i32;
         #[qinvokable]
@@ -1066,6 +1071,8 @@ use trash_errors::{describe_checked_trash_error, describe_trash_error};
 
 #[path = "model/collection.rs"]
 mod collection;
+#[path = "model/hidden.rs"]
+mod hidden;
 
 use views::folder_state_key;
 
@@ -1183,6 +1190,9 @@ pub struct FolderModelRust {
     mix_directories: bool,
     sort_cancellation: CancellationToken,
     show_hidden: bool,
+    hidden_rules: hidden::Rules,
+    hidden_count: i32,
+    personal_hidden: bool,
     filter_error: QString,
     filter_error_start: i32,
     filter_error_length: i32,

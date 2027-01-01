@@ -177,6 +177,7 @@ impl qobject::FolderModel {
         let filter_snapshot = Arc::clone(&projection);
         let old_visible = self.rust().visible.clone();
         let entry_serial = self.rust().entry_serial;
+        let rules = self.rust().hidden_rules.snapshot(&uri);
         let hidden = self.rust().show_hidden;
         let collapsed = self.rust().collapsed_groups.clone();
         let sort = EntrySort {
@@ -236,7 +237,8 @@ impl qobject::FolderModel {
                 tokio::task::spawn_blocking(move || {
                     context.check()?;
                     hics_fm_vfs::view_cache::publish(ticket, &uri, &format!("{sort:?}"), &incoming);
-                    let (entries, entry_serial) = reconcile(&old, incoming, entry_serial)?;
+                    let (mut entries, entry_serial) = reconcile(&old, incoming, entry_serial)?;
+                    let hidden_count = rules.apply(&mut entries);
                     context.check()?;
                     // Prepare only strong rename receipts on the worker. Never
                     // allocate another full-directory index in the Qt callback.
@@ -290,7 +292,7 @@ impl qobject::FolderModel {
                             let indices: Vec<_> = entries
                                 .iter()
                                 .enumerate()
-                                .filter(|(_, entry)| hidden || !entry.name.is_hidden())
+                                .filter(|(_, entry)| hidden || !entry.hidden_in_view())
                                 .filter(|(_, entry)| !sort.folded(entry, &collapsed))
                                 .map(|(i, _)| i)
                                 .collect();
@@ -352,6 +354,7 @@ impl qobject::FolderModel {
                         order,
                         renames,
                         entry_serial,
+                        hidden_count,
                     ))
                 })
                 .await
@@ -399,6 +402,7 @@ impl qobject::FolderModel {
                         order,
                         renames,
                         entry_serial,
+                        hidden_count,
                     )) => {
                         model.as_mut().refresh_about_to_apply();
                         if token.is_cancelled() || model.rust().generation != generation {
@@ -447,6 +451,7 @@ impl qobject::FolderModel {
                             }
                         }
                         model.as_mut().rust_mut().entries = entries;
+                        model.as_mut().set_hidden_count(hidden_count);
                         model.as_mut().refresh_total_count();
                         model.as_mut().rust_mut().visible = visible;
                         model.as_mut().rust_mut().row_by_id = by_id;
