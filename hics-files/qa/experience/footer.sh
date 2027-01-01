@@ -81,6 +81,15 @@ elif [[ $3 == sortkeys ]]; then
     touch -d @100 "$base/home/image.png"
     touch -d @200 "$base/home/"{a,b}.txt
     touch -d @300 "$base/home/z.txt"
+elif [[ $3 == compact-grid ]]; then
+    trap 'find "$base/home" -maxdepth 1 -type f -name "item-?????.txt" -empty -delete' EXIT
+    python3 -B - "$base/home" <<'PYGRID'
+from pathlib import Path
+import sys
+home = Path(sys.argv[1])
+for index in range(100000):
+    (home / f"item-{index:05}.txt").touch(exist_ok=False)
+PYGRID
 elif [[ $3 == caption ]]; then
     mkdir "$base/home/folder"
     magick -size 731x219 gradient:orange-purple "$base/home/very-long-name-$(printf "a%.0s" {1..120}).png"

@@ -248,6 +248,10 @@ FocusScope {
     readonly property int providerWidth: Theme.scaled(144)
     readonly property var providerColumns: providerActive ? provider.columns : []
     /// Whether the icon grid is the active component; the loader follows this.
+    property bool compactRequested: false
+    readonly property bool compactGrid: compactRequested && icons
+    readonly property int compactRowsPerColumn: Math.max(1, Math.floor(
+        (loader.item?.viewport?.height ?? height) / cellHeight))
     readonly property bool iconsActive: mode === "icons"
     /// Whether the tree is the active component.
     readonly property bool treeActive: mode === "tree"
@@ -696,9 +700,12 @@ FocusScope {
                                                                          > 0 ? 0 : -1)
     readonly property Item currentItem: loader.item ? (loader.item.currentItem || null) : null
     readonly property int columns: icons ? Math.max(1, Math.floor(width / (iconSize + 80))) : 1
-    readonly property real cellWidth: Math.floor(width / columns)
-    readonly property real cellHeight: iconSize + Math.max(72, Theme.scaled(72))
-    readonly property int pageStep: Math.max(1, Math.floor((loader.item ? loader.item.height : height)
+    readonly property real cellWidth: compactGrid ? Math.max(1, Math.min(width, Theme.scaled(238))) :
+                                                   Math.floor(width / columns)
+    readonly property real cellHeight: compactGrid ? Math.max(Theme.touchRowMinimum + 2,
+        Theme.scaled(32), Theme.fontBodyLarge + Theme.scaled(14), iconSize + 4) : iconSize + Math.max(72, Theme.scaled(72))
+    readonly property int pageStep: compactGrid ? compactRowsPerColumn * Math.max(1, Math.floor(width / cellWidth)) :
+                                    Math.max(1, Math.floor((loader.item ? loader.item.height : height)
                                                            / (icons ? cellHeight : rowHeight + 2)))
                                     * columns
     property bool switching: false
@@ -753,34 +760,43 @@ FocusScope {
         if (!band || !loader.item)
             return 0;
         const pane = loader.item;
-        const zone = Math.min(40, pane.backgroundHeight / 2);
-        const bottom = pane.backgroundHeight - bandTip.y;
-        const distance = Math.min(bandTip.y, bottom);
+        const length = compactGrid ? pane.backgroundWidth : pane.backgroundHeight;
+        const point = compactGrid ? bandTip.x : bandTip.y;
+        const zone = Math.min(40, length / 2);
+        const bottom = length - point;
+        const distance = Math.min(point, bottom);
         if (zone <= 0 || distance >= zone)
             return 0;
         const speed = Math.max(40, Math.min(2000, scrollLimit) * (1 - Math.max(0, distance)
                                                                   / zone));
 
 
-        return bandTip.y < bottom ? -speed : speed;
+        return point < bottom ? -speed : speed;
     }
     FrameAnimation {
         onTriggered: {
             const pane = loader.item;
             if (!pane || !root.band)
                 return;
-            const last = pane.originY + Math.max(0, pane.viewport.contentHeight - pane.height);
-            pane.contentY = Math.max(pane.originY, Math.min(last, pane.contentY + root.edgeSpeed
-                                                            * Math.min(frameTime, 0.05)));
+            const viewport = pane.viewport;
+            const delta = root.edgeSpeed * Math.min(frameTime, 0.05);
+            if (root.compactGrid) {
+                const end = viewport.originX + Math.max(0, viewport.contentWidth - viewport.width);
+                viewport.contentX = Math.max(viewport.originX, Math.min(end, viewport.contentX + delta));
+            } else {
+                const end = pane.originY + Math.max(0, viewport.contentHeight - pane.height);
+                pane.contentY = Math.max(pane.originY, Math.min(end, pane.contentY + delta));
+            }
             root.bandPointer(root.bandTip.x, root.bandTip.y);
         }
-        running: root.edgeSpeed !== 0 && root.visible && loader.item && (root.edgeSpeed < 0
-                                                                         ? loader.item.contentY
-                                                                           > loader.item.originY :
-                                                                           loader.item.contentY
-                                                                           < loader.item.originY
-                                                                           + loader.item.viewport.contentHeight
-                                                                           - loader.item.height)
+        running: {
+            if (!root.edgeSpeed || !root.visible || !loader.item)
+                return false;
+            const v = loader.item.viewport;
+            if (root.compactGrid)
+                return root.edgeSpeed < 0 ? !v.atXBeginning : !v.atXEnd;
+            return root.edgeSpeed < 0 ? !v.atYBeginning : !v.atYEnd;
+        }
     }
     function bandPointer(x, y) {
         const viewport = loader.item;
@@ -924,17 +940,19 @@ FocusScope {
         const pane = loader.item;
         if (!pane)
             return;
-        const stride = icons ? cellHeight : rowHeight + 2;
-        const across = icons ? columns : 1;
-        const first = Math.max(0, Math.floor((bandRect.y - pane.originY) / stride)) * across;
-        const end = Math.min(live.count, Math.ceil((bandRect.y + bandRect.height - pane.originY)
-                                                   / stride) * across);
+        const rtl = pane.viewport.effectiveLayoutDirection === Qt.RightToLeft;
+        const stride = compactGrid ? cellWidth : icons ? cellHeight : rowHeight + 2;
+        const across = compactGrid ? compactRowsPerColumn : icons ? columns : 1;
+        const start = compactGrid ? (rtl ? -bandRect.x - bandRect.width : bandRect.x) :
+                                   bandRect.y - pane.originY;
+        const first = Math.max(0, Math.floor(start / stride)) * across;
+        const end = Math.min(live.count, Math.ceil((start + (compactGrid ? bandRect.width : bandRect.height))
+                                                    / stride) * across);
         const w = icons ? cellWidth - 8 : detailsContentWidth;
-        const h = icons ? cellHeight - 8 : rowHeight;
+        const h = compactGrid ? cellHeight - 2 : icons ? cellHeight - 8 : rowHeight;
         for (let row = first; row < end; ++row) {
-            const y = pane.originY + Math.floor(row / across) * stride;
-            const column = row % across;
-            const rtl = pane.viewport.effectiveLayoutDirection === Qt.RightToLeft;
+            const y = pane.originY + (compactGrid ? (row % across) * cellHeight : Math.floor(row / across) * stride);
+            const column = compactGrid ? Math.floor(row / across) : row % across;
             const x = icons ? (rtl ? -(column + 1) : column) * cellWidth : 0;
             if (bandRect.x < x + w && x < bandRect.x + bandRect.width && bandRect.y < y + h && y
                     < bandRect.y + bandRect.height)
@@ -2427,7 +2445,16 @@ FocusScope {
         });
     }
     /// One place that performs the switch, whatever the target mode.
+    function revealCompactCursor() {
+        if (!icons || !loader.item || currentIndex < 0)
+            return;
+        loader.item.forceLayout();
+        loader.item.positionViewAtIndex(currentIndex, ListView.Contain);
+    }
+    onCompactRowsPerColumnChanged: if (compactGrid) Qt.callLater(revealCompactCursor)
     onModeChanged: {
+        if (mode !== "icons")
+            compactRequested = false;
         resetVim();
         cancelPendingOpen(false);
         clearTypeAhead();
@@ -3271,7 +3298,8 @@ FocusScope {
             Accessible.description: root.accessibilityDescription
             Accessible.focusable: true
             viewport: gridViewport
-            verticalScrollBar: gridScrollBar
+            verticalScrollBar: root.compactGrid ? null : gridScrollBar
+            horizontalScrollBar: root.compactGrid ? compactScroll : null
             GridView {
                 id: gridViewport
                 property real previousViewportHeight: 0
@@ -3286,6 +3314,30 @@ FocusScope {
                 acceptedButtons: Qt.NoButton
                 anchors.fill: parent
                 objectName: "gridViewport"
+                anchors.bottomMargin: root.compactGrid ? compactScroll.implicitHeight : 0
+                flow: root.compactGrid ? GridView.FlowTopToBottom : GridView.FlowLeftToRight
+                ScrollBar.horizontal: ScrollBar {
+                    id: compactScroll
+                    parent: gridHost
+                    anchors.bottom: parent.bottom
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    policy: root.compactGrid ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff
+                }
+                WheelHandler {
+                    enabled: root.compactGrid
+                    target: null
+                    acceptedModifiers: Qt.NoModifier
+                    onWheel: event => {
+                        const pixel = event.pixelDelta;
+                        const angle = event.angleDelta;
+                        const delta = pixel.x || pixel.y || (angle.x || angle.y) * root.cellWidth / 120;
+                        const start = gridViewport.originX;
+                        const limit = start + Math.max(0, gridViewport.contentWidth - gridViewport.width);
+                        gridViewport.contentX = Math.max(start, Math.min(limit, gridViewport.contentX - delta));
+                        event.accepted = true;
+                    }
+                }
                 clip: true
                 reuseItems: true
                 // One screen of cache (REQ-VIEW-020); guarded because a negative value is an error.
@@ -3298,6 +3350,7 @@ FocusScope {
                 boundsBehavior: Flickable.StopAtBounds
                 ScrollBar.vertical: ScrollBar {
                     id: gridScrollBar
+                    policy: root.compactGrid ? ScrollBar.AlwaysOff : ScrollBar.AsNeeded
                 }
                 delegate: FileDelegate {
                     // A pooled delegate can retain its former scene coordinates.
@@ -3808,6 +3861,14 @@ FocusScope {
                     event.key))
             keyboardSetRevision = null;
         if (arrowRepeat.consume(event)) {
+            event.accepted = true;
+            return;
+        }
+        if (compactGrid && [Qt.Key_Left, Qt.Key_Right, Qt.Key_Up, Qt.Key_Down].includes(event.key)) {
+            const direction = loader.item?.viewport?.effectiveLayoutDirection === Qt.RightToLeft ? -1 : 1;
+            const delta = event.key === Qt.Key_Up ? -1 : event.key === Qt.Key_Down ? 1 :
+                          (event.key === Qt.Key_Right ? direction : -direction) * compactRowsPerColumn;
+            moveCursor(currentIndex + delta, event.modifiers);
             event.accepted = true;
             return;
         }
@@ -5041,6 +5102,15 @@ FocusScope {
             return;
         if (value === "provider" && !provider)
             return;
+        const compact = value === "compactGrid";
+        if (compact)
+            value = "icons";
+        if (compactRequested !== compact) {
+            cancelBand();
+            compactRequested = compact;
+            if (mode === "icons" && value === mode)
+                Qt.callLater(revealCompactCursor);
+        }
         useProvider = value === "provider";
         if (useProvider)
             value = "list";
@@ -5212,6 +5282,8 @@ FocusScope {
         }
         function onContentXChanged() {
             ++root.hoverEpoch;
+            if (root.compactGrid && root.activeDirectoryModel.count > 5000)
+                Qt.callLater(root.prioritizeVisibleMetadata);
         }
         target: loader.item && (root.mode === "list" || root.icons) ? (loader.item.viewport || null) :
                                                                       null

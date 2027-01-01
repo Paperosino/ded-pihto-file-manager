@@ -2186,6 +2186,10 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
             <translation>Таблица</translation>
         </message>
         <message>
+            <source>Compact grid</source>
+            <translation>Компактная сетка</translation>
+        </message>
+        <message>
             <source>Gallery</source>
             <translation>Галерея</translation>
         </message>

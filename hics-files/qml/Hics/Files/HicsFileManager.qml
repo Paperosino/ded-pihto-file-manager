@@ -2603,7 +2603,7 @@ ApplicationWindow {
                     id: viewButton
                     onClicked: viewMenu.open()
                     objectName: "viewButton"
-                    text: activeFileView.providerActive ? qsTr("Table") :
+                    text: activeFileView.compactGrid ? qsTr("Compact grid") : activeFileView.providerActive ? qsTr("Table") :
                                                           activeFileView.iconsActive ? qsTr(
                                                                                            "Icons") :
                                                                                        activeFileView.columnsActive
@@ -2697,7 +2697,16 @@ ApplicationWindow {
                             firstChoice: true
                             objectName: "viewMode-icons"
                             checkable: true
-                            checked: activeFileView.iconsActive
+                            checked: activeFileView.iconsActive && !activeFileView.compactGrid
+                        }
+                        HicsMenuItem {
+                            onTriggered: viewMenu.chooseMode("compactGrid")
+                            text: qsTr("Compact grid")
+                            symbol: "view_column"
+                            choice: true
+                            objectName: "viewMode-compactGrid"
+                            checkable: true
+                            checked: activeFileView.compactGrid
                         }
                         HicsMenuItem {
                             onTriggered: viewMenu.chooseMode("list")
@@ -9116,7 +9125,8 @@ ApplicationWindow {
                                    folder.sorting || folder.refreshing ? unavailable : ""), () => {
                                        folder.cancelSort();
                                        activeFileView.forceActiveFocus();
-                                   }), action("icons", qsTr("Icons"), "grid_view", ["Ctrl+1"], "", (
+                                   }), action("compactGrid", qsTr("Compact grid"), "view_column", [], "",
+                                            () => activeFileView.setMode("compactGrid")), action("icons", qsTr("Icons"), "grid_view", ["Ctrl+1"], "", (
                                                   ) => activeFileView.setIcons(true)), action("list",
                                                                                               qsTr("List"),
                                                                                               "view_list",

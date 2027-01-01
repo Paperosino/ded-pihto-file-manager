@@ -155,7 +155,7 @@ Rectangle {
         }
     }
     width: controller.icons ? controller.cellWidth - 8 : controller.detailsContentWidth
-    height: controller.icons ? controller.cellHeight - 8 : controller.rowHeight
+    height: controller.compactGrid ? controller.cellHeight - 2 : controller.icons ? controller.cellHeight - 8 : controller.rowHeight
     color: "transparent"
     // REQ-A11Y-009: the Name stays the bare file name; type, size and date go to the
     // Description so a move through the list is not a paragraph.
@@ -638,17 +638,19 @@ Rectangle {
             }
         }
     }
-    ColumnLayout {
+    GridLayout {
+        columns: row.controller.compactGrid ? 2 : 1
         visible: row.controller.icons
         anchors.fill: parent
-        anchors.margins: Theme.small
-        spacing: Theme.spaceXS
+        anchors.margins: row.controller.compactGrid ? Theme.rowGap : Theme.small
+        columnSpacing: Theme.spaceS
+        rowSpacing: Theme.spaceXS
         Item {
             id: gridIconSlot
             Layout.alignment: Qt.AlignHCenter
             Layout.fillHeight: true
-            Layout.preferredWidth: row.controller.iconSize
-            Layout.preferredHeight: row.controller.iconSize
+            Layout.preferredWidth: row.controller.compactGrid ? Math.min(row.controller.iconSize, row.height - 4) : row.controller.iconSize
+            Layout.preferredHeight: row.controller.compactGrid ? 0 : row.controller.iconSize
             MaterialIcon {
                 anchors.centerIn: parent
                 symbol: thumbnail.glyph
@@ -670,7 +672,7 @@ Rectangle {
             text: highlighted || plainCaption
             textFormat: highlighted ? Text.StyledText : Text.PlainText
             color: Theme.mOnSurface
-            horizontalAlignment: Text.AlignHCenter
+            horizontalAlignment: row.controller.compactGrid ? Text.AlignLeft : Text.AlignHCenter
             Layout.fillWidth: true
             Layout.preferredWidth: 0
             // A clip node per caption splits otherwise compatible atlas and
@@ -681,6 +683,7 @@ Rectangle {
         Label {
             objectName: "cutVisualBadge"
             id: iconCaption
+            visible: !row.controller.compactGrid
             Accessible.ignored: true
             Layout.minimumWidth: 0
             Layout.preferredWidth: 0

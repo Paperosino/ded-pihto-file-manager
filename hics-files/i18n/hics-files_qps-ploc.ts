@@ -2186,6 +2186,10 @@ Méŕĝé ĉómƀíńéš áĺĺ ƒóĺđéŕ ṕáíŕš áńđ áđđš óńĺ
             <translation>Ĥíĉš Fíĺéš: Ţáƀĺé·</translation>
         </message>
         <message>
+            <source>Compact grid</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉómṕáĉţ ĝŕíđ····</translation>
+        </message>
+        <message>
             <source>Gallery</source>
             <translation>Ĥíĉš Fíĺéš: Ĝáĺĺéŕý··</translation>
         </message>

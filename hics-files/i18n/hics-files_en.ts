@@ -2173,6 +2173,10 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
             <translation>Table</translation>
         </message>
         <message>
+            <source>Compact grid</source>
+            <translation>Compact grid</translation>
+        </message>
+        <message>
             <source>Gallery</source>
             <translation>Gallery</translation>
         </message>

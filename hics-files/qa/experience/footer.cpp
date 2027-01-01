@@ -67,6 +67,7 @@ static void probe(QQuickWindow *w, QQmlEngine *) {
 #include "settings-transfer.inc"
 #include "settings-center.inc"
 #include "sort-keys.inc"
+#include "compact-grid.inc"
 #include "icon-caption.inc"
 #include "folder-art.inc"
 #include "row-rules.inc"
