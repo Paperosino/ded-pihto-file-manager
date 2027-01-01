@@ -532,7 +532,17 @@ int main(int argc, char** argv) {
     const bool sourceThumbnail = bothClasses || autoClasses || (argc == 2 && QByteArray(argv[1]) == "--thumbnail-source");
     const bool thumbnail = sourceThumbnail || (argc == 2 && QByteArray(argv[1]) == "--thumbnail");
     qint64 previewLimit = maxPixels;
-    if (argc == 3 && QByteArray(argv[1]) == "--preview-max-pixels") {
+    const bool nativePixels = argc == 7 && QByteArray(argv[1]) == "--photo-region";
+    int region[4]{};
+    if (nativePixels) {
+        for (int i = 0; i < 4; ++i) {
+            bool valid = false;
+            region[i] = QByteArray(argv[i+3]).toInt(&valid);
+            if (!valid || region[i] < 0 || region[i] > 10000) return 121;
+        }
+        if (!region[0] || !region[1] || region[0] > 1600 || region[1] > 1200) return 121;
+    }
+    if (nativePixels || (argc == 3 && QByteArray(argv[1]) == "--preview-max-pixels")) {
         bool valid = false;
         previewLimit = QByteArray(argv[2]).toLongLong(&valid);
         if (!valid || previewLimit < 1 || previewLimit > maxPixels) return 121;
@@ -599,6 +609,7 @@ int main(int argc, char** argv) {
              && (head.mid(8, 4) == "avif" || head.mid(8, 4) == "avis")) format = "avif";
     QImage image;
     QSize originalSize;
+    if (nativePixels && format.isEmpty()) return error("unsupported");
     if (font_preview::signature(head)) {
         if (!filtered || !landlocked || before.st_size > (32LL << 20))
             return error("unsupported");
@@ -662,10 +673,21 @@ int main(int argc, char** argv) {
                    && originalSize.height()/(2*divisor) >= scaled.height()) divisor *= 2;
             scaled = QSize(originalSize.width()/divisor, originalSize.height()/divisor);
         }
-        if (scaled.width() < originalSize.width() || scaled.height() < originalSize.height()) reader.setScaledSize(scaled);
+        if (!nativePixels && (scaled.width() < originalSize.width() || scaled.height() < originalSize.height()))
+            reader.setScaledSize(scaled);
         if (thumbnail && format=="png" && originalSize != scaled && originalSize.width() >= scaled.width())
             image=PngRows().decode(input,originalSize,scaled);
         else image=reader.read();
+        if (image.isNull()) return error("decode_failed");
+    }
+    // Crop only after EXIF orientation. Both panes use the same normalized
+    // position on their respective scroll ranges, independent of aspect ratio.
+    if (nativePixels) {
+        const int width = std::min(region[0], image.width());
+        const int height = std::min(region[1], image.height());
+        const auto x = qint64(image.width() - width) * region[2] / 10000;
+        const auto y = qint64(image.height() - height) * region[3] / 10000;
+        image = image.copy(int(x), int(y), width, height);
         if (image.isNull()) return error("decode_failed");
     }
     if (image.width() > target.width() || image.height() > target.height()) image = image.scaled(target, Qt::KeepAspectRatio, Qt::SmoothTransformation);

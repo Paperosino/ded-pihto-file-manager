@@ -1,3 +1,4 @@
+#include <unistd.h>
 #include <QClipboard>
 #include <QProcess>
 #include <QMimeData>
@@ -69,6 +70,7 @@ static void probe(QQuickWindow *w, QQmlEngine *) {
 #include "qt-appearance.inc"
 #include "clipboard-document.inc"
 #include "image-action.inc"
+#include "photo-review.inc"
 #include "settings-transfer.inc"
 #include "settings-center.inc"
 #include "sort-keys.inc"

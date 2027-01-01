@@ -76,6 +76,7 @@
 <file alias="FolderTree.qml">Hics/Files/FolderTree.qml</file>
 <file alias="ClipboardDocumentDialog.qml">Hics/Files/ClipboardDocumentDialog.qml</file>
 <file alias="ImageActionDialog.qml">Hics/Files/ImageActionDialog.qml</file>
+<file alias="PhotoReview.qml">Hics/Files/PhotoReview.qml</file>
 <file alias="CollectionDialog.qml">Hics/Files/CollectionDialog.qml</file>
 <file alias="ColumnsView.qml">Hics/Files/ColumnsView.qml</file>
 <file alias="GalleryView.qml">Hics/Files/GalleryView.qml</file>

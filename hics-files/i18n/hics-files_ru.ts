@@ -3116,6 +3116,14 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
             <translation>Пересчитать видимые миниатюры</translation>
         </message>
         <message>
+            <source>Compare photos…</source>
+            <translation>Сравнить фотографии…</translation>
+        </message>
+        <message>
+            <source>Select 2–128 local photos</source>
+            <translation>Выберите от 2 до 128 локальных фотографий</translation>
+        </message>
+        <message>
             <source>Image actions…</source>
             <translation>Действия с изображениями…</translation>
         </message>
@@ -11310,6 +11318,54 @@ Changed: %2. Errors: %3.</source>
         <message>
             <source>Save</source>
             <translation>Сохранить</translation>
+        </message>
+    </context>
+    <context>
+        <name>PhotoReview</name>
+        <message>
+            <source>Actual pixels on both sides</source>
+            <translation>Исходный масштаб обоих снимков</translation>
+        </message>
+        <message>
+            <source>Previous</source>
+            <translation>Назад</translation>
+        </message>
+        <message>
+            <source>Next</source>
+            <translation>Далее</translation>
+        </message>
+        <message>
+            <source>Close</source>
+            <translation>Закрыть</translation>
+        </message>
+        <message>
+            <source>Horizontal</source>
+            <translation>По горизонтали</translation>
+        </message>
+        <message>
+            <source>Vertical</source>
+            <translation>По вертикали</translation>
+        </message>
+        <message>
+            <source>Loading…</source>
+            <translation>Загрузка…</translation>
+        </message>
+        <message>
+            <source>Photo unavailable at this scale</source>
+            <translation>Снимок недоступен в этом масштабе</translation>
+        </message>
+        <message>
+            <source>Check the file and its permissions before saving a rating or flag.</source>
+            <translation>Проверьте файл и права доступа перед сохранением оценки или отметки.</translation>
+        </message>
+        <message>
+            <source>Pick</source>
+            <translation>Отобрать</translation>
+        </message>
+        <message>
+            <source>Rate %1 out of 5</source>
+            <extracomment>%1 is the chosen number of stars, from one to five.</extracomment>
+            <translation>Оценить на %1 из 5</translation>
         </message>
     </context>
 </TS>

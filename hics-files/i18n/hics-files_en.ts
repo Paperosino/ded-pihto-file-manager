@@ -3091,6 +3091,14 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
             <translation>Regenerate visible thumbnails</translation>
         </message>
         <message>
+            <source>Compare photos…</source>
+            <translation>Compare photos…</translation>
+        </message>
+        <message>
+            <source>Select 2–128 local photos</source>
+            <translation>Select 2–128 local photos</translation>
+        </message>
+        <message>
             <source>Image actions…</source>
             <translation>Image actions…</translation>
         </message>
@@ -11263,6 +11271,54 @@ Changed: %2. Errors: %3.</translation>
         <message>
             <source>Save</source>
             <translation>Save</translation>
+        </message>
+    </context>
+    <context>
+        <name>PhotoReview</name>
+        <message>
+            <source>Actual pixels on both sides</source>
+            <translation>Actual pixels on both sides</translation>
+        </message>
+        <message>
+            <source>Previous</source>
+            <translation>Previous</translation>
+        </message>
+        <message>
+            <source>Next</source>
+            <translation>Next</translation>
+        </message>
+        <message>
+            <source>Close</source>
+            <translation>Close</translation>
+        </message>
+        <message>
+            <source>Horizontal</source>
+            <translation>Horizontal</translation>
+        </message>
+        <message>
+            <source>Vertical</source>
+            <translation>Vertical</translation>
+        </message>
+        <message>
+            <source>Loading…</source>
+            <translation>Loading…</translation>
+        </message>
+        <message>
+            <source>Photo unavailable at this scale</source>
+            <translation>Photo unavailable at this scale</translation>
+        </message>
+        <message>
+            <source>Check the file and its permissions before saving a rating or flag.</source>
+            <translation>Check the file and its permissions before saving a rating or flag.</translation>
+        </message>
+        <message>
+            <source>Pick</source>
+            <translation>Pick</translation>
+        </message>
+        <message>
+            <source>Rate %1 out of 5</source>
+            <extracomment>%1 is the chosen number of stars, from one to five.</extracomment>
+            <translation>Rate %1 out of 5</translation>
         </message>
     </context>
 </TS>

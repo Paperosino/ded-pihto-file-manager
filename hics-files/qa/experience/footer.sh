@@ -95,6 +95,25 @@ elif [[ $3 == caption ]]; then
     magick -size 731x219 gradient:orange-purple "$base/home/very-long-name-$(printf "a%.0s" {1..120}).png"
     printf unreadable > "$base/home/broken.png"
     printf text > "$base/home/note.txt"
+elif [[ $3 == photos ]]; then
+    magick -size 2800x1400 xc:red "$base/home/a.png"
+    magick -size 1600x3000 xc:green "BMP3:$base/home/b.bmp"
+    mkdir "$base/tools"
+    mkfifo "$base/tools/events"
+    g++ -std=c++17 -shared -fPIC qa/ux-preview/decoder.cpp -o "$base/tools/delay.so" $(pkg-config --cflags --libs Qt6Gui)
+    cp "$(dirname "$app")/hics-fm-preview" "$base/tools/decoder"
+    cat > "$base/launch" <<'LAUNCH'
+#!/usr/bin/bash
+set -eu
+if [[ ${1:-} == --photo-region && $(/usr/bin/stat -Lc %s /proc/self/fd/0) == 14400054 ]]; then
+    export LD_PRELOAD=/usr/local/delay.so
+    exec /usr/local/decoder "$@" 2>/usr/local/events
+fi
+exec /usr/local/decoder "$@"
+LAUNCH
+    chmod 700 "$base/launch"
+    magick -size 2000x2000 xc:blue "$base/home/c.png"
+    sha256sum "$base"/home/* >"$base/photos.sha"
 elif [[ $3 == images || $3 == image-one ]]; then
     magick -size 640x320 xc:red "$base/home/a.png"
     if [[ $3 == images ]]; then magick -size 320x640 xc:blue "$base/home/b.jpg"; fi
@@ -123,11 +142,15 @@ for n in {001..080}; do echo abc >"$base/home/file$n"; done
 fi
 g++ -shared -fPIC -o "$base/probe.so" "$probe" $(pkg-config --cflags --libs Qt6Quick Qt6Test)
 modes=("$3")
+if [[ $3 == photos ]]; then modes+=(photos-restart); fi
 if [[ $3 == center ]]; then modes+=(center-restart); fi
 if [[ $3 == transfer ]]; then modes+=(transfer-restart); fi
 if [[ $3 == sortkeys ]]; then modes+=(sortkeys-restart); fi
 if [[ $3 == caption ]]; then modes+=(caption-restart); fi
 mounts=()
+if [[ $3 == photos ]]; then
+    mounts+=(--ro-bind "$base/tools" /usr/local --ro-bind "$base/launch" /hics-fm-preview)
+fi
 if [[ $3 == document ]]; then
     source qa/experience/qt-desktop.sh
     g++ -shared -fPIC -o "$base/pig-copy.so" qa/experience/pig-copy.cpp $(pkg-config --cflags --libs Qt6Widgets)
@@ -190,3 +213,4 @@ print("PASS PDF blue portrait before red landscape")
 PY
     fi
 fi
+if [[ $3 == photos ]]; then sha256sum -c "$base/photos.sha"; fi

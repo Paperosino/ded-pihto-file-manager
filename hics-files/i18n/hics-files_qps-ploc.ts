@@ -3116,6 +3116,14 @@ Méŕĝé ĉómƀíńéš áĺĺ ƒóĺđéŕ ṕáíŕš áńđ áđđš óńĺ
             <translation>Ĥíĉš Fíĺéš: Ŕéĝéńéŕáţé ṽíšíƀĺé ţĥúmƀńáíĺš··········</translation>
         </message>
         <message>
+            <source>Compare photos…</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉómṕáŕé ṕĥóţóš…·····</translation>
+        </message>
+        <message>
+            <source>Select 2–128 local photos</source>
+            <translation>Ĥíĉš Fíĺéš: Šéĺéĉţ 2–128 ĺóĉáĺ ṕĥóţóš········</translation>
+        </message>
+        <message>
             <source>Image actions…</source>
             <translation>Ĥíĉš Fíĺéš: Ímáĝé áĉţíóńš…····</translation>
         </message>
@@ -11310,6 +11318,54 @@ Changed: %2. Errors: %3.</source>
         <message>
             <source>Save</source>
             <translation>Ĥíĉš Fíĺéš: Šáṽé·</translation>
+        </message>
+    </context>
+    <context>
+        <name>PhotoReview</name>
+        <message>
+            <source>Actual pixels on both sides</source>
+            <translation>Ĥíĉš Fíĺéš: Áĉţúáĺ ṕíẋéĺš óń ƀóţĥ šíđéš·········</translation>
+        </message>
+        <message>
+            <source>Previous</source>
+            <translation>Ĥíĉš Fíĺéš: Ṕŕéṽíóúš··</translation>
+        </message>
+        <message>
+            <source>Next</source>
+            <translation>Ĥíĉš Fíĺéš: Ńéẋţ·</translation>
+        </message>
+        <message>
+            <source>Close</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĺóšé·</translation>
+        </message>
+        <message>
+            <source>Horizontal</source>
+            <translation>Ĥíĉš Fíĺéš: Ĥóŕížóńţáĺ···</translation>
+        </message>
+        <message>
+            <source>Vertical</source>
+            <translation>Ĥíĉš Fíĺéš: Ṽéŕţíĉáĺ··</translation>
+        </message>
+        <message>
+            <source>Loading…</source>
+            <translation>Ĥíĉš Fíĺéš: Ĺóáđíńĝ…··</translation>
+        </message>
+        <message>
+            <source>Photo unavailable at this scale</source>
+            <translation>Ĥíĉš Fíĺéš: Ṕĥóţó úńáṽáíĺáƀĺé áţ ţĥíš šĉáĺé··········</translation>
+        </message>
+        <message>
+            <source>Check the file and its permissions before saving a rating or flag.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĥéĉķ ţĥé ƒíĺé áńđ íţš ṕéŕmíššíóńš ƀéƒóŕé šáṽíńĝ á ŕáţíńĝ óŕ ƒĺáĝ.·······················</translation>
+        </message>
+        <message>
+            <source>Pick</source>
+            <translation>Ĥíĉš Fíĺéš: Ṕíĉķ·</translation>
+        </message>
+        <message>
+            <source>Rate %1 out of 5</source>
+            <extracomment>%1 is the chosen number of stars, from one to five.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Ŕáţé %1 óúţ óƒ 5·····</translation>
         </message>
     </context>
 </TS>

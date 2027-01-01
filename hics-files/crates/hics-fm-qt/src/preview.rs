@@ -28,6 +28,16 @@ mod qobject {
         #[qinvokable]
         fn inspect(self: Pin<&mut PreviewModel>, uri: &QString);
         #[qinvokable]
+        #[cxx_name = "inspectRegion"]
+        fn inspect_region(
+            self: Pin<&mut PreviewModel>,
+            uri: &QString,
+            width: i32,
+            height: i32,
+            x: i32,
+            y: i32,
+        );
+        #[qinvokable]
         #[cxx_name = "inspectPlayback"]
         fn inspect_playback(self: Pin<&mut PreviewModel>, uri: &QString);
         #[qinvokable]
@@ -132,6 +142,7 @@ pub struct PreviewModelRust {
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum PreviewMode {
     Facts,
+    Region([i32; 4]),
     Full,
     Playback,
     Thumbnail,
@@ -160,7 +171,7 @@ enum MediaKind {
 impl PreviewMode {
     fn budget(self) -> Duration {
         match self {
-            Self::Facts | Self::Full | Self::Playback => Duration::from_secs(2),
+            Self::Facts | Self::Region(_) | Self::Full | Self::Playback => Duration::from_secs(2),
             Self::CacheOnly => Duration::from_secs(10),
             Self::Thumbnail | Self::RefreshThumbnail | Self::Prefetch => Duration::from_secs(5),
         }
@@ -259,6 +270,16 @@ impl qobject::PreviewModel {
     pub fn inspect(self: Pin<&mut Self>, uri: &QString) {
         self.inspect_mode(uri, PreviewMode::Full);
     }
+    pub fn inspect_region(
+        self: Pin<&mut Self>,
+        uri: &QString,
+        width: i32,
+        height: i32,
+        x: i32,
+        y: i32,
+    ) {
+        self.inspect_mode(uri, PreviewMode::Region([width, height, x, y]));
+    }
     pub fn inspect_playback(self: Pin<&mut Self>, uri: &QString) {
         self.inspect_mode(uri, PreviewMode::Playback);
     }
@@ -340,12 +361,12 @@ impl qobject::PreviewModel {
             let job = async {
                 admission.as_ref().map_err(|code| *code)?;
                 if mode==PreviewMode::Facts {return inspector::query(parsed,cancellation.clone()).await.map(|reply|(reply,None));}
-                let lease = schedule::policy(!matches!(mode, PreviewMode::Full | PreviewMode::Playback)).await?;
+                let lease = schedule::policy(!matches!(mode, PreviewMode::Full | PreviewMode::Playback | PreviewMode::Region(_))).await?;
                 if schedule::expired(start,schedule::boot(),budget) { return Err("expired") }
                 let reply = if mode == PreviewMode::Playback {
                     playback_preview(parsed, &cancellation, deadline).await
-                } else if mode == PreviewMode::Full {
-                    full_preview(parsed, &cancellation, deadline).await
+                } else if matches!(mode, PreviewMode::Full | PreviewMode::Region(_)) {
+                    full_preview(parsed, &cancellation, deadline, mode).await
                 } else {
                     thumbnail_jobs::request(parsed, &cancellation, deadline, mode, &revision).await
                 }?;
@@ -470,13 +491,14 @@ async fn full_preview(
     parsed: Uri,
     cancellation: &CancellationToken,
     deadline: Instant,
+    mode: PreviewMode,
 ) -> Result<PreparedReply, &'static str> {
     let permit =
         schedule::acquire(schedule::Priority::Visible, true, cancellation, deadline).await?;
     let worker_cancel = cancellation.clone();
     tokio::task::spawn_blocking(move || {
         let _permit = permit;
-        prepare(&parsed, &worker_cancel, deadline, PreviewMode::Full)
+        prepare(&parsed, &worker_cancel, deadline, mode)
     })
     .await
     .unwrap_or(Err("worker_failed"))
@@ -567,7 +589,8 @@ fn prepare(
     if cancellation.is_cancelled() {
         return Err("cancelled");
     }
-    let thumbnail = !matches!(mode, PreviewMode::Full | PreviewMode::Playback);
+    let thumbnail =
+        !matches!(mode, PreviewMode::Full | PreviewMode::Playback | PreviewMode::Region(_));
     let file = OpenOptions::new()
         .read(true)
         .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK | libc::O_CLOEXEC)
@@ -614,7 +637,13 @@ fn prepare(
     let limit =
         crate::preferences::preview_max_pixels(crate::preferences::config_path().as_deref())
             .to_string();
-    let arguments: &[&str] = &["--preview-max-pixels", &limit];
+    let coords;
+    let arguments: &[&str] = if let PreviewMode::Region(rect) = mode {
+        coords = rect.map(|value| value.to_string());
+        &["--photo-region", &limit, &coords[0], &coords[1], &coords[2], &coords[3]]
+    } else {
+        &["--preview-max-pixels", &limit]
+    };
     let bytes =
         run_helper_observed(&file, &helper, cancellation, deadline, sandbox, arguments, |_| {})?;
     let after = file.metadata().map_err(|_| "read_failed")?;
@@ -622,6 +651,16 @@ fn prepare(
         return Err("source_changed");
     }
     let (level, payload) = isolation_header(&bytes)?;
+    if matches!(mode, PreviewMode::Region(_)) {
+        if level != "bwrap+seccomp+landlock"
+            || !thumbnail_runtime::source_current(&file, uri, &before)
+        {
+            return Err("source_changed");
+        }
+        if !payload.starts_with(b"P\n") {
+            return Err("unsupported");
+        }
+    }
     if matches!(payload, b"E:image_too_large\n" | b"E:image_input_too_large\n") {
         // Only a validated existing thumbnail may be decoded. Never re-submit
         // an oversized source for thumbnail generation.

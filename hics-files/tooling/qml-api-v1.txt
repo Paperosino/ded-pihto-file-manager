@@ -58,6 +58,7 @@ Hics.Files 1.0 OperationCenter qml
 Hics.Files 1.0 OwnershipDialog qml
 Hics.Files 1.0 PasteJob rust
 Hics.Files 1.0 PermanentDeleteDialog qml
+Hics.Files 1.0 PhotoReview qml
 Hics.Files 1.0 PlacesModel rust
 Hics.Files 1.0 PlacesSidebar qml
 Hics.Files 1.0 PortalPicker qml
