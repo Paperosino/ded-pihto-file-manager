@@ -27,6 +27,17 @@ Dialog {
         bytes: qsTr("Different contents"), equal: qsTr("Same contents"),
         metadata: qsTr("Same metadata")
     })
+    readonly property real tableWidth: Math.max(0, results.width - Theme.spaceL)
+    readonly property real middleWidth: Math.round(Math.min(Theme.scaled(260), tableWidth * 0.38))
+    readonly property real sideWidth: Math.floor((tableWidth - middleWidth) / 2)
+    component Cell: Label {
+        width: dialog.sideWidth
+        padding: Theme.spaceS
+        textFormat: Text.PlainText
+        color: Theme.onSurface
+        verticalAlignment: Text.AlignVCenter
+        elide: Text.ElideMiddle
+    }
     signal prepared(var requests)
     function showDuplicates(root) {
         planning = false;
@@ -81,19 +92,16 @@ Dialog {
             Layout.fillWidth: true
             color: Theme.onSurface
             text: dialog.duplicateMode ? qsTr("Exact duplicates") : qsTr("Compare folders")
+            font.pixelSize: Theme.fontLarge
             font.bold: true
         }
-        Repeater {
-            model: dialog.duplicateMode ? [dialog.first] : [dialog.first, dialog.second]
-            delegate: Label {
-                required property int index
-                required property string modelData
-                Layout.fillWidth: true
-                color: Theme.onSurface
-                textFormat: Text.PlainText
-                text: dialog.duplicateMode ? modelData : (index ? qsTr("Right") : qsTr("Left")) + "  " + modelData
-                elide: Text.ElideMiddle
-            }
+        Label {
+            Layout.fillWidth: true
+            visible: dialog.duplicateMode
+            text: Format.displayPath(dialog.first)
+            textFormat: Text.PlainText
+            color: Theme.onSurface
+            elide: Text.ElideMiddle
         }
         Label {
             Layout.fillWidth: true
@@ -159,6 +167,29 @@ Dialog {
             text: qsTr("No deletions. Select changed files below. Type conflicts are excluded. Close each successful copy report to continue to the next folder.")
             wrapMode: Text.Wrap
         }
+        Row {
+            objectName: "comparisonHeader"
+            visible: !dialog.duplicateMode
+            Layout.fillWidth: true
+            Cell {
+                objectName: "comparisonLeftRoot"
+                //: %1 is the path of the left folder being compared.
+                text: qsTr("Left · %1").arg(Format.displayPath(dialog.first))
+                font.bold: true
+            }
+            Cell {
+                width: dialog.middleWidth
+                horizontalAlignment: Text.AlignHCenter
+                text: qsTr("Comparison result")
+                font.bold: true
+            }
+            Cell {
+                objectName: "comparisonRightRoot"
+                //: %1 is the path of the right folder being compared.
+                text: qsTr("Right · %1").arg(Format.displayPath(dialog.second))
+                font.bold: true
+            }
+        }
         ListView {
             id: results
             Layout.fillHeight: true
@@ -168,18 +199,29 @@ Dialog {
             model: dialog.pageData.rows
             activeFocusOnTab: true
             ScrollBar.vertical: ScrollBar {}
-            delegate: RowLayout {
+            delegate: Rectangle {
+                id: entryRow
                 required property var modelData
+                required property int index
+                readonly property string stateCode: modelData.state || ""
+                readonly property bool single: !!modelData.set
+                readonly property bool current: results.activeFocus && ListView.isCurrentItem
+                objectName: "comparisonRow" + index
+                color: current ? Theme.primaryContainer : index % 2 ? Theme.surfaceContainer : "transparent"
+                radius: Theme.radiusSmall
                 readonly property string detail: !modelData.set ? dialog.labels[modelData.state]
                     //: %1 is the group number, %2 is the size of one file.
                     : modelData.linked ? qsTr("Group %1 · %2 · Hard link").arg(modelData.set).arg(Format.dataSizeText(modelData.size))
                     //: %1 is the group number, %2 is the size of one file.
                     : qsTr("Group %1 · %2").arg(modelData.set).arg(Format.dataSizeText(modelData.size))
-                width: results.width - Theme.spaceL
-                height: Math.max(Theme.scaled(36), implicitHeight)
+                width: dialog.tableWidth
+                height: Math.max(Theme.scaled(40), badge.implicitHeight, leftName.implicitHeight,
+                                 updateChoice.visible ? updateChoice.implicitHeight : 0)
                 Accessible.role: Accessible.ListItem
                 Accessible.name: modelData.path + " " + detail
                 ToolbarButton {
+                    id: updateChoice
+                    anchors.verticalCenter: parent.verticalCenter
                     readonly property var entry: parent.modelData
                     onClicked: {
                         const id = entry.choice;
@@ -193,19 +235,46 @@ Dialog {
                     toolTipText: qsTr("Update %1").arg(entry.path)
                     Accessible.name: toolTipText
                 }
-                Label {
-                    Layout.fillWidth: true
-                    color: Theme.onSurface
-                    text: parent.modelData.path
-                    textFormat: Text.PlainText
-                    elide: Text.ElideMiddle
-                    font.bold: results.activeFocus && parent.ListView.isCurrentItem
+                Cell {
+                    id: leftName
+                    objectName: "comparisonLeftName"
+                    x: updateChoice.visible ? updateChoice.width : 0
+                    width: Math.max(0, (entryRow.single ? badge.x : dialog.sideWidth) - x)
+                    height: parent.height
+                    text: entryRow.stateCode === "right" ? "—" : Format.displayLiteralPath(entryRow.modelData.path)
+                    font.bold: entryRow.current
+                    color: entryRow.current ? Theme.onPrimaryContainer : Theme.onSurface
                 }
-                Label {
-                    Layout.maximumWidth: results.width * 0.45
-                    color: Theme.onSurface
-                    text: parent.detail
+                Cell {
+                    id: badge
+                    objectName: "comparisonState"
+                    width: entryRow.single ? parent.width * 0.45 : dialog.middleWidth
+                    x: entryRow.single ? parent.width - width : dialog.sideWidth
+                    anchors.verticalCenter: parent.verticalCenter
+                    horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.Wrap
+                    elide: Text.ElideNone
+                    text: entryRow.stateCode === "left" ? entryRow.detail + "  →" :
+                          entryRow.stateCode === "right" ? "←  " + entryRow.detail : entryRow.detail
+                    readonly property bool uncertain: entryRow.stateCode === "unknown"
+                    readonly property bool neutral: entryRow.single || entryRow.stateCode === "metadata"
+                    readonly property bool same: entryRow.stateCode === "equal"
+                    color: uncertain ? Theme.onErrorContainer : neutral ? Theme.onSurfaceVariant :
+                           same ? Theme.onPrimaryContainer : Theme.onTertiaryContainer
+                    background: Rectangle {
+                        radius: Theme.radiusSmall
+                        color: badge.uncertain ? Theme.errorContainer : badge.neutral ? Theme.surfaceContainerHigh :
+                               badge.same ? Theme.primaryContainer : Theme.tertiaryContainer
+                    }
+                }
+                Cell {
+                    objectName: "comparisonRightName"
+                    visible: !entryRow.single
+                    x: dialog.sideWidth + dialog.middleWidth
+                    height: parent.height
+                    text: entryRow.stateCode === "left" ? "—" : Format.displayLiteralPath(entryRow.modelData.path)
+                    font.bold: entryRow.current
+                    color: entryRow.current ? Theme.onPrimaryContainer : Theme.onSurface
                 }
             }
         }
@@ -224,6 +293,7 @@ Dialog {
             ToolbarButton {
                 onClicked: dialog.start(true)
                 objectName: "compareBytes"
+                highlighted: enabled && !dialog.planning
                 visible: !dialog.duplicateMode
                 enabled: comparison.phase !== 1 && comparison.phase !== 4
                 text: qsTr("Compare contents")

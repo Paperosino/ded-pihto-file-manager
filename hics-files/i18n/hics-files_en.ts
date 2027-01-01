@@ -10215,14 +10215,6 @@ Changed: %2. Errors: %3.</translation>
             <translation>Compare folders</translation>
         </message>
         <message>
-            <source>Right</source>
-            <translation>Right</translation>
-        </message>
-        <message>
-            <source>Left</source>
-            <translation>Left</translation>
-        </message>
-        <message>
             <source>All</source>
             <translation>All</translation>
         </message>
@@ -10265,6 +10257,20 @@ Changed: %2. Errors: %3.</translation>
         <message>
             <source>Close</source>
             <translation>Close</translation>
+        </message>
+        <message>
+            <source>Comparison result</source>
+            <translation>Comparison result</translation>
+        </message>
+        <message>
+            <source>Right · %1</source>
+            <extracomment>%1 is the path of the right folder being compared.</extracomment>
+            <translation>Right · %1</translation>
+        </message>
+        <message>
+            <source>Left · %1</source>
+            <extracomment>%1 is the path of the left folder being compared.</extracomment>
+            <translation>Left · %1</translation>
         </message>
     </context>
     <context>

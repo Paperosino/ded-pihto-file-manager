@@ -10262,14 +10262,6 @@ Changed: %2. Errors: %3.</source>
             <translation>Ĥíĉš Fíĺéš: Ĉómṕáŕé ƒóĺđéŕš·····</translation>
         </message>
         <message>
-            <source>Right</source>
-            <translation>Ĥíĉš Fíĺéš: Ŕíĝĥţ·</translation>
-        </message>
-        <message>
-            <source>Left</source>
-            <translation>Ĥíĉš Fíĺéš: Ĺéƒţ·</translation>
-        </message>
-        <message>
             <source>All</source>
             <translation>Ĥíĉš Fíĺéš: Áĺĺ·</translation>
         </message>
@@ -10312,6 +10304,20 @@ Changed: %2. Errors: %3.</source>
         <message>
             <source>Close</source>
             <translation>Ĥíĉš Fíĺéš: Ĉĺóšé·</translation>
+        </message>
+        <message>
+            <source>Comparison result</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉómṕáŕíšóń ŕéšúĺţ·····</translation>
+        </message>
+        <message>
+            <source>Right · %1</source>
+            <extracomment>%1 is the path of the right folder being compared.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Ŕíĝĥţ · %1···</translation>
+        </message>
+        <message>
+            <source>Left · %1</source>
+            <extracomment>%1 is the path of the left folder being compared.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Ĺéƒţ · %1···</translation>
         </message>
     </context>
     <context>

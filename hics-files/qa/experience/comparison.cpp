@@ -150,6 +150,46 @@ static void run(QQuickWindow *w, QAbstractItemModel *) {
   wait(done, "metadata");
 #include "update.inc"
   frame();
+  auto verifyTable = [&] {
+    auto *view = visibleItem(w->contentItem(), "comparisonResults");
+    auto *left = visibleItem(w->contentItem(), "comparisonLeftRoot");
+    auto *rightRoot = visibleItem(w->contentItem(), "comparisonRightRoot");
+    auto plain = [](QQuickItem *cell) {
+      return cell->property("text").toString().remove(QChar(0x2066))
+          .remove(QChar(0x2068)).remove(QChar(0x2069));
+    };
+    require(view && left && rightRoot && plain(left).contains("/work/home") &&
+                plain(rightRoot).contains("/work/right") &&
+                !plain(left).contains("file://") && !plain(rightRoot).contains("file://"),
+            "visible local folder headings");
+    const auto list = rows();
+    const auto labels = dialog->property("labels").value<QJSValue>();
+    for (int i = 0; i < list.property("length").toInt(); ++i) {
+      require(view->setProperty("currentIndex", i), "select row");
+      frame();
+      auto *row = visibleItem(view, "comparisonRow" + QString::number(i));
+      require(row, "row delegate");
+      auto *a = visibleItem(row, "comparisonLeftName");
+      auto *b = visibleItem(row, "comparisonRightName");
+      auto *state = visibleItem(row, "comparisonState");
+      auto code = list.property(i).property("state").toString();
+      auto path = list.property(i).property("path").toString();
+      auto label = labels.property(code).toString();
+      require(a && b && state && !label.isEmpty() && plain(state).contains(label) &&
+                  plain(a) == (code == "right" ? QString("—") : path) &&
+                  plain(b) == (code == "left" ? QString("—") : path) &&
+                  plain(state).contains("→") == (code == "left") &&
+                  plain(state).contains("←") == (code == "right"), "three column content");
+      auto box = [](QQuickItem *i) { return i->mapRectToScene(i->boundingRect()); };
+      require(box(a).left() == box(left).left() && box(b).left() == box(rightRoot).left() &&
+                  box(a).right() <= box(state).left() && box(state).right() <= box(b).left() &&
+                  box(state).height() <= row->height() && box(b).right() <= box(view).right(),
+              "aligned comparison columns");
+    }
+    view->setProperty("currentIndex", 0);
+    frame();
+  };
+  verifyTable();
   require(has("nested/test", "metadata") && has("time", "time") &&
               has("kind", "type") && has("size", "size"),
           "metadata states");
@@ -159,6 +199,7 @@ static void run(QQuickWindow *w, QAbstractItemModel *) {
   require(has("nested/test", "bytes") && has("denied", "unknown") &&
               has("nested/loop", "unknown") && has("sparse", "equal"),
           "byte states");
+  verifyTable();
   require(w->grabWindow().save("/work/compare.png"), "save");
   for (int n = 1; n < 5; n++) {
     click("comparisonFilter" + QString::number(n));
@@ -177,6 +218,7 @@ static void run(QQuickWindow *w, QAbstractItemModel *) {
   }
   w->resize(640, 480);
   frame();
+  verifyTable();
   require(w->grabWindow().save("/work/narrow.png"), "narrow");
   click("compareBytes");
   require(model->property("phase").toInt() == 1, "running");

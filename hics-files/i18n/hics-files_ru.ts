@@ -10262,14 +10262,6 @@ Changed: %2. Errors: %3.</source>
             <translation>Сравнить папки</translation>
         </message>
         <message>
-            <source>Right</source>
-            <translation>Справа</translation>
-        </message>
-        <message>
-            <source>Left</source>
-            <translation>Слева</translation>
-        </message>
-        <message>
             <source>All</source>
             <translation>Все</translation>
         </message>
@@ -10312,6 +10304,20 @@ Changed: %2. Errors: %3.</source>
         <message>
             <source>Close</source>
             <translation>Закрыть</translation>
+        </message>
+        <message>
+            <source>Comparison result</source>
+            <translation>Результат сравнения</translation>
+        </message>
+        <message>
+            <source>Right · %1</source>
+            <extracomment>%1 is the path of the right folder being compared.</extracomment>
+            <translation>Справа · %1</translation>
+        </message>
+        <message>
+            <source>Left · %1</source>
+            <extracomment>%1 is the path of the left folder being compared.</extracomment>
+            <translation>Слева · %1</translation>
         </message>
     </context>
     <context>
