@@ -565,6 +565,7 @@ FocusScope {
         }
     }
     onActiveFocusChanged: {
+        if (!activeFocus) pointerSelection = false;
         keyboardSetRevision = null;
         if (activeFocus)
             activated();
@@ -2447,6 +2448,8 @@ FocusScope {
     }
     // Preserve a Ctrl+Space set while navigating until a new selection replaces it.
     property var keyboardSetRevision: null
+    // Input modality only affects painting. AT and key routing retain the cursor.
+    property bool pointerSelection: false
     function moveCursor(target, modifiers) {
         if (vimBlockStart >= 0) {
             if (modifiers === Qt.NoModifier && root.Window.window?.vimMode && vimBlockRevision
@@ -3156,6 +3159,7 @@ FocusScope {
             root.clearTypeAhead();
             root.cancelPendingOpen();
             root.forceActiveFocus();
+            root.pointerSelection = true;
             if (point.modifiers & Qt.ShiftModifier)
                 root.activeDirectoryModel.selectRow(root.activeDirectoryModel.count - 1,
                                                     root.selectionModifiers(point.modifiers));
@@ -3374,6 +3378,7 @@ FocusScope {
                         root.clearTypeAhead();
                         root.cancelPendingOpen();
                         root.forceActiveFocus();
+                        root.pointerSelection = true;
                     }
                     const local = item.mapFromItem(null, centroid.scenePosition.x,
                                                    centroid.scenePosition.y);
@@ -3642,6 +3647,9 @@ FocusScope {
                 === Qt.ControlModifier && host.keysFor("address", ["Ctrl+L"]).includes("Ctrl+L");
     }
     Keys.onPressed: event => {
+        if (root.pointerSelection && event.key !== Qt.Key_Shift && event.key !== Qt.Key_Control
+                && event.key !== Qt.Key_Alt && event.key !== Qt.Key_Meta)
+            root.pointerSelection = false;
         const hostWindow = root.Window.window;
         if (root.addressGesture(event)) {
             event.accepted = true;

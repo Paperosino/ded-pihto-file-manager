@@ -148,7 +148,7 @@ Rectangle {
             radius: Theme.radiusSmall
             color: row.isSelected ? Theme.primaryContainer : pointer.hovered
                                     ? Theme.surfaceContainer : "transparent"
-            border.width: row.focusedRow ? Theme.focusStrokeWidth : 0
+            border.width: row.focusedRow && !row.controller.pointerSelection ? Theme.focusStrokeWidth : 0
             border.color: Theme.focusRingColor
         }
     }
@@ -885,6 +885,7 @@ Rectangle {
         onTapped: {
             if (point.modifiers & (Qt.AltModifier | Qt.MetaModifier))
                 return;
+            row.controller.pointerSelection = true;
             if (row.hitsSelectionBox(point.position)) {
                 row.toggleSelection();
                 return;

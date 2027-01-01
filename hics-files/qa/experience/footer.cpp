@@ -9,6 +9,7 @@
 #include <QGuiApplication>
 #include <QPointer>
 #include <QQmlEngine>
+#include <QQmlProperty>
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QSignalSpy>
@@ -93,6 +94,28 @@ static void probe(QQuickWindow *w, QQmlEngine *) {
       auto *mark = row(index)->findChild<QQuickItem *>("selectionMark");
       check(mark && !mark->isVisible(), "redundant vertical mark");
     };
+    auto checkFocus = [&](int index, bool keyboard) {
+      auto *current = row(index);
+      check(current && current->property("focusedRow").toBool() &&
+                current->property("isSelected").toBool(),
+            "cursor and selection");
+      auto *highlight = current->findChild<QQuickItem *>("rowFocusSurface");
+      check(highlight && highlight->isVisible() &&
+                highlight->property("color").value<QColor>().alpha() > 0,
+            "selection fill");
+      const auto stroke = QQmlProperty::read(highlight, "border.width");
+      check(stroke.isValid() && (keyboard ? stroke.toReal() >= 2 : stroke.toReal() == 0),
+            "focus modality");
+    };
+    choose(0, Qt::NoModifier, 1);
+    checkFocus(0, false);
+    check(w->grabWindow().save("/work/mouse.png"), "mouse image");
+    QTest::keyClick(w, Qt::Key_Down);
+    frame();
+    checkFocus(1, true);
+    check(w->grabWindow().save("/work/keyboard.png"), "keyboard image");
+    choose(4, Qt::NoModifier, 16);
+    checkFocus(4, false);
     choose(1, Qt::NoModifier, 2);
     choose(5, Qt::ControlModifier, 34);
     // Ctrl toggles membership while keeping the plain click anchor at 1.
