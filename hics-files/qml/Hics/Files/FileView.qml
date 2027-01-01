@@ -1199,6 +1199,13 @@ FocusScope {
         } else
             activeDirectoryModel.cutSelectionFiles();
     }
+    function copySelectedUri() {
+        if (treeActive) {
+            if (readyTreeItem)
+                activeDirectoryModel.copyUris(readyTreeItem.selectedUris, 4);
+        } else
+            activeDirectoryModel.copySelectionUri();
+    }
     function copySelectedText(names) {
         if (treeActive) {
             if (readyTreeItem)
@@ -1362,6 +1369,14 @@ FocusScope {
                 actionId: "copyPath"
                 commands: root.contextCommands
                 text: qsTr("Copy path")
+                symbol: "link"
+                enabled: root.selectionCount > 0
+            }
+            HicsMenuItem {
+                onTriggered: root.copySelectedUri()
+                actionId: "copyUri"
+                commands: root.contextCommands
+                text: qsTr("Copy URI")
                 symbol: "link"
                 enabled: root.selectionCount > 0
             }
@@ -1871,6 +1886,15 @@ FocusScope {
                 commands: root.contextCommands
                 symbol: "link"
                 text: qsTr("Copy path")
+                enabled: root.activeDirectoryModel.selectedCount > 0 &&
+                         !root.activeDirectoryModel.busy
+            }
+            HicsMenuItem {
+                onTriggered: root.copySelectedUri()
+                actionId: "copyUri"
+                commands: root.contextCommands
+                symbol: "link"
+                text: qsTr("Copy URI")
                 enabled: root.activeDirectoryModel.selectedCount > 0 &&
                          !root.activeDirectoryModel.busy
             }

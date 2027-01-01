@@ -43,6 +43,7 @@ public:
     Q_INVOKABLE QVariantMap speechRow(int row) const;
     Q_INVOKABLE bool attachSelectionContext(FolderModelShim* owner);
     Q_INVOKABLE bool copyFilterFrom(FolderModelShim* owner);
+    Q_INVOKABLE void copySelectionUri();
     Q_INVOKABLE void copySelectionText(bool names);
     Q_INVOKABLE void copySelectionFiles();
     Q_INVOKABLE void cutSelectionFiles();
@@ -112,7 +113,7 @@ private:
         bool directory, modifiedAvailable, selected, executeBits;
     };
     QVector<CachedRow> m_rows;
-    enum class ClipboardKind { Paths, Names, Files, CutFiles };
+    enum class ClipboardKind { Paths, Names, Files, CutFiles, UriText };
     struct ClipboardJob { QVector<QString> uris; ClipboardKind kind; quint64 ticket; };
     std::optional<ClipboardJob> m_pendingClipboard;
     void queueClipboard(ClipboardKind kind);

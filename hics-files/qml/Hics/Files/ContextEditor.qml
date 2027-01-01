@@ -37,6 +37,7 @@ Dialog {
         moveTo: qsTranslate("FileView", "Move to…"),
         copyTo: qsTranslate("FileView", "Copy to…"),
         copyPath: qsTranslate("FileView", "Copy path"),
+        copyUri: qsTranslate("FileView", "Copy URI"),
         copyName: qsTranslate("FileView", "Copy name"),
         all: qsTranslate("FileView", "Select all"),
         invert: qsTranslate("FileView", "Invert selection"),

@@ -49,3 +49,24 @@ Space и окончание перехода, оба поля показываю
 polish7150/path и polish7154/path, propertiesDialog.png и quickView.png.
 Первый кадр старого просмотра мог попасть в переход. Qt offscreen software,
 1100×760, ru_RU. Проверка SFTP синтетическая, без сетевого подключения.
+
+### UX-01 · две текстовые команды
+
+На a73811ee в eng7156 путь открывал оригинал, copyUri отсутствовал.
+Добавлен отдельный тип текстовой операции FolderModelShim, команда
+copyUri в HicsFileManager и меню FileView, включая дерево, ContextLayout
+и ContextEditor. Горячая клавиша пути сохранена, новая команда без
+назначения. Текстовый буфер использует прежний лимит и очередь.
+Для удалённого адреса исключаются userinfo, query и fragment, поэтому
+подписанная ссылка может потребовать повторной авторизации. Содержимое
+самого пути не анализируется на наличие секретов.
+
+Dev 2acf39609ba843398d9fa6dde7ab66d660af88d90fdf580e174a324a7cb3a1d7,
+eng7158. bash qa/experience/footer.sh APP OUT MODE 100 для ux-address,
+context-edit и ux-path. Qt offscreen software, изолированный буфер.
+Через реестр обе команды открыли файл «Музыка 100% #1.txt» с проверкой
+содержимого. Синтетический SFTP через copyUris проверен для пути, имени
+и URI без файлового MIME. В polish7158/context-edit/restart.log после
+перезапуска присутствуют transfer/copyPath и transfer/copyUri.
+Прошли update-translations.sh --check, check-interaction-map.py --self-test,
+check-motion.py. Реальная передача через Wayland в этом прогоне не проверена.

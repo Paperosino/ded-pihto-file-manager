@@ -1321,6 +1321,10 @@ Méŕĝé ĉómƀíńéš áĺĺ ƒóĺđéŕ ṕáíŕš áńđ áđđš óńĺ
             <source>Paste into folder</source>
             <translation>Ĥíĉš Fíĺéš: Ṕášţé íńţó ƒóĺđéŕ·····</translation>
         </message>
+        <message>
+            <source>Copy URI</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóṕý ÚŔÍ··</translation>
+        </message>
     </context>
     <context>
         <name>FilterBar</name>
@@ -3457,6 +3461,10 @@ Méŕĝé ĉómƀíńéš áĺĺ ƒóĺđéŕ ṕáíŕš áńđ áđđš óńĺ
         <message>
             <source>Named selections</source>
             <translation>Ĥíĉš Fíĺéš: Ńáméđ šéĺéĉţíóńš·····</translation>
+        </message>
+        <message>
+            <source>Copy URI</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóṕý ÚŔÍ··</translation>
         </message>
     </context>
     <context>

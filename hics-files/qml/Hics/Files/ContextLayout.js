@@ -24,7 +24,7 @@ function defaults(kind) {
         if (kind === "folder")
             add("", ["pasteInto"])
         add("", ["rename", "groupSelection", "moveTo"])
-        add("transfer", ["copyTo", "newFolder", "copyPath", "copyName"])
+        add("transfer", ["copyTo", "newFolder", "copyPath", "copyUri", "copyName"])
         add("selection", ["all", "invert", "clear"])
         add("", ["trash", "deletePermanent", "properties"])
     }

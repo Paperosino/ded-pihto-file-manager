@@ -81,6 +81,8 @@ elif [[ $3 == sortkeys ]]; then
     touch -d @100 "$base/home/image.png"
     touch -d @200 "$base/home/"{a,b}.txt
     touch -d @300 "$base/home/z.txt"
+elif [[ $3 == ux-address ]]; then
+    printf sentinel >"$base/home/Музыка 100% #1.txt"
 elif [[ $3 == ux-path ]]; then
     mkdir "$base/home/Музыка"
 elif [[ $3 == ux-grid* ]]; then

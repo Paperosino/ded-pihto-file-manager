@@ -179,7 +179,7 @@ if (qgetenv("FOOTER_MODE").startsWith("context-")) {
     if (mode == 1)
       require(ids.value(0) == "openWith" && ids.value(1) == "open" &&
                   !ids.contains("copy") && ids.contains("pasteAs/cut") &&
-                  ids.contains("transfer/copyPath"),
+                  ids.contains("transfer/copyPath") && ids.contains("transfer/copyUri"),
               "file");
     if (mode == 2)
       require(ids.contains("pasteInto") && !ids.contains("cut") &&

@@ -1321,6 +1321,10 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
             <source>Paste into folder</source>
             <translation>Вставить в папку</translation>
         </message>
+        <message>
+            <source>Copy URI</source>
+            <translation>Скопировать URI</translation>
+        </message>
     </context>
     <context>
         <name>FilterBar</name>
@@ -3457,6 +3461,10 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
         <message>
             <source>Named selections</source>
             <translation>Именованные выделения</translation>
+        </message>
+        <message>
+            <source>Copy URI</source>
+            <translation>Скопировать URI</translation>
         </message>
     </context>
     <context>

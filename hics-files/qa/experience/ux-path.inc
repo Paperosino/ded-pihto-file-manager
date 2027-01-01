@@ -51,3 +51,41 @@ if (qgetenv("FOOTER_MODE") == "ux-path") {
   qApp->quit();
   return;
 }
+if (qgetenv("FOOTER_MODE") == "ux-address") {
+  auto *registry = w->findChild<QObject *>("actionRegistry");
+  auto *model = w->findChild<QObject *>("folderModel");
+  auto *clipboard = QGuiApplication::clipboard();
+  check(model && QTest::qWaitFor([&] { return model->property("count").toInt() == 1 && !model->property("busy").toBool(); }), "loaded");
+  frame();
+  QTest::keyClick(w, Qt::Key_A, Qt::ControlModifier);
+  check(registry && model && QTest::qWaitFor([&] {
+    return model->property("selectedCount").toInt() == 1;
+  }), "select music");
+  const QString path = "/work/home/Музыка 100% #1.txt";
+  for (auto action : {"copyPath", "copyUri"}) {
+    QVariant ok;
+    check(QMetaObject::invokeMethod(registry, "dispatch", Q_RETURN_ARG(QVariant, ok),
+                                    Q_ARG(QVariant, QVariant(action))) && ok.toBool(), action);
+    const bool uri = QString(action) == "copyUri";
+    check(QTest::qWaitFor([&] {
+      return !model->property("clipboardBusy").toBool() &&
+             clipboard->text() == (uri ? QUrl::fromLocalFile(path).toString(QUrl::FullyEncoded) : path);
+    }), "clipboard address");
+    QFile original(uri ? QUrl(clipboard->text()).toLocalFile() : clipboard->text());
+    check(original.open(QIODevice::ReadOnly) && original.readAll() == "sentinel", "same object");
+    fprintf(stderr, "opened original via %s\n", action);
+  }
+  const QStringList remote{"sftp://reader:password@example.org/path?token=private#secret"};
+  for (int kind : {0, 1, 4}) {
+    check(QMetaObject::invokeMethod(model, "copyUris", Q_ARG(QStringList, remote),
+                                    Q_ARG(int, kind)), "provider selection");
+    check(QTest::qWaitFor([&] {
+      return !model->property("clipboardBusy").toBool() &&
+             clipboard->text() == (kind == 1 ? "path" : "sftp://example.org/path") &&
+             !clipboard->mimeData()->hasUrls();
+    }), "remote plain text excludes secrets");
+  }
+  fprintf(stderr, "PASS footer ux-address\n");
+  qApp->quit();
+  return;
+}

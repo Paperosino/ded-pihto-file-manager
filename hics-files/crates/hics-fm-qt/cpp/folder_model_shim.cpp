@@ -281,11 +281,12 @@ bool FolderModelShim::attachSelectionContext(FolderModelShim* owner) {
 void FolderModelShim::copySelectionText(bool names) {
     queueClipboard(names ? ClipboardKind::Names : ClipboardKind::Paths);
 }
+void FolderModelShim::copySelectionUri() { queueClipboard(ClipboardKind::UriText); }
 void FolderModelShim::copySelectionFiles() { queueClipboard(ClipboardKind::Files); }
 void FolderModelShim::cutSelectionFiles() { queueClipboard(ClipboardKind::CutFiles); }
 void FolderModelShim::copyUris(const QStringList& uris, int kind) {
-    if (kind < 0 || kind > 3) return;
-    queueClipboardSnapshot(uris, kind == 3 ? ClipboardKind::CutFiles : kind == 2 ? ClipboardKind::Files : kind == 1 ? ClipboardKind::Names : ClipboardKind::Paths);
+    if (kind < 0 || kind > 4) return;
+    queueClipboardSnapshot(uris, kind == 4 ? ClipboardKind::UriText : kind == 3 ? ClipboardKind::CutFiles : kind == 2 ? ClipboardKind::Files : kind == 1 ? ClipboardKind::Names : ClipboardKind::Paths);
 }
 void FolderModelShim::queueClipboard(ClipboardKind kind) {
     QVector<QString> uris;
@@ -344,12 +345,25 @@ void FolderModelShim::startClipboard(ClipboardJob job) {
     m_clipboardCopyCount = job.kind == ClipboardKind::Files ? static_cast<int>(job.uris.size()) : 0;
     if (job.kind != ClipboardKind::Files && job.kind != ClipboardKind::CutFiles) {
         const bool names = job.kind == ClipboardKind::Names;
-        m_clipboard.setFuture(QtConcurrent::run([snapshot = std::move(job.uris), names] {
+        const bool addresses = job.kind == ClipboardKind::UriText;
+        m_clipboard.setFuture(QtConcurrent::run([snapshot = std::move(job.uris), names, addresses] {
             QStringList lines;
             for (const auto& uri : snapshot) {
-                // Only canonical local files have a native path. Keep provider
-                // addresses encoded, including escaped delimiters and fragments.
-                if (!names && !uri.startsWith(QStringLiteral("file:///"))) {
+                // Do not export credentials, signed queries or fragments as text.
+                if (!uri.startsWith(QStringLiteral("file:///"))) {
+                    const QUrl remote(uri, QUrl::StrictMode);
+                    if (!remote.isValid() || remote.scheme().isEmpty() ||
+                        (remote.host().isEmpty() && !remote.path().startsWith(u'/'))) {
+                        lines.append(QStringLiteral("…"));
+                    } else if (names) {
+                        lines.append(remote.fileName(QUrl::FullyDecoded));
+                    } else {
+                        lines.append(remote.toString(QUrl::RemoveUserInfo | QUrl::RemoveQuery
+                                                     | QUrl::RemoveFragment | QUrl::FullyEncoded));
+                    }
+                    continue;
+                }
+                if (addresses) {
                     lines.append(uri);
                     continue;
                 }

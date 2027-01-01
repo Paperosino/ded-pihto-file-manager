@@ -1879,6 +1879,9 @@ ApplicationWindow {
                                     actionId: "copyPath"
                                 }
                                 ApplicationCommand {
+                                    actionId: "copyUri"
+                                }
+                                ApplicationCommand {
                                     actionId: "properties"
                                 }
                             }
@@ -9533,7 +9536,8 @@ ApplicationWindow {
                 => activeFileView.cutSelectedFiles()), action("copyPath", qsTr("Copy path"), "link",
                                                               ["Ctrl+Shift+C"], needsSelection, ()
                                                               => activeFileView.copySelectedText(
-                                                                     false)), action("copyName",
+                                                                     false)), action("copyUri", qsTr("Copy URI"), "link", [],
+                        needsSelection, () => activeFileView.copySelectedUri()), action("copyName",
                                                                                      qsTr("Copy name"),
                                                                                      "text_fields",
                                                                                      ["Ctrl+Alt+C"],
