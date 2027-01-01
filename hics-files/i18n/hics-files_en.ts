@@ -1072,6 +1072,10 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
             <translation>Send to…</translation>
         </message>
         <message>
+            <source>Show all columns with horizontal scrolling</source>
+            <translation>Show all columns with horizontal scrolling</translation>
+        </message>
+        <message>
             <source>New folder</source>
             <translation>New folder</translation>
         </message>

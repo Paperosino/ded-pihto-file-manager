@@ -42,14 +42,12 @@ Item {
     property int nameWidth: 512
     /// Width of the separate empty icon slot, matching every row (REQ-VIEW-031).
     property int iconWidth: 0
-    /// The default for each column, supplied by the view that also gives it to the rows.
+    // FileView resolves user overrides and available space for both cells and headings.
+    // Zero hides a column temporarily without changing the saved widths.
     property var columnDefaults: [90, 140, 150]
-    // Kept as plain per-column bindings rather than one indexed helper: a function call in a
-    // binding that runs before `columnDefaults` arrives evaluates to `undefined`, and QML
-    // would quietly turn that into an int warning instead of the column's default.
-    readonly property int sizeWidth: widths[1] > 0 ? widths[1] : (columnDefaults[0] || 90)
-    readonly property int modifiedWidth: widths[2] > 0 ? widths[2] : (columnDefaults[1] || 140)
-    readonly property int typeWidth: widths[3] > 0 ? widths[3] : (columnDefaults[2] || 150)
+    readonly property int sizeWidth: columnDefaults[0]
+    readonly property int modifiedWidth: columnDefaults[1]
+    readonly property int typeWidth: columnDefaults[2]
     /// The controller's arrow keys and the view's rows both read this for alignment.
     readonly property bool showColumns: true
     signal columnWidthsChanged(var widths)
@@ -178,6 +176,7 @@ Item {
             }
             Item {
                 id: sizeSlot
+                visible: width > 0
                 readonly property Item preceding: propertySlot.visible ? propertySlot : nameSlot
                 objectName: "headerSizeSlot"
                 x: parent.rtl ? preceding.x - parent.gap - width : preceding.x + preceding.width
@@ -204,6 +203,7 @@ Item {
             }
             Item {
                 id: modifiedSlot
+                visible: width > 0
                 objectName: "headerModifiedSlot"
                 x: parent.rtl ? sizeSlot.x - header.handleWidth - width : sizeSlot.x
                                 + sizeSlot.width + header.handleWidth
@@ -229,6 +229,7 @@ Item {
             }
             Item {
                 id: typeSlot
+                visible: width > 0
                 objectName: "headerTypeSlot"
                 x: parent.rtl ? modifiedSlot.x - parent.gap - width : modifiedSlot.x
                                 + modifiedSlot.width + parent.gap
@@ -280,6 +281,7 @@ Item {
         }
         component ColumnGrip: Item {
             id: grip
+            visible: cell.visible && cell.width > 0
             required property int column
             required property Item cell
             required property string title

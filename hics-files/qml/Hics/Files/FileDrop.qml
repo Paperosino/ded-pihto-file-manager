@@ -423,10 +423,19 @@ DropArea {
             id: dropText
             width: parent.width - Theme.spaceXL
             anchors.centerIn: parent
-            text: target.effectLabel
+            textFormat: Text.PlainText
+            maximumLineCount: 4
+            elide: Text.ElideMiddle
+            text: {
+                if (!target.ownerView?.splitPane || target.reason || target.pending || !target.destination)
+                    return target.effectLabel;
+                const center = target.mapToItem(target.host.contentItem, target.width / 2, 0);
+                const direction = center.x < target.host.width / 2 ? "←" : "→";
+                return target.effectLabel + "  " + direction + "\n" + Format.displayLocation(target.destination);
+            }
             color: target.reason ? Theme.onErrorContainer : Theme.onPrimaryContainer
             font.family: Theme.fontFamily
-            wrapMode: Text.Wrap
+            wrapMode: Text.WrapAtWordBoundaryOrAnywhere
             horizontalAlignment: Text.AlignHCenter
         }
     }

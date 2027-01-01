@@ -223,11 +223,40 @@ FocusScope {
     readonly property bool compactColumns: width < Theme.scaled(660)
     readonly property int nameColumnWidth: columnWidths[0] > 0 ? columnWidths[0] : (compactColumns
                                                                                     ? 144 : 156)
-    readonly property int sizeColumnWidth: columnWidths[1] > 0 ? columnWidths[1] : (compactColumns
-                                                                                    ? 72 : 90)
-    readonly property int modifiedColumnWidth: columnWidths[2] > 0 ? columnWidths[2] : (
-                                                                         compactColumns ? 108 : 140)
-    readonly property int typeColumnWidth: columnWidths[3] > 0 ? columnWidths[3] : Math.max(
+    property bool splitPane: false
+    readonly property bool adaptiveTable: splitPane && mode === "list" && !providerActive
+                                          && !fullTable.checked
+    FontMetrics {
+        id: headingMetrics
+        font.pixelSize: Theme.fontNormal
+    }
+    // Budget the whole column, including the sort mark and the resize handle.
+    function headingWidth(title: string): int {
+        return Math.ceil(headingMetrics.advanceWidth(title)) + Theme.scaled(32);
+    }
+    readonly property int sizePreferred: columnWidths[1] || (compactColumns ? 72 : 90)
+    readonly property int modifiedPreferred: columnWidths[2] || (compactColumns ? 108 : 140)
+    readonly property real splitBase: rowIconWidth + columnGap + 2 * Theme.rowInset + Theme.scaled(16)
+    readonly property real availableColumns: width - splitBase - Math.max(Theme.scaled(176),
+                                                headingWidth(qsTranslate("ListHeader", "Name")))
+    readonly property real sizeBudget: Math.max(sizePreferred, headingWidth(qsTranslate("ListHeader", "Size")),
+                                                headingWidth(qsTranslate("ListHeader", "On disk")))
+    readonly property real dateBudget: Math.max(modifiedPreferred, headingWidth(qsTranslate("ListHeader", "Modified")))
+    readonly property real typeBudget: Math.max(columnWidths[3] || Theme.scaled(110),
+                                                headingWidth(qsTranslate("ListHeader", "Type")))
+    readonly property real throughSize: sizeBudget + columnGap
+    readonly property real throughDate: throughSize + resizeGap + dateBudget
+    readonly property real throughType: throughDate + columnGap + typeBudget
+    readonly property real extraRoom: availableColumns - throughType
+    readonly property int propertyPreferred: propertyId ? Theme.scaled(propertyNumeric ? 128 : 195) : 0
+    readonly property real afterProperty: extraRoom - (propertyWidth ? propertyWidth + columnGap : 0)
+    readonly property real afterOwner: afterProperty - (ownerWidth ? ownerWidth + columnGap : 0)
+    readonly property int sizeColumnWidth: !adaptiveTable ? sizePreferred : availableColumns >= throughSize ? sizeBudget : 0
+    readonly property int modifiedColumnWidth: !adaptiveTable ? modifiedPreferred : availableColumns >= throughDate ? dateBudget : 0
+    readonly property real splitFixed: splitBase + (typeColumnWidth ? throughType
+                                              : modifiedColumnWidth ? throughDate : sizeColumnWidth ? throughSize : 0)
+                                       + extraRoom - afterOwner + (targetWidth ? targetWidth + columnGap : 0)
+    readonly property int typeColumnWidth: adaptiveTable ? (availableColumns >= throughType ? typeBudget : 0) : columnWidths[3] > 0 ? columnWidths[3] : Math.max(
                                                                      Theme.scaled(64), Math.min(150,
                                                                                                 Math.floor(
                                                                                                     width - otherColumnsWidth
@@ -336,14 +365,14 @@ FocusScope {
                                                   /^field:/, "")
     readonly property bool propertyNumeric: !!propertyId && !!activeDirectoryModel
                                             && activeDirectoryModel.propertyClass(propertyId) === 1
-    readonly property int propertyWidth: propertyId ? Theme.scaled(propertyNumeric ? 128 : 195) : 0
+    readonly property int propertyWidth: !adaptiveTable || extraRoom >= propertyPreferred + columnGap ? propertyPreferred : 0
     property int detailMask: 0
     readonly property bool showOwners: (detailMask & 1) !== 0
     readonly property bool showTargets: (detailMask & 2) !== 0
     property int detailRevision: 0
-    readonly property int ownerWidth: showOwners ? 156 : 0
-    readonly property int targetWidth: showTargets ? 260 : 0
-    readonly property real fixedColumnsWidth: providerActive ? rowIconWidth + columnGap + 2
+    readonly property int ownerWidth: showOwners && (!adaptiveTable || afterProperty >= 156 + columnGap) ? 156 : 0
+    readonly property int targetWidth: showTargets && (!adaptiveTable || afterOwner >= 260 + columnGap) ? 260 : 0
+    readonly property real fixedColumnsWidth: adaptiveTable ? splitFixed : providerActive ? rowIconWidth + columnGap + 2
                                                                * Theme.rowInset + (
                                                                    providerColumns.length - 1) * (
                                                                    providerWidth + columnGap) :
@@ -355,7 +384,7 @@ FocusScope {
                                               * columnGap + resizeGap + 2 * Theme.rowInset
     // Distribute the extra space once. Independent RowLayouts can otherwise
     // allocate different slack to a label and its header while resizing.
-    readonly property real detailsNameWidth: !providerActive && columnWidths[0] > 0
+    readonly property real detailsNameWidth: adaptiveTable ? Math.max(0, Math.floor(width - splitFixed)) : !providerActive && columnWidths[0] > 0
                                              ? nameColumnWidth : Math.max(nameColumnWidth, Math.floor(width
                                                                                   - fixedColumnsWidth))
     readonly property real detailsContentWidth: Math.max(width, detailsNameWidth + fixedColumnsWidth)
@@ -898,8 +927,8 @@ FocusScope {
     /// of committing the band (REQ-SEL-037).
     property bool bandCancelled: false
     /// Height reserved for the Details header.
-    readonly property real headerOffset: mode === "list" && listHeader ? listHeader.height
-                                                                         + groupStrip.height : 0
+    readonly property real headerOffset: paneHeading.height + (mode === "list" && listHeader ? listHeader.height
+                                                                         + groupStrip.height : 0)
     function beginBand(startX, startY, modifiers) {
         vimBlockStart = -1;
         const viewport = loader.item;
@@ -2742,6 +2771,42 @@ FocusScope {
             color: Theme.surface
             z: -2
         }
+        Rectangle {
+            id: paneHeading
+            objectName: "paneHeading"
+            width: parent.width
+            height: root.splitPane ? fullTable.implicitHeight : 0
+            visible: root.splitPane
+            color: root.paneActive ? Theme.primaryContainer : Theme.surface
+            Label {
+                objectName: "panePath"
+                anchors.left: parent.left
+                anchors.leftMargin: Theme.rowInset
+                anchors.right: fullTable.left
+                height: parent.height
+                verticalAlignment: Text.AlignVCenter
+                text: Format.displayLocation(root.activeLocation)
+                textFormat: Text.PlainText
+                elide: Text.ElideMiddle
+                font.pixelSize: Theme.fontNormal
+                font.bold: root.paneActive
+                color: root.paneActive ? Theme.onPrimaryContainer : Theme.onSurface
+                TapHandler {
+                    onTapped: root.focusContent()
+                }
+            }
+            ToolbarButton {
+                id: fullTable
+                objectName: "fullSplitTable"
+                anchors.right: parent.right
+                visible: root.mode === "list" && !root.providerActive
+                width: visible ? implicitWidth : 0
+                symbol: "view_column"
+                checkable: true
+                toolTipText: qsTr("Show all columns with horizontal scrolling")
+                Accessible.name: toolTipText
+            }
+        }
         // The list view carries a column header (REQ-VIEW-032); the icon grid has none.
         ListHeader {
             id: listHeader
@@ -2760,10 +2825,14 @@ FocusScope {
             }
             paneFrameRadius: root.paneFrameRadius
             objectName: "listHeaderHost"
+            anchors.topMargin: paneHeading.height
             anchors.top: parent.top
             anchors.left: parent.left
             anchors.right: parent.right
-            visible: root.mode === "list"
+            // In a short name-only pane the redundant heading can consume the last row.
+            visible: root.mode === "list" && !(root.adaptiveTable && !root.sizeColumnWidth
+                     && root.height < paneHeading.height + implicitHeight + Theme.scaled(60))
+            height: visible ? implicitHeight : 0
             directoryModel: root.directoryModel
             // One source of truth for column widths: the header and the rows both read
             // `root.columnWidths`, so a resize moves them together instead of leaving the
@@ -3049,6 +3118,8 @@ FocusScope {
         Label {
             objectName: "dropMimeLabel"
             visible: root.directoryModel && root.directoryModel.dropMime.length > 0
+                     && (!root.splitPane || parent.height >= root.headerOffset + Theme.scaled(60)
+                         + implicitHeight + 2 * Theme.spaceM)
             text: root.directoryModel ? root.directoryModel.dropMime : ""
             color: Theme.onPrimaryContainer
             font.family: Theme.fontFamily

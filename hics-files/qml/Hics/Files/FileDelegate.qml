@@ -365,7 +365,7 @@ Rectangle {
         }
         Label {
             id: sizeCell
-            visible: !row.controller.providerActive
+            visible: !row.controller.providerActive && width > 0
             readonly property Item preceding: propertySlot.visible ? propertySlot : nameColumn
             objectName: "fileSize"
             // REQ-A11Y-012: the size is repeated in the row description; the column itself
@@ -389,7 +389,7 @@ Rectangle {
         // properties dialog uses.
         Label {
             id: timeCell
-            visible: !row.controller.providerActive
+            visible: !row.controller.providerActive && width > 0
             objectName: "fileModified"
             // REQ-A11Y-012: the date is repeated in the row description.
             Accessible.ignored: true
@@ -418,7 +418,7 @@ Rectangle {
         // The same width as the header's Type cell, so the column reads as one.
         Label {
             id: typeSlot
-            visible: !row.controller.providerActive
+            visible: !row.controller.providerActive && width > 0
             objectName: "fileType"
             // REQ-A11Y-012: the type is repeated in the row description.
             Accessible.ignored: true

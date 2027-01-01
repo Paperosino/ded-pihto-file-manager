@@ -1084,6 +1084,10 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
             <translation>Отправить…</translation>
         </message>
         <message>
+            <source>Show all columns with horizontal scrolling</source>
+            <translation>Все столбцы с горизонтальной прокруткой</translation>
+        </message>
+        <message>
             <source>New folder</source>
             <translation>Новая папка</translation>
         </message>

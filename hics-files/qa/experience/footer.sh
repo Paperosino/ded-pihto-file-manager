@@ -56,6 +56,12 @@ MANIFEST
     printf invalid >"$plugins/invalid/plugin.sig"
     printf "Plain text sample A.\n" >"$base/home/A \"name\".txt"
     printf "Plain text sample B.\n" >"$base/home/B two.txt"
+elif [[ $3 == ux-split* ]]; then
+    for side in Incoming Archive; do
+        folder="$base/home/Long project name 2026/$side"
+        mkdir -p "$folder"
+        printf data > "$folder/Отчёт-январь-2026-$side.pdf"
+    done
 elif [[ $3 == pair ]]; then
     for side in home right; do mkdir -p "$base/$side/same/100% A" "$base/$side/return"; done
     mkdir -p "$base/home/missing/leaf" "$base/home/blocked" "$base/home/skip" "$base/outside"

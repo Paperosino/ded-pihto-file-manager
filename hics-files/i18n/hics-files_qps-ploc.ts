@@ -1084,6 +1084,10 @@ Méŕĝé ĉómƀíńéš áĺĺ ƒóĺđéŕ ṕáíŕš áńđ áđđš óńĺ
             <translation>Ĥíĉš Fíĺéš: Šéńđ ţó…··</translation>
         </message>
         <message>
+            <source>Show all columns with horizontal scrolling</source>
+            <translation>Ĥíĉš Fíĺéš: Šĥóŵ áĺĺ ĉóĺúmńš ŵíţĥ ĥóŕížóńţáĺ šĉŕóĺĺíńĝ··············</translation>
+        </message>
+        <message>
             <source>New folder</source>
             <translation>Ĥíĉš Fíĺéš: Ńéŵ ƒóĺđéŕ···</translation>
         </message>

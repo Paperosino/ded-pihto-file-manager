@@ -55,7 +55,8 @@ ApplicationWindow {
     readonly property var refreshKeys: ["F5", "Ctrl+R"]
     // REQ-KBD-040: a non-F-key alternative exists for every F-key action.
     readonly property var fullscreenKeys: ["F11", "Ctrl+Shift+F11", "Ctrl+Shift+U"]
-    readonly property bool narrowPlaces: width < 700
+    readonly property bool narrowPlaces: width < 700 || (splitOpen
+                                          && width < Theme.scaled(1120 + placesDivider.preferredBase))
     // Logical key codes shared with FileView (REQ-KBD-005); the view reads them from
     // the window so the palette registry and direct handlers own the same action code.
     readonly property int contextMenuKey: Qt.Key_Menu
@@ -4115,6 +4116,7 @@ ApplicationWindow {
         id: sidePreview
         property bool shown: false
         readonly property bool below: window.width < Theme.scaled(window.splitOpen ? 1250 : 980)
+                                      && !(window.splitOpen && window.height < Theme.scaled(720))
         function focusPanel() {
             const panel = below ? previewBelow.item : previewRight.item;
             if (panel)
@@ -4129,6 +4131,7 @@ ApplicationWindow {
         id: sidePreviewComponent
         FocusScope {
             id: side
+            readonly property bool shortPanel: height < Theme.scaled(148)
             readonly property var pane: window.activeFileView
             readonly property var model: window.activeFolder
             readonly property int row: window.speechIndex
@@ -4222,15 +4225,15 @@ ApplicationWindow {
             }
             Rectangle {
                 anchors.fill: parent
-                anchors.margins: Theme.spaceS
+                anchors.margins: side.shortPanel ? Theme.spaceXS : Theme.spaceS
                 radius: Theme.radiusLarge
                 color: Theme.mSurfaceContainer
                 border.width: side.activeFocus ? 2 : 1
                 border.color: side.activeFocus ? Theme.focusRingColor : Theme.mOutlineVariant
                 ColumnLayout {
                     anchors.fill: parent
-                    anchors.margins: Theme.spaceM
-                    spacing: Theme.spaceS
+                    anchors.margins: side.shortPanel ? Theme.spaceXS : Theme.spaceM
+                    spacing: side.shortPanel ? 0 : Theme.spaceS
                     RowLayout {
                         Layout.fillWidth: true
                         Label {
@@ -4284,6 +4287,8 @@ ApplicationWindow {
                         Label {
                             anchors.centerIn: parent
                             width: parent.width
+                            maximumLineCount: Math.max(1, Math.floor(parent.height / Theme.scaled(20)))
+                            elide: Text.ElideRight
                             visible: !scroll.visible && (!picture.visible || picture.status
                                                          !== Image.Ready)
                             text: !side.uri ? qsTranslate("GalleryView",
@@ -6885,6 +6890,7 @@ ApplicationWindow {
                 }
                 paneActive: !window.secondaryActive
                 externalInputRevision: window.inputIntentRevision
+                splitPane: window.splitOpen
                 paneFrameRadius: window.splitOpen ? Theme.radiusMedium : 0
                 objectName: "folderView"
                 visible: window.splitOpen || !window.secondaryActive
@@ -6901,15 +6907,6 @@ ApplicationWindow {
                               !activeDirectoryModel.busy && !activeDirectoryModel.trashing
                 pasteReadPending: window.pasteView === view
                 focus: true
-                Rectangle {
-                    anchors.fill: parent
-                    color: "transparent"
-                    border.color: Theme.primary
-                    border.width: window.splitOpen && !window.secondaryActive
-                                  ? Theme.focusStrokeWidth : 0
-                    radius: Theme.radiusMedium
-                    z: 10
-                }
             }
             MouseArea {
                 id: panelDivider
@@ -7040,6 +7037,7 @@ ApplicationWindow {
                         softwareDirectRendering: true
                         paneActive: window.secondaryActive
                         externalInputRevision: window.inputIntentRevision
+                        splitPane: window.splitOpen
                         paneFrameRadius: window.splitOpen ? Theme.radiusMedium : 0
                         visible: secondaryLoader.visible
                         enabled: visible
@@ -7053,15 +7051,6 @@ ApplicationWindow {
                         pasteEnabled: writableLocation && window.canPasteFiles &&
                                       !activeDirectoryModel.busy && !activeDirectoryModel.trashing
                         pasteReadPending: window.pasteView === secondaryView
-                        Rectangle {
-                            anchors.fill: parent
-                            color: "transparent"
-                            border.color: Theme.primary
-                            border.width: window.splitOpen && window.secondaryActive
-                                          ? Theme.focusStrokeWidth : 0
-                            radius: Theme.radiusMedium
-                            z: 10
-                        }
                     }
                     Connections {
                         function onMoveCommitted(directory, receipt) {

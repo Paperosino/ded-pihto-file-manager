@@ -5,6 +5,7 @@
 #include <QAccessible>
 #include <QProcess>
 #include <QMimeData>
+#include <QDragEnterEvent>
 #include <QIcon>
 #include <QPalette>
 #include <sys/statvfs.h>
@@ -64,6 +65,7 @@ static void probe(QQuickWindow *w, QQmlEngine *) {
     frame();
     check(label->property("contentHeight").toDouble() > 17, "large text");
   }
+#include "ux-split.inc"
 #include "ux-copy.inc"
 #include "ux-path.inc"
 #include "ux-grid.inc"
