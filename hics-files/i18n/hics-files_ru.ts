@@ -12432,4 +12432,15 @@ Existing   %2</source>
             <translation>Изменений нет.</translation>
         </message>
     </context>
+    <context>
+        <name>DeletionNames</name>
+        <message>
+            <source>Hide names</source>
+            <translation>Скрыть имена</translation>
+        </message>
+        <message>
+            <source>Show names</source>
+            <translation>Показать имена</translation>
+        </message>
+    </context>
 </TS>

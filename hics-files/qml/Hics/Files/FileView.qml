@@ -1111,11 +1111,11 @@ FocusScope {
     }
     Dialog {
         id: trashAll
-        objectName: "trashAllConfirmation"
         property var owner: null
         property string snapshot: ""
         property string directory: ""
         property string revision: ""
+        property var names: []
         property int total: 0
         readonly property string prompt: qsTranslate("HicsFileManager", "Selected: %1 of %Ln", "",
                                                      total).arg(Format.number(total))
@@ -1128,6 +1128,8 @@ FocusScope {
             revision = model.selectionRevision;
             total = model.selectedCount;
             snapshot = sources;
+            names = JSON.parse(model.sourceNamesJson(sources) || "[]");
+            details.expanded = false;
             open();
         }
         function current() {
@@ -1136,10 +1138,11 @@ FocusScope {
                     && owner.location === directory && owner.selectionRevision === revision
                     && owner.count === total && owner.selectedCount === total;
         }
+        objectName: "trashAllConfirmation"
         parent: Overlay.overlay
         anchors.centerIn: parent
-        width: Math.min(480, parent ? parent.width - 32 : 480)
-        padding: Theme.space2XL
+        width: Math.min(560, parent ? parent.width - 32 : 560)
+        padding: Theme.dialogInset
         modal: true
         focus: true
         closePolicy: Popup.CloseOnEscape
@@ -1150,8 +1153,18 @@ FocusScope {
         }
         onClosed: {
             owner = null;
+            names = [];
             snapshot = "";
             root.forceActiveFocus();
+        }
+        header: Label {
+            objectName: "trashAllHeading"
+            text: trashAll.title
+            font.pixelSize: Theme.fontLarge
+            font.bold: true
+            color: Theme.mOnSurface
+            padding: Theme.dialogInset
+            bottomPadding: Theme.spaceM
         }
         contentItem: Column {
             spacing: Theme.spaceM
@@ -1162,7 +1175,18 @@ FocusScope {
                 textFormat: Text.PlainText
                 wrapMode: Text.Wrap
             }
-            Row {
+            DeletionNames {
+                id: details
+                width: parent.width
+                names: trashAll.names
+                visible: names.length > 0
+                prefix: "trashAll"
+                availableHeight: trashAll.parent?.height ?? 0
+            }
+            Flow {
+                width: parent.width
+                layoutDirection: Qt.application.layoutDirection
+
                 spacing: Theme.spaceS
                 ToolbarButton {
                     id: cancelTrash
@@ -1174,6 +1198,7 @@ FocusScope {
                 }
                 ToolbarButton {
                     objectName: "confirmTrashAll"
+                    highlighted: true
                     text: qsTr("Move to trash")
                     enabled: trashAll.current()
                     onClicked: {
@@ -1190,7 +1215,7 @@ FocusScope {
         background: Rectangle {
             color: Theme.surfaceContainerHigh
             radius: Theme.blobLargeRadius
-            border.width: 1
+            border.width: Theme.highContrast ? 1 : 0
             border.color: Theme.outline
         }
     }

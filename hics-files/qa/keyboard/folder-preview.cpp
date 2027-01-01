@@ -30,6 +30,7 @@ static void trashAll(QQuickWindow *window, QAbstractItemModel *model) {
   require(component.isReady(), "compile view");
   auto *view = qobject_cast<QQuickItem *>(component.createWithInitialProperties(
       {{"directoryModel", QVariant::fromValue(model)},
+       {"motionStage", original->property("motionStage")},
        {"parent", QVariant::fromValue(window->contentItem())}},
       qmlContext(original)));
   require(view, "create view");
@@ -103,6 +104,7 @@ static void probe(QQuickWindow *window, QAbstractItemModel *model) {
   require(component.isReady(), "compile");
   auto *popup = component.createWithInitialProperties(
       {{"parent", built->property("parent")},
+       {"motionStage", built->property("motionStage")},
        {"returnFocusItem", QVariant::fromValue(view)}},
       qmlContext(built));
   require(popup, "create");

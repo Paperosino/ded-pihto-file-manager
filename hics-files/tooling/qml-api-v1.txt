@@ -26,6 +26,7 @@ Hics.Files 1.0 CopyJob rust
 Hics.Files 1.0 CopyReportDialog qml
 Hics.Files 1.0 CrashReportsDialog qml
 Hics.Files 1.0 DesktopRouter qml
+Hics.Files 1.0 DeletionNames qml
 Hics.Files 1.0 DestinationPicker qml
 Hics.Files 1.0 DetailColumns rust
 Hics.Files 1.0 DurationText qml

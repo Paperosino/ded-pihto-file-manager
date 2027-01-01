@@ -35,6 +35,7 @@ Dialog {
     }
     signal confirmed(string sourcesJson)
     onOpened: {
+        details.expanded = count > 5;
         cancelButton.forceActiveFocus();
     }
     onClosed: if (returnFocusItem)
@@ -44,7 +45,7 @@ Dialog {
     parent: Overlay.overlay
     anchors.centerIn: parent
     width: Math.min(560, parent ? parent.width - 32 : 560)
-    padding: Theme.space2XL
+    padding: Theme.dialogInset
     modal: true
     closePolicy: Popup.CloseOnEscape
 
@@ -52,14 +53,16 @@ Dialog {
     background: Rectangle {
         color: Theme.surfaceContainerHigh
         radius: Theme.blobLargeRadius
-        border.width: 1
+        border.width: Theme.highContrast ? 1 : 0
         border.color: Theme.error
     }
     header: Label {
+        objectName: "permanentDeleteHeading"
         text: qsTr("Delete permanently?")
+        font.bold: true
         font.pixelSize: Theme.fontLarge
         color: Theme.mOnSurface
-        padding: Theme.space2XL
+        padding: Theme.dialogInset
         bottomPadding: Theme.spaceM
     }
     contentItem: ColumnLayout {
@@ -89,7 +92,7 @@ Dialog {
             textFormat: Text.PlainText
             Layout.fillWidth: true
             //: %n is the number of objects; %1 is the list of their names.
-            text: dialog.summary.length ? qsTr("To be deleted: %n — %1", "", dialog.count).arg(
+            text: !details.expanded && dialog.summary.length ? qsTr("To be deleted: %n — %1", "", dialog.count).arg(
                                               dialog.summary) :
                                           //: The numerus argument counts entries in this operation or view. Use the plural forms of the target language.
                                           qsTr("To be deleted: %n", "", dialog.count)
@@ -98,43 +101,22 @@ Dialog {
             maximumLineCount: 6
             elide: Text.ElideRight
         }
-        ListView {
-            id: allNames
-            objectName: "permanentDeleteNames"
-            visible: dialog.count > 5 || summaryLabel.truncated
+        DeletionNames {
+            id: details
+            onNamesChanged: expanded = names.length > 5
             Layout.fillWidth: true
-            Layout.preferredHeight: Math.min(Theme.scaled(180), Math.max(Theme.scaled(64),
-                                                                         dialog.parent.height
-                                                                         * 0.2))
-            clip: true
-            activeFocusOnTab: visible
-            model: visible ? dialog.names : []
-            ScrollBar.vertical: ScrollBar {}
-            delegate: Label {
-                required property string modelData
-                width: allNames.width - Theme.space2XL
-                padding: Theme.spaceS
-                text: Format.displayName(modelData)
-                textFormat: Text.PlainText
-                wrapMode: Text.WrapAnywhere
-                color: Theme.mOnSurface
-                background: Rectangle {
-                    radius: Theme.medium
-                    color: parent.ListView.isCurrentItem && allNames.activeFocus
-                           ? Theme.primaryContainer : Theme.surfaceContainerHigh
-                    // REQ-A11Y-037: the focus stop keeps a visible >= 2 px ring.
-                    border.width: parent.ListView.isCurrentItem && allNames.activeFocus
-                                  ? Theme.focusStrokeWidth : 0
-                    border.color: Theme.focusRingColor
-                }
-            }
+            visible: dialog.count > 1 || summaryLabel.truncated || expanded
+            names: dialog.names
+            prefix: "permanentDelete"
+            availableHeight: dialog.parent?.height ?? 0
         }
     }
     footer: Item {
-        implicitHeight: Theme.scaled(72)
+        implicitHeight: actions.implicitHeight + Theme.dialogInset + Theme.spaceS
         RowLayout {
+            id: actions
             anchors.fill: parent
-            anchors.margins: Theme.space2XL
+            anchors.margins: Theme.dialogInset
             anchors.topMargin: Theme.spaceS
             spacing: Theme.spaceS
             Item {
@@ -155,6 +137,7 @@ Dialog {
                 }
                 objectName: "permanentDeleteConfirm"
                 destructive: true
+                highlighted: true
                 text: qsTr("Delete forever")
                 enabled: dialog.writeAllowed && dialog.sourcesJson.length > 0 && dialog.sourcesJson
                          !== "[]"

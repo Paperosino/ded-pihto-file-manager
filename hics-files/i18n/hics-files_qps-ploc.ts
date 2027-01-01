@@ -12432,4 +12432,15 @@ Existing   %2</source>
             <translation>Ĥíĉš Fíĺéš: Ńó ĉĥáńĝéš.···</translation>
         </message>
     </context>
+    <context>
+        <name>DeletionNames</name>
+        <message>
+            <source>Hide names</source>
+            <translation>Ĥíĉš Fíĺéš: Ĥíđé ńáméš···</translation>
+        </message>
+        <message>
+            <source>Show names</source>
+            <translation>Ĥíĉš Fíĺéš: Šĥóŵ ńáméš···</translation>
+        </message>
+    </context>
 </TS>

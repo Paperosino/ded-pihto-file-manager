@@ -37,6 +37,7 @@ HicsMenu 1.0 HicsMenu.qml
 HicsMenuItem 1.0 HicsMenuItem.qml
 TextPasteMenu 1.0 TextPasteMenu.qml
 TextPasteStatus 1.0 TextPasteStatus.qml
+DeletionNames 1.0 DeletionNames.qml
 PermanentDeleteDialog 1.0 PermanentDeleteDialog.qml
 TrashPanel 1.0 TrashPanel.qml
 DestinationPicker 1.0 DestinationPicker.qml

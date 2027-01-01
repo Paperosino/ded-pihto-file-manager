@@ -12385,4 +12385,15 @@ Existing   %2</translation>
             <translation>No changes.</translation>
         </message>
     </context>
+    <context>
+        <name>DeletionNames</name>
+        <message>
+            <source>Hide names</source>
+            <translation>Hide names</translation>
+        </message>
+        <message>
+            <source>Show names</source>
+            <translation>Show names</translation>
+        </message>
+    </context>
 </TS>

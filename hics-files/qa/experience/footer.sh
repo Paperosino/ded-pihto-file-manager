@@ -96,6 +96,8 @@ elif [[ $3 == ux-address ]]; then
     printf sentinel >"$base/home/Музыка 100% #1.txt"
 elif [[ $3 == ux-path ]]; then
     mkdir "$base/home/Музыка"
+elif [[ $3 == ux-removal ]]; then
+    for i in {01..11}; do printf original > "$base/home/file$i.txt"; done
 elif [[ $3 == ux-icons ]]; then
     mkdir "$base/home/album"
     printf 'plain text\n' > "$base/home/note.txt"

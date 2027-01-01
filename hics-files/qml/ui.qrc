@@ -66,6 +66,7 @@
 <file alias="HicsMenuItem.qml">Hics/Files/HicsMenuItem.qml</file>
 <file alias="TextPasteMenu.qml">Hics/Files/TextPasteMenu.qml</file>
 <file alias="TextPasteStatus.qml">Hics/Files/TextPasteStatus.qml</file>
+<file alias="DeletionNames.qml">Hics/Files/DeletionNames.qml</file>
 <file alias="PermanentDeleteDialog.qml">Hics/Files/PermanentDeleteDialog.qml</file>
 <file alias="TrashPanel.qml">Hics/Files/TrashPanel.qml</file>
 <file alias="PortalPicker.qml">Hics/Files/PortalPicker.qml</file>
