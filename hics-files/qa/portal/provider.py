@@ -6,6 +6,7 @@ import subprocess
 import sys
 
 import dbus
+from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
 from view_profile import prepare_config
@@ -18,6 +19,8 @@ binary, output = sys.argv[1:]
 prepare_config(base / 'config')
 source = base / 'home/request #1.txt'
 source.write_bytes(b'file proof')
+for name in ['photo.png', 'photo.jpg', 'denied.png']:
+    Image.new("RGB", (4, 3), "blue").save(base / "home" / name)
 (base / 'home/other.txt').write_bytes(b'another proof')
 folder = base / 'home/Shared'
 folder.mkdir()

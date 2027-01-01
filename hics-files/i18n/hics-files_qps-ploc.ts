@@ -9524,6 +9524,14 @@ Details: %2</source>
             <translation>Ĥíĉš Fíĺéš: Ĺóĉáĺ áṕṕĺíĉáţíóń·····</translation>
         </message>
         <message>
+            <source>Previous filter</source>
+            <translation>Ĥíĉš Fíĺéš: Ṕŕéṽíóúš ƒíĺţéŕ·····</translation>
+        </message>
+        <message>
+            <source>Next filter</source>
+            <translation>Ĥíĉš Fíĺéš: Ńéẋţ ƒíĺţéŕ···</translation>
+        </message>
+        <message>
             <source>File name</source>
             <translation>Ĥíĉš Fíĺéš: Ƒíĺé ńámé···</translation>
         </message>

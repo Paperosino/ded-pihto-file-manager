@@ -28,7 +28,7 @@ ApplicationWindow {
                                                 input: input
                                             });
         if (!activePicker) {
-            portalProvider.finish(input.token, [], true);
+            portalProvider.finish(input.token, [], true, 0);
             return;
         }
         show();
@@ -38,7 +38,7 @@ ApplicationWindow {
     function respond(sender, uris) {
         if (sender !== activePicker || sender.input.token !== portalProvider.request.token)
             return;
-        portalProvider.finish(sender.input.token, uris, uris.length === 0);
+        portalProvider.finish(sender.input.token, uris, uris.length === 0, sender.groupIndex);
     }
     onClosing: event => {
         event.accepted = false;
@@ -66,30 +66,28 @@ ApplicationWindow {
         FilePicker {
             id: picker
             required property var input
+            property int groupIndex: input.selected
             readonly property bool saving: !!input.save
             readonly property string targetUri: saving && nameField.text.length
                                                 && currentUri.length ? portalProvider.saveUri(
                                                                            currentUri,
                                                                            nameField.text) : ""
             property list<string> resultUris: []
+            function changeGroup(step: int): void {
+                destination.clearSelection();
+                replaceConsent.checked = false;
+                groupIndex = (groupIndex + step + input.labels.length) % input.labels.length;
+            }
             onTargetUriChanged: replaceConsent.checked = false
             onPicked: uris => {
                 if (saving && (!confirmationAllowed || !targetUri.length))
                     return;
                 resultUris = saving ? [targetUri] : uris;
             }
-            Connections {
-                function onClosed() {
-                    host.respond(picker, picker.resultUris);
-                }
-                function onAboutToHide() {
-                    namePaste.invalidateScope();
-                }
-                target: picker
-            }
             objectName: "portalPicker"
             controlPrefix: "portalPicker"
             localOnly: true
+            filteredRows: input.labels.length && !foldersOnly ? portalProvider.filtered(destination, groupIndex) : null
             mode: saving || input.directory ? FilePicker.SelectFolder : input.multiple ? FilePicker.OpenFiles :
                                                                                          FilePicker.OpenFile
             startDirectory: input.currentFolder ?? ""
@@ -128,6 +126,38 @@ ApplicationWindow {
                     font.pixelSize: Theme.fontDialogTitle
                     elide: Text.ElideRight
                     color: Theme.mOnSurface
+                }
+                RowLayout {
+                    visible: picker.input.labels.length > 0
+                    Layout.fillWidth: true
+                    Layout.leftMargin: Theme.space2XL
+                    Layout.rightMargin: Theme.space2XL
+                    ToolbarButton {
+                        onClicked: picker.changeGroup(-1)
+                        objectName: "portalPreviousFilter"
+                        visible: picker.input.labels.length > 1
+                        symbol: "chevron_left"
+                        text: qsTr("Previous filter")
+                        compact: true
+                    }
+                    Label {
+                        objectName: "portalCurrentFilter"
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                        text: picker.input.labels[picker.groupIndex] ?? ""
+                        textFormat: Text.PlainText
+                        horizontalAlignment: Text.AlignHCenter
+                        color: Theme.primary
+                        elide: Text.ElideRight
+                    }
+                    ToolbarButton {
+                        onClicked: picker.changeGroup(1)
+                        objectName: "portalNextFilter"
+                        visible: picker.input.labels.length > 1
+                        symbol: "chevron_right"
+                        text: qsTr("Next filter")
+                        compact: true
+                    }
                 }
                 TextField {
                     id: nameField
@@ -201,6 +231,15 @@ ApplicationWindow {
                     Accessible.role: Accessible.CheckBox
                     Accessible.checked: checked
                 }
+            }
+            Connections {
+                function onClosed() {
+                    host.respond(picker, picker.resultUris);
+                }
+                function onAboutToHide() {
+                    namePaste.invalidateScope();
+                }
+                target: picker
             }
         }
     }

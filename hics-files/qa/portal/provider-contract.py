@@ -95,7 +95,12 @@ def exercise(binary):
             filters = dbus.Array([("Test", [(dbus.UInt32(0), "*.txt")])], signature="(sa(us))")
             for member, options in [
                 ("OpenFile", {"multiple": True, "directory": True}),
-                ("OpenFile", {"filters": filters}),
+                ("OpenFile", {"filters": filters, "current_filter": dbus.Struct(
+                    ("Mismatch", [(dbus.UInt32(0), "*.txt")]), signature="sa(us)")}),
+                ("OpenFile", {"filters": dbus.Array(
+                    [("Bad", [(dbus.UInt32(2), "*.txt")])], signature="(sa(us))")}),
+                ("SaveFile", {"filters": dbus.Array(
+                    [("Bad", [(dbus.UInt32(1), "image")])], signature="(sa(us))")}),
                 ("OpenFile", {"choices": dbus.Array(
                     [("switch", "Choice", [], "true")], signature="(ssa(ss)s)")}),
                 ("OpenFile", {"directory": "true"}),

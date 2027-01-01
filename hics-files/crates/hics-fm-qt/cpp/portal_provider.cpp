@@ -4,6 +4,10 @@
 #include <QDBusArgument>
 #include <QDBusPendingCallWatcher>
 #include <QDBusPendingReply>
+#include <QDBusMetaType>
+#include <QMimeDatabase>
+#include <QRegularExpression>
+#include <QSortFilterProxyModel>
 #include <QUrl>
 #include <QUuid>
 
@@ -33,6 +37,76 @@ bool validName(const QString& name)
     return !name.trimmed().isEmpty() && name != "." && name != ".." && !name.contains('/')
         && safeText(name, 255) && name.toUtf8().size() <= 255;
 }
+
+using Rule = QPair<uint, QString>;
+using Group = QPair<QString, QList<Rule>>;
+
+bool readGroup(const QDBusArgument& arg, QVariantList& groups)
+{
+    Group group;
+    arg.beginStructure();
+    arg >> group.first;
+    arg.beginArray();
+    while (!arg.atEnd() && group.second.size() < 64) {
+        Rule rule;
+        arg >> rule;
+        const auto& pattern = rule.second;
+        if (rule.first > 1 || pattern.isEmpty() || !safeText(pattern, 255)) return false;
+        if (rule.first == 0) {
+            if (pattern.contains('/') || !QRegularExpression(
+                    QRegularExpression::wildcardToRegularExpression(pattern)).isValid()) return false;
+        } else {
+            static const QRegularExpression mime(
+                QStringLiteral("^[a-zA-Z0-9!#$&^_.+-]+/([a-zA-Z0-9!#$&^_.+-]+|[*])$"));
+            if (!mime.match(pattern).hasMatch()) return false;
+        }
+        group.second.append(rule);
+    }
+    if (!arg.atEnd() || group.second.isEmpty() || group.first.trimmed().isEmpty()
+        || !safeText(group.first, 128)) return false;
+    arg.endArray();
+    arg.endStructure();
+    groups.append(QVariant::fromValue(group));
+    return true;
+}
+
+class FileGroups final : public QSortFilterProxyModel {
+public:
+    FileGroups(QAbstractItemModel* source, const Group& group) : QSortFilterProxyModel(source) {
+        const auto roles = source->roleNames();
+        directory = roles.key("isDirectory", -1);
+        uri = roles.key("entryUri", -1);
+        mime = roles.key("mime", -1);
+        for (const auto& rule : group.second) {
+            if (rule.first == 0)
+                patterns.emplaceBack(QRegularExpression::wildcardToRegularExpression(rule.second));
+            else types.append(rule.second);
+        }
+        setSourceModel(source);
+    }
+
+protected:
+    bool filterAcceptsRow(int row, const QModelIndex& parent) const override {
+        const auto idx = sourceModel()->index(row, 0, parent);
+        if (idx.data(directory).toBool()) return true;
+        const auto name = QUrl(idx.data(uri).toString()).fileName();
+        for (const auto& re : patterns)
+            if (re.match(name).hasMatch()) return true;
+        if (types.isEmpty()) return false;
+        auto type = idx.data(mime).toString();
+        if (type.isEmpty() || type == "application/octet-stream")
+            type = db.mimeTypeForFile(name, QMimeDatabase::MatchExtension).name();
+        for (const auto& wanted : types)
+            if (wanted == type || (wanted.endsWith("/*") && type.startsWith(wanted.chopped(1))))
+                return true;
+        return false;
+    }
+private:
+    int directory, uri, mime;
+    QList<QRegularExpression> patterns;
+    QStringList types;
+    QMimeDatabase db;
+};
 
 bool emptyArray(const QVariant& value, const QString& signature)
 {
@@ -69,6 +143,7 @@ QVariantMap decode(const QDBusMessage& call)
     if (!safeText(app, 255) || !safeText(parent, 512) || !safeText(title, 512)) return {};
 
     QString folder, file, name, label;
+    QVariantList groups, current;
     for (auto it = options.cbegin(); it != options.cend(); ++it) {
         const auto& key = it.key();
         const auto& value = it.value();
@@ -86,7 +161,18 @@ QVariantMap decode(const QDBusMessage& call)
             if (value.typeId() != QMetaType::QString || !validName(value.toString())) return {};
             name = value.toString();
         } else if (key == "filters") {
-            if (!emptyArray(value, QStringLiteral("a(sa(us))"))) return {};
+            if (value.metaType() != QMetaType::fromType<QDBusArgument>()) return {};
+            const auto arg = value.value<QDBusArgument>();
+            if (arg.currentSignature() != "a(sa(us))") return {};
+            arg.beginArray();
+            while (!arg.atEnd()) {
+                if (groups.size() >= 32 || !readGroup(arg, groups)) return {};
+            }
+            arg.endArray();
+        } else if (key == "current_filter") {
+            if (value.metaType() != QMetaType::fromType<QDBusArgument>()) return {};
+            const auto arg = value.value<QDBusArgument>();
+            if (arg.currentSignature() != "(sa(us))" || !readGroup(arg, current)) return {};
         } else if (key == "choices") {
             if (!emptyArray(value, QStringLiteral("a(ssa(ss)s)"))) return {};
         } else {
@@ -104,7 +190,16 @@ QVariantMap decode(const QDBusMessage& call)
     const bool directory = options.value("directory").toBool();
     const bool multiple = options.value("multiple").toBool();
     if (multiple && directory) return {};
-    return {{"token", QUuid::createUuid().toString(QUuid::Id128)},
+    if (groups.isEmpty()) groups = current;
+    QStringList labels;
+    int selected = current.isEmpty() ? 0 : -1;
+    for (const auto& value : groups) {
+        const auto group = value.value<Group>();
+        if (!current.isEmpty() && group == current.first().value<Group>()) selected = labels.size();
+        labels.append(group.first);
+    }
+    if (selected < 0) return {};
+    return {{"groups", groups}, {"labels", labels}, {"selected", selected}, {"token", QUuid::createUuid().toString(QUuid::Id128)},
             {"appId", app}, {"parentWindow", parent}, {"title", title},
             {"modal", options.value("modal", true)}, {"directory", directory},
             {"multiple", multiple}, {"save", save}, {"acceptLabel", label},
@@ -148,6 +243,9 @@ PortalProvider::PortalProvider(QObject* parent)
     : QDBusVirtualObject(parent), m_bus(QDBusConnection::sessionBus()),
       m_desktop(desktop, m_bus, QDBusServiceWatcher::WatchForOwnerChange, this)
 {
+    qDBusRegisterMetaType<Rule>();
+    qDBusRegisterMetaType<QList<Rule>>();
+    qDBusRegisterMetaType<Group>();
     m_timeout.setSingleShot(true);
     m_timeout.setInterval(15 * 60 * 1000);
     connect(&m_timeout, &QTimer::timeout, this, [this] { complete(2); });
@@ -269,7 +367,16 @@ void PortalProvider::complete(uint response, const QVariantMap& results)
     m_bus.send(reply);
 }
 
-void PortalProvider::finish(QString token, QStringList uris, bool cancelled)
+QAbstractItemModel* PortalProvider::filtered(QAbstractItemModel* source, int selected)
+{
+    const auto groups = m_request.value("groups").toList();
+    if (!source || selected < 0 || selected >= groups.size()) return nullptr;
+    if (m_filtered) m_filtered->deleteLater();
+    m_filtered = new FileGroups(source, groups.at(selected).value<Group>());
+    return m_filtered;
+}
+
+void PortalProvider::finish(QString token, QStringList uris, bool cancelled, int selected)
 {
     if (m_handle.isEmpty() || token != m_request.value("token").toString()) return;
     if (cancelled) {
@@ -281,6 +388,12 @@ void PortalProvider::finish(QString token, QStringList uris, bool cancelled)
         complete(2);
         return;
     }
-    complete(0, {{"uris", uris}});
+    QVariantMap results{{"uris", uris}};
+    const auto groups = m_request.value("groups").toList();
+    if (!groups.isEmpty()) {
+        if (selected < 0 || selected >= groups.size()) return complete(2);
+        results.insert("current_filter", groups.at(selected));
+    }
+    complete(0, results);
 }
 } // namespace hics

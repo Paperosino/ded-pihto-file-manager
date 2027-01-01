@@ -23,12 +23,41 @@ static void request(GDBusConnection *bus, const char *title) {
     const bool cancel = !strcmp(title, "cancel");
     const bool multiple = !strcmp(title, "multiple");
     const bool save = !strcmp(title, "save");
+    const bool png = !strcmp(title, "png");
+    const bool jpeg = !strcmp(title, "jpeg");
+    const bool filtered = png || jpeg || save;
     GVariantBuilder opts;
     g_variant_builder_init(&opts, G_VARIANT_TYPE_VARDICT);
     g_variant_builder_add(&opts, "{sv}", "handle_token", g_variant_new_string(title));
     if (multiple) g_variant_builder_add(&opts, "{sv}", "multiple", g_variant_new_boolean(true));
     if (directory) g_variant_builder_add(&opts, "{sv}", "directory", g_variant_new_boolean(true));
     if (save) g_variant_builder_add(&opts, "{sv}", "current_name", g_variant_new_string("response.txt"));
+    auto group = [](const char *name, guint32 kind, const char *pattern) {
+        GVariantBuilder items;
+        g_variant_builder_init(&items, G_VARIANT_TYPE("a(us)"));
+        g_variant_builder_add(&items, "(us)", kind, pattern);
+        if (kind == 0) g_variant_builder_add(&items, "(us)", 0u, "*.jpeg");
+        return g_variant_ref_sink(g_variant_new("(sa(us))", name, &items));
+    };
+    auto *pictures = group("PNG", 1, "image/png");
+    auto *photos = group("JPEG", 0, "*.[jJ][pP][gG]");
+    auto *text = group("Text", 1, "text/plain");
+    if (filtered) {
+        GVariantBuilder filters;
+        g_variant_builder_init(&filters, G_VARIANT_TYPE("a(sa(us))"));
+        g_variant_builder_add_value(&filters, save ? text : pictures);
+        g_variant_builder_add_value(&filters, photos);
+        g_variant_builder_add(&opts, "{sv}", "filters", g_variant_builder_end(&filters));
+        g_variant_builder_add(&opts, "{sv}", "current_filter", photos);
+    }
+    if (cancel) {
+        GVariantBuilder mixed;
+        g_variant_builder_init(&mixed, G_VARIANT_TYPE("a(us)"));
+        g_variant_builder_add(&mixed, "(us)", 1u, "image/*");
+        g_variant_builder_add(&mixed, "(us)", 0u, "other.txt");
+        g_variant_builder_add(&opts, "{sv}", "current_filter",
+                              g_variant_new("(sa(us))", "Mixed", &mixed));
+    }
     Reply reply{g_main_loop_new(nullptr, false)};
     const auto service = "org.freedesktop.portal.Desktop";
     const auto subscription = g_dbus_connection_signal_subscribe(bus, service,
@@ -60,6 +89,26 @@ static void request(GDBusConnection *bus, const char *title) {
     if (status != (cancel ? 1u : 0u)) g_error("%s status %u", title, status);
     const guint count = uris ? g_strv_length(uris) : 0;
     if (count != (cancel ? 0u : (multiple ? 2u : 1u))) g_error("Wrong URI count for %s", title);
+    auto *chosen = g_variant_lookup_value(payload, "current_filter", nullptr);
+    if ((cancel && chosen) || ((png || jpeg || save) &&
+        (!chosen || !g_variant_equal(chosen, save ? text : png ? pictures : photos))))
+        g_error("Incorrect current_filter for %s", title);
+    if (chosen) g_variant_unref(chosen);
+    g_variant_unref(pictures);
+    g_variant_unref(photos);
+    g_variant_unref(text);
+    if (cancel) {
+        auto *docs = g_build_filename(g_get_user_runtime_dir(), "doc", nullptr);
+        auto *dir = g_dir_open(docs, 0, nullptr);
+        if (!dir) g_error("Missing document mount");
+        while (const auto *id = g_dir_read_name(dir)) {
+            auto *test = g_build_filename(docs, id, "denied.png", nullptr);
+            if (g_file_test(test, G_FILE_TEST_EXISTS)) g_error("Cancelled grant");
+            g_free(test);
+        }
+        g_dir_close(dir);
+        g_free(docs);
+    }
     bool sawFile = false, sawOther = false;
     for (guint index = 0; index < count; ++index) {
         auto *path = g_filename_from_uri(uris[index], nullptr, nullptr);
@@ -72,9 +121,14 @@ static void request(GDBusConnection *bus, const char *title) {
         } else {
             auto *target = directory ? g_build_filename(path, "child.txt", nullptr) : g_strdup(path);
             gchar *body = nullptr;
-            if (!g_file_get_contents(target, &body, nullptr, &error))
+            gsize length = 0;
+            if (!g_file_get_contents(target, &body, &length, &error))
                 g_error("Unreadable %s grant", title);
-            if (multiple && !strcmp(body, "another proof")) sawOther = true;
+            if (png || jpeg) {
+                if (!g_str_has_suffix(path, png ? "/photo.png" : "/photo.jpg") || length < 8 ||
+                    memcmp(body, png ? "\x89PNG" : "\xff\xd8\xff", png ? 4 : 3))
+                    g_error("Incorrect image grant");
+            } else if (multiple && !strcmp(body, "another proof")) sawOther = true;
             else if (!strcmp(body, directory ? "directory proof" : "file proof")) sawFile = true;
             else g_error("Wrong %s payload", title);
             g_free(body);
@@ -94,6 +148,8 @@ int main(int argc, char **argv) {
     if (argc != 3 || !g_file_test("/.flatpak-info", G_FILE_TEST_EXISTS)) return 3;
     auto *bus = g_bus_get_sync(G_BUS_TYPE_SESSION, nullptr, nullptr);
     if (!bus) return 4;
+    request(bus, "png");
+    request(bus, "jpeg");
     request(bus, "file");
     request(bus, "directory");
     request(bus, "cancel");
@@ -182,7 +238,7 @@ static void drive() {
             if (!label) continue;
             const auto title = label->property("text").toString();
             if (title.isEmpty() || title == finished) continue;
-            if (title != "file" && title != "directory" && title != "cancel" && title != "save" && title != "multiple")
+            if (title != "png" && title != "jpeg" && title != "file" && title != "directory" && title != "cancel" && title != "save" && title != "multiple")
                 qFatal("Unexpected portal request");
             if (previous != title) {
                 previous = title;
@@ -193,6 +249,37 @@ static void drive() {
             if (++frames == 20) w->grabWindow().save(output + ".failure.png");
             auto *confirm = findItem(root, "portalPickerConfirm");
             if (!confirm || label->opacity() < 1 || frames < 3) continue;
+            if (title == "png" || title == "jpeg" || title == "cancel") {
+                auto *filter = findItem(root, "portalCurrentFilter");
+                const auto group = filter ? filter->property("text").toString() : QString();
+                if (title == "png" && !activated) {
+                    if (group != "JPEG") qFatal("default filter");
+                    if (activate(w, findItem(root, "portalNextFilter"))) ++activated;
+                    return;
+                }
+                if (group != (title == "jpeg" ? "JPEG" : title == "cancel" ? "Mixed" : "PNG")) qFatal("group");
+                if (activated < (title == "png" ? 2 : 1)) {
+                    const QString name = title == "cancel" ? "denied.png" :
+                        title == "png" ? "photo.png" : "photo.jpg";
+                    QQuickItem *hit = nullptr;
+                    bool jpg = false, png = false, other = false;
+                    for (int i = 0; i < 10; ++i) {
+                        auto *row = findItem(root, "portalPickerRow" + QString::number(i));
+                        if (!row) continue;
+                        if (hasName(row, "request #1.txt") ||
+                            (title != "cancel" && hasName(row, title == "jpeg" ? "photo.png" : "photo.jpg")))
+                            qFatal("Unfiltered row");
+                        jpg |= hasName(row, "photo.jpg");
+                        png |= hasName(row, "photo.png");
+                        other |= hasName(row, "other.txt");
+                        if (hasName(row, name)) hit = row;
+                    }
+                    if (title == "cancel" && !(jpg && png && other)) return;
+                    if (hit && activate(w, hit)) ++activated;
+                    return;
+                }
+                if (!confirm->isEnabled()) continue;
+            }
             if (((title == "file" || title == "directory") && !activated)
                 || (title == "multiple" && activated < 2)) {
                 for (int i = 0; i < 8; ++i) {
@@ -215,6 +302,14 @@ static void drive() {
             if (!caller || !caller->property("text").toString().contains("org.example.PortalClient"))
                 qFatal("Dialog did not identify external application");
             if (title == "save") {
+                auto *group = findItem(root, "portalCurrentFilter");
+                if (!group) qFatal("Missing save filter");
+                if (group->property("text").toString() == "JPEG") {
+                    if (activated) qFatal("Consent before filter selection");
+                    activate(w, findItem(root, "portalPreviousFilter"));
+                    return;
+                }
+                if (group->property("text").toString() != "Text") qFatal("Wrong save filter");
                 auto *name = findItem(root, "portalPickerSaveName");
                 auto *consent = findItem(root, "portalPickerReplaceConsent");
                 if (!name || !consent || !consent->isEnabled()) continue;

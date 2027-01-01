@@ -9524,6 +9524,14 @@ Details: %2</source>
             <translation>Локальное приложение</translation>
         </message>
         <message>
+            <source>Previous filter</source>
+            <translation>Предыдущий фильтр</translation>
+        </message>
+        <message>
+            <source>Next filter</source>
+            <translation>Следующий фильтр</translation>
+        </message>
+        <message>
             <source>File name</source>
             <translation>Имя файла</translation>
         </message>

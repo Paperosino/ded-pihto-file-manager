@@ -9477,6 +9477,14 @@ Details: %2</translation>
             <translation>Local application</translation>
         </message>
         <message>
+            <source>Previous filter</source>
+            <translation>Previous filter</translation>
+        </message>
+        <message>
+            <source>Next filter</source>
+            <translation>Next filter</translation>
+        </message>
+        <message>
             <source>File name</source>
             <translation>File name</translation>
         </message>

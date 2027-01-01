@@ -4,6 +4,8 @@
 #include <QDBusServiceWatcher>
 #include <QDBusVirtualObject>
 #include <QTimer>
+#include <QAbstractItemModel>
+#include <QPointer>
 #include <QVariantMap>
 
 namespace hics {
@@ -17,7 +19,8 @@ public:
     ~PortalProvider() override;
     bool start();
     QVariantMap request() const { return m_request; }
-    Q_INVOKABLE void finish(QString token, QStringList uris, bool cancelled);
+    Q_INVOKABLE void finish(QString token, QStringList uris, bool cancelled, int selected);
+    Q_INVOKABLE QAbstractItemModel* filtered(QAbstractItemModel* source, int selected);
     Q_INVOKABLE QString saveUri(const QString& folder, const QString& name) const;
 
 signals:
@@ -40,5 +43,6 @@ private:
     QString m_handle;
     QDBusMessage m_call;
     QVariantMap m_request;
+    QPointer<QAbstractItemModel> m_filtered;
 };
 } // namespace hics

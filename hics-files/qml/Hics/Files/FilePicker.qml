@@ -9,6 +9,7 @@ import Hics.Native
 Dialog {
     id: dialog
     property int mode: FilePicker.OpenFile
+    property var filteredRows: null
     property bool localOnly: false
     // The host owns authentication and connection lifetime. Borrow a dedicated session.
     property StorageModel remoteModel: null
@@ -489,7 +490,7 @@ Dialog {
                     dialog.reject();
                 }
                 objectName: dialog.controlPrefix + "FolderList"
-                model: dialog.network ? (dialog.currentUri ? dialog.listing.items : []) : picker
+                model: dialog.network ? (dialog.currentUri ? dialog.listing.items : []) : (dialog.filteredRows ?? picker)
                 spacing: Theme.rowGap
                 activeFocusOnTab: true
                 enabled: visible
@@ -519,6 +520,10 @@ Dialog {
                                                                          model.isDirectory
                     readonly property bool isSelected: dialog.network ? dialog.remoteRows.includes(
                                                                             index) : model.isSelected
+                    function sourceIndex(): int {
+                        const proxy = dialog.filteredRows;
+                        return proxy ? proxy.mapToSource(proxy.index(index, 0)).row : index;
+                    }
                     function enterArchive() {
                         if (!canEnter)
                             return;
@@ -531,7 +536,7 @@ Dialog {
                         if (dialog.foldersOnly && canEnter)
                             enterArchive();
                         else
-                            dialog.activate(index, toggle);
+                            dialog.activate(sourceIndex(), toggle);
                     }
                     Accessible.onPressAction: folderRow.activateRow(true)
                     objectName: dialog.controlPrefix + "Row" + index
@@ -539,7 +544,7 @@ Dialog {
                     enabled: !!dialog && dialog.settled && (dialog.network ? !!dialog.currentUri : (
                                                                                  folderRow.isDirectory
                                                                                  || picker.isFileRow(
-                                                                                     index)))
+                                                                                     sourceIndex())))
                     Accessible.selected: isSelected
                     height: visible ? Math.max(Theme.touchTargetSize, Theme.scaled(40)) : 0
                     width: ListView.view.width
