@@ -11177,6 +11177,30 @@ Changed: %2. Errors: %3.</source>
             <source>Apply</source>
             <translation>Ĥíĉš Fíĺéš: Áṕṕĺý·</translation>
         </message>
+        <message>
+            <source>Off</source>
+            <translation>Ĥíĉš Fíĺéš: Óƒƒ·</translation>
+        </message>
+        <message>
+            <source>On</source>
+            <translation>Ĥíĉš Fíĺéš: Óń</translation>
+        </message>
+        <message>
+            <source>After rollback</source>
+            <translation>Ĥíĉš Fíĺéš: Áƒţéŕ ŕóĺĺƀáĉķ····</translation>
+        </message>
+        <message>
+            <source>After import</source>
+            <translation>Ĥíĉš Fíĺéš: Áƒţéŕ ímṕóŕţ····</translation>
+        </message>
+        <message>
+            <source>Current</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉúŕŕéńţ··</translation>
+        </message>
+        <message>
+            <source>Setting</source>
+            <translation>Ĥíĉš Fíĺéš: Šéţţíńĝ··</translation>
+        </message>
     </context>
     <context>
         <name>SettingsCenter</name>

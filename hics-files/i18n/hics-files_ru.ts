@@ -11177,6 +11177,30 @@ Changed: %2. Errors: %3.</source>
             <source>Apply</source>
             <translation>Применить</translation>
         </message>
+        <message>
+            <source>Off</source>
+            <translation>Выкл.</translation>
+        </message>
+        <message>
+            <source>On</source>
+            <translation>Вкл.</translation>
+        </message>
+        <message>
+            <source>After rollback</source>
+            <translation>После отката</translation>
+        </message>
+        <message>
+            <source>After import</source>
+            <translation>После импорта</translation>
+        </message>
+        <message>
+            <source>Current</source>
+            <translation>Сейчас</translation>
+        </message>
+        <message>
+            <source>Setting</source>
+            <translation>Настройка</translation>
+        </message>
     </context>
     <context>
         <name>SettingsCenter</name>

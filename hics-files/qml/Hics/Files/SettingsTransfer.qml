@@ -6,11 +6,12 @@ import Hics.Files 1.0
 
 Dialog {
     id: panel
+    required property SettingsCenter catalog
     objectName: "settingsTransfer"
     parent: Overlay.overlay
     anchors.centerIn: parent
     width: Math.min(Theme.scaled(680), parent.width - Theme.space3XL)
-    height: Math.min(Theme.scaled(520), parent.height - Theme.space3XL)
+    height: Math.min(implicitHeight, Theme.scaled(640), parent.height - Theme.space3XL)
     padding: Theme.spaceL
     modal: true
     closePolicy: Popup.CloseOnEscape
@@ -20,22 +21,53 @@ Dialog {
     property string preview: ""
     property string status: ""
     property bool backup: false
-    function reset() {
+    property bool failed: false
+    // Keep the original JSON intact for the backend's compare-before-apply check.
+    function changes(): var {
+        const result = [];
+        for (const [field, before, after] of JSON.parse(preview || "[]")) {
+            const name = field.split(".")[1];
+            const key = name === "autoscroll_max_px_s" ? "scrollLimit" :
+                        name.replace(/_([a-z])/g, (_, c) => c.toUpperCase());
+            const rules = key === "rowRules";
+            for (const id of rules ? ["age", "large", "executable"] : [key]) {
+                const row = catalog.rows.find(r => r.key === id);
+                const mask = rules ? catalog.bits(id) : 0;
+                const from = describe(row, before, mask);
+                const to = describe(row, after, mask);
+                if (!rules || from !== to)
+                    result.push({title: row?.title || field, from, to});
+            }
+        }
+        return result;
+    }
+    function describe(row, raw, mask): string {
+        if (raw == null)
+            return qsTr("Default");
+        if (raw === "true" || raw === "false")
+            return raw === "true" ? qsTr("On") : qsTr("Off");
+        const value = mask ? Number(raw) & mask : raw.startsWith('"') ? raw.slice(1, -1) : Number(raw);
+        const index = row?.values?.indexOf(value) ?? -1;
+        return index >= 0 && row.names ? row.names[index] : String(value);
+    }
+    function clearReview() {
+        failed = false;
         preview = "";
         status = "";
     }
     function run(op) {
         const previous = preview;
-        reset();
+        clearReview();
         hicsPreferences.transferSettings(op, mask, previous);
     }
-    onMaskChanged: reset()
-    onAboutToShow: reset()
+    onMaskChanged: clearReview()
+    onAboutToShow: clearReview()
     onOpened: viewButton.forceActiveFocus()
     onClosed: parent.Window.window.activeFileView.focusContent()
     Connections {
         target: hicsPreferences
         function onTransferFinished(operation, ok, result) {
+            panel.failed = !ok;
             if (!ok) {
                 panel.status = result === "version" ? qsTr("Unsupported settings version")
                     : result === "missing" ? qsTr("Settings file not found")
@@ -64,6 +96,30 @@ Dialog {
         wrapMode: Text.Wrap
         textFormat: Text.PlainText
     }
+    component ChangeRow: RowLayout {
+        required property string title
+        required property string before
+        required property string after
+        property bool heading: false
+        spacing: Theme.spaceS
+        width: body.width
+        Note {
+            Layout.preferredWidth: (body.width - 2 * Theme.spaceS) * 0.44
+            text: parent.title
+            font.weight: Font.DemiBold
+        }
+        Note {
+            Layout.preferredWidth: (body.width - 2 * Theme.spaceS) * 0.28
+            text: parent.before
+            color: Theme.mOnSurfaceVariant
+        }
+        Note {
+            Layout.preferredWidth: (body.width - 2 * Theme.spaceS) * 0.28
+            text: parent.after
+            font.weight: Font.DemiBold
+            color: parent.heading ? Theme.mOnSurface : Theme.primary
+        }
+    }
     background: Rectangle {
         color: Theme.surfaceContainerHigh
         radius: Theme.radiusDialog
@@ -77,12 +133,15 @@ Dialog {
             text: qsTr("Transfer settings")
         }
         ScrollView {
+            id: scroll
+            Layout.preferredHeight: body.implicitHeight
             Layout.fillHeight: true
             Layout.fillWidth: true
             clip: true
             contentWidth: availableWidth
             Column {
-                width: parent.width
+                id: body
+                width: scroll.availableWidth
                 spacing: Theme.spaceS
                 Note {
                     width: parent.width
@@ -132,17 +191,34 @@ Dialog {
                     }
                 }
                 Note {
+                    objectName: "profileStatus"
                     width: parent.width
                     text: panel.status
                     visible: text.length > 0
+                    padding: Theme.spaceM
+                    color: panel.failed ? Theme.onErrorContainer : Theme.onPrimaryContainer
+                    Accessible.role: panel.failed ? Accessible.AlertMessage : Accessible.StaticText
+                    background: Rectangle {
+                        radius: Theme.radiusMedium
+                        color: panel.failed ? Theme.errorContainer : Theme.primaryContainer
+                    }
+                }
+                ChangeRow {
+                    visible: !!panel.preview
+                    heading: true
+                    title: qsTr("Setting")
+                    before: qsTr("Current")
+                    after: panel.backup ? qsTr("After rollback") : qsTr("After import")
                 }
                 Repeater {
-                    model: panel.preview ? JSON.parse(panel.preview) : []
-                    delegate: Note {
+                    model: panel.changes()
+                    delegate: ChangeRow {
                         required property var modelData
-                        width: parent.width
-                        text: modelData[0] + "   " + (modelData[1] ?? qsTr("Default")) + " → "
-                              + (modelData[2] ?? qsTr("Default"))
+                        required property int index
+                        objectName: "profileChange" + index
+                        title: modelData.title
+                        before: modelData.from
+                        after: modelData.to
                     }
                 }
             }
@@ -158,6 +234,7 @@ Dialog {
             }
             ToolbarButton {
                 objectName: "profileApply"
+                highlighted: true
                 visible: panel.preview.length > 0
                 enabled: panel.available
                 text: panel.backup ? qsTr("Roll back") : qsTr("Apply")

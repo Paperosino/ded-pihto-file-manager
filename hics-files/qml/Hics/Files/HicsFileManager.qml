@@ -10056,6 +10056,7 @@ ApplicationWindow {
     }
     SettingsTransfer {
         id: settingsTransfer
+        catalog: settingsCenter
     }
     KeyEditor {
         id: keyEditor

@@ -11130,6 +11130,30 @@ Changed: %2. Errors: %3.</translation>
             <source>Apply</source>
             <translation>Apply</translation>
         </message>
+        <message>
+            <source>Off</source>
+            <translation>Off</translation>
+        </message>
+        <message>
+            <source>On</source>
+            <translation>On</translation>
+        </message>
+        <message>
+            <source>After rollback</source>
+            <translation>After rollback</translation>
+        </message>
+        <message>
+            <source>After import</source>
+            <translation>After import</translation>
+        </message>
+        <message>
+            <source>Current</source>
+            <translation>Current</translation>
+        </message>
+        <message>
+            <source>Setting</source>
+            <translation>Setting</translation>
+        </message>
     </context>
     <context>
         <name>SettingsCenter</name>
