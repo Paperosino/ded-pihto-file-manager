@@ -22,6 +22,7 @@ mod qobject {
         #[qproperty(QString, failure)]
         #[qproperty(QString, protocol_reason, cxx_name = "protocolReason")]
         #[qproperty(QString, holders)]
+        #[qproperty(QString, holder_state, cxx_name = "holderState")]
         #[qproperty(QString, remote)]
         #[qproperty(QString, preview)]
         #[qproperty(QString, work_path, cxx_name = "workPath")]
@@ -124,6 +125,7 @@ pub struct StorageModelRust {
     failure: QString,
     protocol_reason: QString,
     holders: QString,
+    holder_state: QString,
     remote: QString,
     preview: QString,
     work_path: QString,
@@ -209,6 +211,7 @@ impl qobject::StorageModel {
         self.as_mut().set_preliminary(QString::default());
         self.as_mut().set_notice(QString::default());
         self.as_mut().set_holders(QString::default());
+        self.as_mut().set_holder_state(QString::default());
         self.as_mut().set_transfer_rate(QString::default());
         self.as_mut().set_protocol_reason(QString::default());
         self.as_mut().set_failure(QString::default());
@@ -816,6 +819,26 @@ impl qobject::StorageModel {
             }));
         });
     }
+    fn inspect_holders(
+        mut self: Pin<&mut Self>,
+        target: serde_json::Value,
+        token: CancellationToken,
+    ) {
+        let Some(runtime) = crate::runtime_handle() else { return };
+        self.as_mut().set_holder_state(QString::from("checking"));
+        let qt = self.qt_thread();
+        runtime.spawn(async move {
+            let (names, limited) = hics_fm_storage::holders::inspect(target, token.clone()).await;
+            crate::delivery(qt.queue(move |mut model| {
+                crate::require_gui_thread();
+                if token.is_cancelled() || model.rust().failure.to_string() != "busy" {
+                    return;
+                }
+                model.as_mut().set_holders(QString::from(&names));
+                model.set_holder_state(QString::from(if limited { "limited" } else { "done" }));
+            }));
+        });
+    }
     fn request(mut self: Pin<&mut Self>, action: QString, input: QString) {
         if action.to_string() == "sendCamera" {
             self.remote_task(Task::SendCamera(input.to_string()));
@@ -848,8 +871,10 @@ impl qobject::StorageModel {
             (runtime, &DEVICES)
         };
         let token = CancellationToken::new();
+        self.rust().token.cancel();
         self.as_mut().rust_mut().token = token.clone();
         self.as_mut().set_holders(QString::default());
+        self.as_mut().set_holder_state(QString::default());
         self.as_mut().set_transfer_rate(QString::default());
         self.as_mut().set_protocol_reason(QString::default());
         self.as_mut().set_failure(QString::default());
@@ -933,14 +958,8 @@ impl qobject::StorageModel {
                         if let Some(plan) = value.get("nfs") {
                             model.as_mut().set_nfs_plan(QString::from(&plan.to_string()));
                         }
-                        if let Some(pids) = value.get("holders").and_then(|v| v.as_array()) {
-                            let list = pids
-                                .iter()
-                                .filter_map(serde_json::Value::as_u64)
-                                .map(|pid| pid.to_string())
-                                .collect::<Vec<_>>()
-                                .join(", ");
-                            model.as_mut().set_holders(QString::from(&list));
+                        if let Some(target) = value.get_mut("holderTarget") {
+                            model.as_mut().inspect_holders(target.take(), token.clone());
                         }
                         // Local device discovery is independent of the remote session.
                         // Preserve mounted shares when the system bus is unavailable.

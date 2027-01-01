@@ -3,6 +3,7 @@ mod admission;
 pub mod automount;
 mod connection;
 mod gio_worker;
+pub mod holders;
 pub mod metrics;
 pub mod progress;
 pub mod protocol;
@@ -511,40 +512,6 @@ fn collect_volumes(objects: &Objects, details: bool) -> Result<Vec<Value>> {
     }
     Ok(rows)
 }
-// Only disclose numeric PIDs for accessible processes, never command lines or paths.
-// The snapshot is advisory. An empty list cannot establish that a volume is idle.
-fn holders(uri: &str, cancel: &Cancellable) -> Vec<u32> {
-    use std::{
-        ffi::OsStr,
-        fs,
-        time::{Duration, Instant},
-    };
-    let mut pids = Vec::new();
-    let Ok(location) = hics_fm_core::Uri::parse(uri) else { return pids };
-    let root = Path::new(OsStr::from_bytes(location.local_bytes()));
-    if root == Path::new("/") {
-        return pids;
-    }
-    let Ok(processes) = fs::read_dir("/proc") else { return pids };
-    let deadline = Instant::now() + Duration::from_millis(350);
-    let expired = || cancel.is_cancelled() || Instant::now() >= deadline;
-    for proc in processes.flatten() {
-        if expired() || pids.len() >= 8 {
-            break;
-        }
-        let Ok(pid) = proc.file_name().to_string_lossy().parse::<u32>() else { continue };
-        let inside = |p| fs::read_link(p).is_ok_and(|path| path.starts_with(root));
-        if inside(proc.path().join("cwd"))
-            || fs::read_dir(proc.path().join("fd")).is_ok_and(|mut files| {
-                files.by_ref().flatten().take_while(|_| !expired()).any(|fd| inside(fd.path()))
-            })
-        {
-            pids.push(pid);
-        }
-    }
-    pids.sort_unstable();
-    pids
-}
 fn with_shares(mut rows: Vec<Value>, cancel: &Cancellable) -> Value {
     if let Ok(shares) = shares::list(cancel) {
         rows.extend(shares);
@@ -775,11 +742,7 @@ pub fn execute(action: &str, input: &str, cancel: &Cancellable) -> Result<Value>
         .map_err(map_error);
     let reply = match reply {
         Err(crate::StorageError::Busy) if !mount => {
-            let pids = holders(
-                row.get("uri").and_then(Value::as_str).ok_or(crate::StorageError::Changed)?,
-                cancel,
-            );
-            return Ok(json!({"failure":"busy","holders":pids}));
+            return Ok(json!({"failure":"busy","holderTarget":row}));
         },
         result => result?,
     };

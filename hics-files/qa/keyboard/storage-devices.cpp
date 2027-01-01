@@ -202,6 +202,10 @@ static void exercise(QQuickWindow *w, QAbstractItemModel *folder) {
         auto status = [&] { return text("driveRemovalStatus"); };
         wait([&] { return problem("busy") && fixture(true) &&
             text("storageError").contains("drive is busy"); }, "busy");
+        wait([&] {
+            const auto state = service()->property("holderState").toString();
+            return (state == "done" || state == "limited") && !text("driveHolders").isEmpty();
+        }, "busy holder inspection");
         press("unmountVolume-0");
         wait([&] { return problem("") && fixture(false) &&
             status() == "Volume unmounted · Test volume"; }, "unmounted");

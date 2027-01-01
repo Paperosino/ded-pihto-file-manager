@@ -7638,9 +7638,26 @@ Details: %2</source>
             <translation>Сеть и диски</translation>
         </message>
         <message>
-            <source>The drive is busy. Close files or wait, then retry. Process IDs: %1</source>
-            <extracomment>%1 is diagnostic detail supplied by the operation or system service.</extracomment>
-            <translation>Диск занят. Закройте файлы или подождите и повторите попытку. PID процессов: %1</translation>
+            <source>Checking which applications are using the drive…</source>
+            <translation>Проверяем, какие приложения используют накопитель…</translation>
+        </message>
+        <message>
+            <source>Using this drive: %1</source>
+            <extracomment>%1 lists process names and numeric PIDs.</extracomment>
+            <translation>Накопитель используют: %1</translation>
+        </message>
+        <message>
+            <source>Using this drive (partial list): %1</source>
+            <extracomment>%1 lists process names and numeric PIDs from a limited scan.</extracomment>
+            <translation>Накопитель используют (неполный список): %1</translation>
+        </message>
+        <message>
+            <source>No holder found among your accessible processes.</source>
+            <translation>Среди доступных процессов пользователя не найдено приложений, удерживающих накопитель.</translation>
+        </message>
+        <message>
+            <source>Could not identify the application using this drive.</source>
+            <translation>Не удалось определить, какое приложение использует накопитель.</translation>
         </message>
         <message>
             <source>Server unreachable. Check the server name and network.</source>

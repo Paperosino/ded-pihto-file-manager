@@ -42,9 +42,11 @@ class Volume(dbus.service.Object):
             raise RuntimeError("forced or repeated unmount")
         m.calls.append("unmount" + str(self.index))
         if m.mode == "busy" and len(m.calls) == 1:
-            with (self.path / "sentinel").open("rb"):
-                fail(dbus.exceptions.DBusException("busy", name="org.freedesktop.UDisks2.Error.DeviceBusy"))
+            m.held = (self.path / "sentinel").open("rb")
+            fail(dbus.exceptions.DBusException("busy", name="org.freedesktop.UDisks2.Error.DeviceBusy"))
             return
+        if m.mode == "busy" and len(m.calls) == 2:
+            m.held.close()
         if m.mode == "denied" and self.index == 1:
             fail(dbus.exceptions.DBusException("denied", name="org.freedesktop.UDisks2.Error.NotAuthorized"))
             return
@@ -92,6 +94,8 @@ def run(app, case, probe, mode, expected):
         directory = case / ("home" if key == "HOME" else key)
         directory.mkdir()
         env[key] = str(directory)
+    m = None
+    env["EJECT_HOLDER"] = f'{Path("/proc/self/comm").read_text().strip()} (PID {os.getpid()})'
     prepare_config(Path(env["XDG_CONFIG_HOME"]))
     daemon = subprocess.Popen(["dbus-daemon", "--session", "--nofork", "--print-address=1"],
                               stdout=subprocess.PIPE, env=env)
@@ -103,6 +107,7 @@ def run(app, case, probe, mode, expected):
         bus = dbus.bus.BusConnection(address)
         bus.request_name("org.freedesktop.UDisks2")
         m = Manager(bus, ROOT)
+        m.held = None
         m.bus, m.mode, m.case, m.calls, m.gone = bus, mode, case, [], False
         m.volumes = [Volume(m, i) for i in range(2 if mode in ("two", "denied", "offline") else 1)]
         drive = Drive(bus, DRIVE_PATH)
@@ -128,6 +133,8 @@ def run(app, case, probe, mode, expected):
             raise RuntimeError((mode, rc, m.calls, text[-1000:]))
         print("PASS", mode, m.calls, flush=True)
     finally:
+        if m is not None and m.held is not None:
+            m.held.close()
         daemon.terminate()
         daemon.wait()
 

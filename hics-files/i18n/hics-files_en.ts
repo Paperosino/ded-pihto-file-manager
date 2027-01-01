@@ -7595,9 +7595,26 @@ Details: %2</translation>
             <translation>Network and drives</translation>
         </message>
         <message>
-            <source>The drive is busy. Close files or wait, then retry. Process IDs: %1</source>
-            <extracomment>%1 is diagnostic detail supplied by the operation or system service.</extracomment>
-            <translation>The drive is busy. Close files or wait, then retry. Process IDs: %1</translation>
+            <source>Checking which applications are using the drive…</source>
+            <translation>Checking which applications are using the drive…</translation>
+        </message>
+        <message>
+            <source>Using this drive: %1</source>
+            <extracomment>%1 lists process names and numeric PIDs.</extracomment>
+            <translation>Using this drive: %1</translation>
+        </message>
+        <message>
+            <source>Using this drive (partial list): %1</source>
+            <extracomment>%1 lists process names and numeric PIDs from a limited scan.</extracomment>
+            <translation>Using this drive (partial list): %1</translation>
+        </message>
+        <message>
+            <source>No holder found among your accessible processes.</source>
+            <translation>No holder found among your accessible processes.</translation>
+        </message>
+        <message>
+            <source>Could not identify the application using this drive.</source>
+            <translation>Could not identify the application using this drive.</translation>
         </message>
         <message>
             <source>Server unreachable. Check the server name and network.</source>

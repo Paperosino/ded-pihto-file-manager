@@ -76,6 +76,14 @@ if (mode == "unsupported") {
   if (mode == "busy") {
     wait([&] { return item("removalWork") && item("retryDriveRemoval") &&
                       item("releaseDrivePreviews"); }, "busy actions");
+    const auto holder = qEnvironmentVariable("EJECT_HOLDER");
+    auto holderText = [&] { return item("driveHolders")->property("text").toString(); };
+    wait([&] { const auto state = service()->property("holderState").toString();
+               return state == "done" || state == "limited"; }, "checking holder");
+    wait([&] { return !holder.isEmpty() && item("driveHolders") &&
+                      holderText().contains(holder); }, "real holder name and PID");
+    if (holderText().contains("sentinel") || holderText().contains(home))
+      fail("holder privacy");
     if (!item("removalWork")->property("text").toString().startsWith("No active transfers") ||
         !w->grabWindow().save(home + "/../busy.png"))
       fail("busy work");
@@ -88,6 +96,8 @@ if (mode == "unsupported") {
     press("confirmSafeEject");
     wait([&] { return idle() && devices().isEmpty() && status().startsWith("Drive ejected")
                       && !item("retryDriveRemoval"); }, "retry confirmed");
+    if (item("driveHolders") || !service()->property("holders").toString().isEmpty())
+      fail("stale holder");
   }
   if (mode == "denied" &&
       (!devices().at(0).toObject()["uri"].toString().isEmpty() ||

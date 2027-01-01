@@ -1153,11 +1153,7 @@ Dialog {
                 case "unavailable":
                     return qsTr("The system drive service is unavailable.");
                 case "busy":
-                    return service.holders.length ?
-                                //: %1 is diagnostic detail supplied by the operation or system service.
-                                qsTr("The drive is busy. Close files or wait, then retry. Process IDs: %1").arg(
-                                    service.holders) : qsTr(
-                                    "The drive is busy. Close files on it and try again.");
+                    return qsTr("The drive is busy. Close files on it and try again.");
                 case "offline":
                     return qsTr("Server unreachable. Check the server name and network.");
                 case "refused":
@@ -1258,6 +1254,32 @@ Dialog {
             color: Theme.error
             wrapMode: Text.Wrap
             Accessible.role: Accessible.AlertMessage
+        }
+        Label {
+            objectName: "driveHolders"
+            Layout.fillWidth: true
+            visible: service.failure === "busy" && !service.busy && !service.waiting
+            textFormat: Text.PlainText
+            wrapMode: Text.WrapAnywhere
+            font.family: Theme.fontFamily
+            color: Theme.onSurface
+            Accessible.role: Accessible.StaticText
+            text: {
+                if (!visible)
+                    return "";
+                if (service.holderState === "checking")
+                    return qsTr("Checking which applications are using the drive…");
+                if (service.holders.length) {
+                    //: %1 lists process names and numeric PIDs.
+                    const names = qsTr("Using this drive: %1").arg(service.holders);
+                    if (service.holderState === "limited")
+                        //: %1 lists process names and numeric PIDs from a limited scan.
+                        return qsTr("Using this drive (partial list): %1").arg(service.holders);
+                    return names;
+                }
+                return service.holderState === "done" ? qsTr("No holder found among your accessible processes.")
+                                                       : qsTr("Could not identify the application using this drive.");
+            }
         }
         ColumnLayout {
             visible: (dialog.sshOffer || dialog.offeredHash.length === 64) && !dialog.listing

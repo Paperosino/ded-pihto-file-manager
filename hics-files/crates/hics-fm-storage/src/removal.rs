@@ -105,6 +105,7 @@ pub(super) fn execute(
         .get::<(String,)>()
         .ok_or(StorageError::Changed)?
         .0;
+    let mut attempted = None;
     let result = sequence(
         plan.clone(),
         || volume_rows(&managed_objects(bus, &owner, cancel)?),
@@ -112,6 +113,7 @@ pub(super) fn execute(
             if cancel.is_cancelled() {
                 return Err(StorageError::Cancelled);
             }
+            attempted = (method == "Unmount").then(|| path.to_owned());
             bus.call_sync(
                 Some(&owner),
                 path,
@@ -130,6 +132,21 @@ pub(super) fn execute(
     let after = managed_objects(bus, &owner, cancel).map_err(|_| StorageError::Unconfirmed)?;
     let mut response = with_shares(volume_rows(&after)?, cancel);
     if let Err(error) = result {
+        if matches!(error, StorageError::Busy)
+            && let Some(path) = attempted
+            && let Some(member) = plan["members"]
+                .as_array()
+                .and_then(|members| members.iter().find(|m| m["id"] == path))
+            && response["rows"].as_array().is_some_and(|rows| {
+                rows.iter().any(|r| {
+                    r["safeRemoval"]["drive"] == drive
+                        && r["safeRemoval"]["driveId"] == plan["driveId"]
+                        && ["id", "uuid", "device", "uri"].iter().all(|key| r[*key] == member[*key])
+                })
+            })
+        {
+            response["holderTarget"] = member.clone();
+        }
         response["failure"] = json!(error.code());
     } else if after.iter().any(|(id, object)| {
         id.as_str() == drive

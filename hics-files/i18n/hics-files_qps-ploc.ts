@@ -7638,9 +7638,26 @@ Details: %2</source>
             <translation>Ĥíĉš Fíĺéš: Ńéţŵóŕķ áńđ đŕíṽéš······</translation>
         </message>
         <message>
-            <source>The drive is busy. Close files or wait, then retry. Process IDs: %1</source>
-            <extracomment>%1 is diagnostic detail supplied by the operation or system service.</extracomment>
-            <translation>Ĥíĉš Fíĺéš: Ţĥé đŕíṽé íš ƀúšý. Ĉĺóšé ƒíĺéš óŕ ŵáíţ, ţĥéń ŕéţŕý. Ṕŕóĉéšš ÍĐš: %1·······················</translation>
+            <source>Checking which applications are using the drive…</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĥéĉķíńĝ ŵĥíĉĥ áṕṕĺíĉáţíóńš áŕé úšíńĝ ţĥé đŕíṽé…················</translation>
+        </message>
+        <message>
+            <source>Using this drive: %1</source>
+            <extracomment>%1 lists process names and numeric PIDs.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Úšíńĝ ţĥíš đŕíṽé: %1·······</translation>
+        </message>
+        <message>
+            <source>Using this drive (partial list): %1</source>
+            <extracomment>%1 lists process names and numeric PIDs from a limited scan.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Úšíńĝ ţĥíš đŕíṽé (ṕáŕţíáĺ ĺíšţ): %1············</translation>
+        </message>
+        <message>
+            <source>No holder found among your accessible processes.</source>
+            <translation>Ĥíĉš Fíĺéš: Ńó ĥóĺđéŕ ƒóúńđ ámóńĝ ýóúŕ áĉĉéššíƀĺé ṕŕóĉéššéš.················</translation>
+        </message>
+        <message>
+            <source>Could not identify the application using this drive.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóúĺđ ńóţ íđéńţíƒý ţĥé áṕṕĺíĉáţíóń úšíńĝ ţĥíš đŕíṽé.··················</translation>
         </message>
         <message>
             <source>Server unreachable. Check the server name and network.</source>
