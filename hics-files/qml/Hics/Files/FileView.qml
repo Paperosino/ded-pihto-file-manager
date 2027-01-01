@@ -226,14 +226,6 @@ FocusScope {
     property bool splitPane: false
     readonly property bool adaptiveTable: splitPane && mode === "list" && !providerActive
                                           && !fullTable.checked
-    FontMetrics {
-        id: headingMetrics
-        font.pixelSize: Theme.fontNormal
-    }
-    // Budget the whole column, including the sort mark and the resize handle.
-    function headingWidth(title: string): int {
-        return Math.ceil(headingMetrics.advanceWidth(title)) + Theme.scaled(32);
-    }
     readonly property int sizePreferred: columnWidths[1] || (compactColumns ? 72 : 90)
     readonly property int modifiedPreferred: columnWidths[2] || (compactColumns ? 108 : 140)
     readonly property real splitBase: rowIconWidth + columnGap + 2 * Theme.rowInset + Theme.scaled(16)
@@ -426,6 +418,10 @@ FocusScope {
     // A background retry may confirm the same match after the user scrolled.
     // Only a new match or explicit navigation should reveal the cursor again.
     property string refreshMatchIdentity: ""
+    // Budget the whole column, including the sort mark and the resize handle.
+    function headingWidth(title: string): int {
+        return Math.ceil(headingMetrics.advanceWidth(title)) + Theme.scaled(32);
+    }
     function clearTypeAhead() {
         refreshMatchIdentity = "";
         prefixTimer.stop();
@@ -543,6 +539,10 @@ FocusScope {
         vimTrashPending = false;
     }
     onColumnsChanged: vimBlockStart = -1
+    FontMetrics {
+        id: headingMetrics
+        font.pixelSize: Theme.fontNormal
+    }
     Timer {
         id: prefixTimer
         onTriggered: root.clearTypeAhead()

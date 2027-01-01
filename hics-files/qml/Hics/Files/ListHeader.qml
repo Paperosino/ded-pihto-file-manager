@@ -176,8 +176,8 @@ Item {
             }
             Item {
                 id: sizeSlot
-                visible: width > 0
                 readonly property Item preceding: propertySlot.visible ? propertySlot : nameSlot
+                visible: width > 0
                 objectName: "headerSizeSlot"
                 x: parent.rtl ? preceding.x - parent.gap - width : preceding.x + preceding.width
                                 + parent.gap
@@ -281,13 +281,13 @@ Item {
         }
         component ColumnGrip: Item {
             id: grip
-            visible: cell.visible && cell.width > 0
             required property int column
             required property Item cell
             required property string title
             readonly property real boundary: row.x + cell.x + (row.rtl ? 0 : cell.width)
             readonly property real divider: boundary + (row.rtl ? -1 : 1)
                                             * (column === 1 ? width : row.gap) / 2
+            visible: cell.visible && cell.width > 0
             x: Math.max(0, Math.min(header.contentWidth - width, divider - width / 2))
             width: header.handleWidth
             height: header.implicitHeight

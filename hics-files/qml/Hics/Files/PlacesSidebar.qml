@@ -31,6 +31,8 @@ Rectangle {
     property var retryAttempt: null
     property var sourceRows: []
     property var bookmarkGroups: new Map()
+    readonly property bool singleRecent: !filterText.trim().length && !collapsed("recent")
+                                         && !bookmarkGroups.has("recent")
     property var contextRow: null
     // Drawer must not steal the initiating press before DragHandler activates.
     property Item pressedBookmark: null
@@ -318,7 +320,8 @@ Rectangle {
                                  bookmarkId: "",
                                  bookmarkIndex: -1
                              });
-            if (!collapsed(group))
+            // With no pinned folders the section itself hosts the Recent action.
+            if (!collapsed(group) && (query.length || group !== "recent" || hits.length > 1))
                 desired.push(...hits);
         }
         const volumes = JSON.parse(places.volumes || "[]");
@@ -1460,7 +1463,10 @@ Rectangle {
                     sidebar.openTab(row);
                     return;
                 }
-                sidebar.choose(row);
+                if (row?.id === "section/recent" && sidebar.singleRecent)
+                    sidebar.recentRequested();
+                else
+                    sidebar.choose(row);
             }
             readonly property var exportModel: sidebar.Window.window?.activeFileView
                                                ?.activeDirectoryModel
@@ -1610,6 +1616,7 @@ Rectangle {
                 id: destination
                 required property int index
                 required property var model
+                readonly property bool combined: model.id === "section/recent" && sidebar.singleRecent
                 readonly property Item pinTarget: pinDrop
                 readonly property bool pinAllowed: sidebar.draggedFolder.length > 0 && !places.busy
                                                    && !sidebar.filterText.trim().length
@@ -1632,6 +1639,23 @@ Rectangle {
                 width: ListView.view.width
                 height: button.implicitHeight
                 z: sidebar.draggedId === model.bookmarkId && sidebar.draggedId.length ? 2 : 0
+                Loader {
+                    active: destination.combined
+                    x: button.width
+                    width: parent.width - button.width
+                    height: parent.height
+                    sourceComponent: ToolbarButton {
+                        onClicked: {
+                            destinations.currentIndex = destination.index;
+                            destinations.forceActiveFocus();
+                            sidebar.recentRequested();
+                        }
+                        objectName: "recentButton"
+                        text: qsTr("Recent files")
+                        symbol: "history"
+                        textAlignment: Text.AlignLeft
+                    }
+                }
                 PinZone {
                     id: pinDrop
                     pinGroup: destination.model.group
@@ -1861,7 +1885,7 @@ Rectangle {
                     }
                     objectName: destination.model.kind === "recent" ? "recentButton" : "place-"
                                                                       + destination.model.id
-                    width: parent.width
+                    width: destination.combined ? Theme.touchTargetSize : parent.width
                     height: implicitHeight
                     text: {
                         const name = sidebar.labelFor(destination.record);
@@ -1906,6 +1930,7 @@ Rectangle {
                         Text {
                             Layout.fillWidth: true
                             Layout.minimumWidth: 0
+                            visible: !destination.combined
                             text: button.text
                             maximumLineCount: sidebar.rankedQuery && button.wrapText ? 3 : 2147483647
                             wrapMode: button.wrapText ? Text.Wrap : Text.NoWrap

@@ -63,7 +63,7 @@ static void probe(QQuickWindow *w, QQmlEngine *) {
        "initial layout");
   list->setProperty("currentIndex", header);
   check(QMetaObject::invokeMethod(list, "positionViewAtIndex",
-                                  Q_ARG(int, header), Q_ARG(int, 1)),
+                                  Q_ARG(int, header + 1), Q_ARG(int, 1)),
         "center");
   const std::array<QString, 4> names{key(header - 1), key(header),
                                      "section/places", "home"};
@@ -124,7 +124,7 @@ static void probe(QQuickWindow *w, QQmlEngine *) {
   QObject::connect(model, &QAbstractItemModel::rowsMoved, &scope,
                    [&] { ++moved; });
   auto range = [&](int start, int end) {
-    check(start == header + 1 && end == start, "wrong interval");
+    check(start == header + 1 && end == start + 1, "wrong interval");
   };
   QObject::connect(model, &QAbstractItemModel::rowsInserted, &scope,
                    [&](QModelIndex, int a, int b) {
@@ -181,7 +181,7 @@ static void probe(QQuickWindow *w, QQmlEngine *) {
       wait(
           [&] {
             return !places->property("busy").toBool() &&
-                   model->rowCount() == count - (i % 2);
+                   model->rowCount() == count - 2 * (i % 2);
           },
           "toggle");
     }

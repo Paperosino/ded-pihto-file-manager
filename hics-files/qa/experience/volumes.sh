@@ -20,6 +20,9 @@ if [[ ${4:-} == sections ]]; then
         mkdir "$base/home/folder$i"
         printf '[[bookmark]]\nid="test%s"\nuri="file:///work/home/folder%s"\nlabel="Folder %s"\nicon="folder"\norder=%s\n' "$i" "$i" "$i" "$i"
     done > "$base/bookmarks"
+    # Recent without pins is one combined control. Exercise a real collapsible run.
+    mkdir "$base/home/recent-pin"
+    printf '[[bookmark]]\nid="recent-pin"\nuri="file:///work/home/recent-pin"\nlabel="Pinned"\nicon="folder"\norder=49\npin_slot="recent"\n' >> "$base/bookmarks"
     { echo "version = 1"; cat "$base/bookmarks"; } > "$base/config/hics-fm/bookmarks.toml"
 fi
 mkdir "$base"/{alpha,beta,external}

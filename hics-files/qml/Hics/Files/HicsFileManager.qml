@@ -1742,12 +1742,14 @@ ApplicationWindow {
         color: Theme.surfaceContainer
         GridLayout {
             id: headerGrid
-            // REQ-UI layout: the action row needs about 780 px for twelve buttons, so two
-            // columns only fit once the window leaves room for navigation plus actions.
-            // Below that the rows stack; at 1100 px a two-column grid pushed the actions
-            // toolbar sixty pixels past the window edge.
-            columns: toolbarEditor.navigation.rows === 2 || window.width <
-                     (toolbarEditor.navigation.rows === 1 ? 1200 : 1400) ? 1 : 2
+            // Reserve room for navigation, the chosen path fraction, pinned commands,
+            // search and overflow. Selection changes must not change the row count.
+            // Linked navigation and copy-across need two additional slots in split mode.
+            readonly property real singleRowMinimum: Theme.scaled((toolbarEditor.profile ? 870 : 815)
+                                                        + (window.splitOpen ? 112 : 0))
+                                                     / (1 - toolbarEditor.navigation.percent / 100)
+            columns: toolbarEditor.navigation.rows === 2 || width < (toolbarEditor.navigation.rows === 1
+                     ? Theme.scaled(1176) : singleRowMinimum) ? 1 : 2
             rowSpacing: Theme.small
             columnSpacing: Theme.small
             anchors.fill: parent
@@ -2397,7 +2399,10 @@ ApplicationWindow {
             }
             Item {
                 id: actionStrip
-                readonly property real spacing: toolbarEditor.current.compact ? Theme.small : Theme.spaceM
+                readonly property bool tight: headerGrid.columns === 2 && !toolbarEditor.profile
+                                              && headerGrid.width < Theme.scaled(1640)
+                readonly property real spacing: tight ? Theme.spaceXS :
+                                                toolbarEditor.current.compact ? Theme.small : Theme.spaceM
                 readonly property bool iconOnly: !toolbarEditor.layout.labels || width < Theme.scaled(1320)
                 readonly property var shown: toolbarEditor.shown.concat(navigationStripItem.spill)
                 readonly property var commands: {
@@ -2666,14 +2671,14 @@ ApplicationWindow {
                     //: %1 names the display mode.
                     Accessible.name: qsTr("View: %1").arg(text)
                     toolTipText: Accessible.name
-                    trailingSymbol: "expand_more"
+                    trailingSymbol: actionStrip.tight ? "" : "expand_more"
                     symbol: activeFileView.iconsActive ? "grid_view" : activeFileView.columnsActive
                                                          ? "view_column" :
                                                            activeFileView.galleryActive
                                                            ? "gallery_thumbnail" :
                                                              activeFileView.treeActive
                                                              ? "account_tree" : "view_list"
-                    compact: inNavigation || (!toolbarEditor.profile ? window.width < Theme.space4XL * 20 : actionStrip.iconOnly)
+                    compact: inNavigation || actionStrip.tight || (!toolbarEditor.profile ? window.width < Theme.space4XL * 20 : actionStrip.iconOnly)
                     checked: viewMenu.chainOpen
                     contentColor: checked ? Theme.onPrimaryContainer : Theme.onSurface
                     HicsMenu {
