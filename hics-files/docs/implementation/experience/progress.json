@@ -101,7 +101,7 @@
   {"id": "E01", "priority": "P0", "status": "met", "sha": "27cb39a281ca7c7b592e7bbea0c7ef74eae25de3", "evidence": "portal-filters.md"},
   {"id": "E02", "priority": "P0", "status": "met", "sha": "cbc5fada7c3a6315157679e6222bbf56b5bd680d", "evidence": "portal-parent.md"},
   {"id": "E03", "priority": "P1", "status": "met", "sha": "809fd3186390f9312c68dbdfd75c7309a8e24325", "evidence": "portal-options.md"},
-  {"id": "E04", "priority": "P1", "status": "unassessed"},
+  {"id": "E04", "priority": "P1", "status": "met", "sha": "1afa15b3346ee7502aca0125939243f845c79775", "evidence": "send-to.md"},
   {"id": "E05", "priority": "P1", "status": "unassessed"},
   {"id": "E06", "priority": "P1", "status": "unassessed"},
   {"id": "E07", "priority": "P1", "status": "unassessed"},
