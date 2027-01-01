@@ -103,7 +103,7 @@
   {"id": "E03", "priority": "P1", "status": "met", "sha": "809fd3186390f9312c68dbdfd75c7309a8e24325", "evidence": "portal-options.md"},
   {"id": "E04", "priority": "P1", "status": "met", "sha": "1afa15b3346ee7502aca0125939243f845c79775", "evidence": "send-to.md"},
   {"id": "E05", "priority": "P1", "status": "met", "sha": "2293b4e0cdb1dc06f22417335d1c0be20323d88f", "evidence": "git-inspector.md"},
-  {"id": "E06", "priority": "P1", "status": "unassessed"},
+  {"id": "E06", "priority": "P1", "status": "met", "sha": "a84d551688955612263d8c16abaa405ee1899cd3", "evidence": "cloud-status.md"},
   {"id": "E07", "priority": "P1", "status": "unassessed"},
   {"id": "E08", "priority": "P1", "status": "unassessed"},
   {"id": "E09", "priority": "P2", "status": "unassessed"},
