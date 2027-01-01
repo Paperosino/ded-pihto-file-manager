@@ -103,6 +103,8 @@ elif [[ $3 == sizes ]]; then
     truncate -s 987654 "$base/home/folder/nested"
     touch "$base/home/zero"
     printf abcd >"$base/home/four"
+elif [[ $3 == qt-* ]]; then
+    : # fixture is created by qt-desktop.sh
 elif [[ $3 != empty && $3 != names-* ]]; then
 for n in {001..080}; do echo abc >"$base/home/file$n"; done
 fi
@@ -111,6 +113,7 @@ modes=("$3")
 if [[ $3 == sortkeys ]]; then modes+=(sortkeys-restart); fi
 if [[ $3 == caption ]]; then modes+=(caption-restart); fi
 mounts=()
+if [[ $3 == qt-weston || $3 == qt-labwc ]]; then source qa/experience/qt-desktop.sh; fi
 if [[ $3 == art ]]; then
     modes+=(art-restart art-reset)
     mounts+=(--ro-bind "$base/home/album" /work/home/album)
@@ -133,7 +136,7 @@ timeout 90 bwrap 9>&- --die-with-parent --unshare-all --new-session --ro-bind /u
     --symlink usr/lib /lib --symlink usr/lib /lib64 --ro-bind /etc /etc --proc /proc --dev /dev \
     --ro-bind "$app" /app --ro-bind "$(dirname "$app")/hics-fm-preview" /hics-fm-preview \
     --ro-bind "$base/probe.so" /probe.so --bind "$base" /work --bind "$base/home" /work/alias \
-    "${mounts[@]}" --bind "$base/storage" /var/tmp --bind "$base/storage" /tmp --chdir /work/home \
+    --bind "$base/storage" /var/tmp --bind "$base/storage" /tmp "${mounts[@]}" --chdir /work/home \
     /usr/bin/env -i HOME=/work/home XDG_STATE_HOME=/work/state \
     XDG_CACHE_HOME=/work/cache XDG_CONFIG_HOME=/work/config XDG_DATA_HOME=/work/data XDG_RUNTIME_DIR=/work/run TMPDIR=/work/run \
     PATH=/usr/bin LANG=ru_RU.UTF-8 FOOTER_SCALE="$4" FOOTER_MODE="$mode" QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software LD_PRELOAD=/probe.so "${options[@]}" /app \

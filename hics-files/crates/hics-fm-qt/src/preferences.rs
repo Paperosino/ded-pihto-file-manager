@@ -23,6 +23,7 @@ mod qobject {
         #[qproperty(i32, row_rules, cxx_name = "rowRules", READ, NOTIFY)]
         #[qproperty(i32, icon_caption, cxx_name = "iconCaption", READ, NOTIFY)]
         #[qproperty(bool, selection_boxes, cxx_name = "selectionBoxes", READ, NOTIFY)]
+        #[qproperty(bool, qt_appearance, cxx_name = "qtAppearance", READ, NOTIFY)]
         #[qproperty(
             bool,
             rename_select_basename_only,
@@ -135,6 +136,9 @@ mod qobject {
         #[cxx_name = "requestSelectionBoxes"]
         fn request_selection_boxes(self: Pin<&mut PreferencesModel>, enabled: bool);
         #[qinvokable]
+        #[cxx_name = "requestQtAppearance"]
+        fn request_qt_appearance(self: Pin<&mut PreferencesModel>, enabled: bool);
+        #[qinvokable]
         #[cxx_name = "requestRenameSelectBasenameOnly"]
         fn request_rename_select_basename_only(self: Pin<&mut PreferencesModel>, enabled: bool);
         /// Interface scale in percent (100..200, 25 % steps); applied live.
@@ -216,6 +220,7 @@ pub struct PreferencesModelRust {
     row_rules: i32,
     icon_caption: i32,
     selection_boxes: bool,
+    qt_appearance: bool,
     rename_select_basename_only: bool,
     ui_scale: i32,
     reduce_motion: bool,
@@ -244,6 +249,7 @@ enum Change {
     RowRules(i32),
     IconCaption(i32),
     SelectionBoxes(bool),
+    QtAppearance(bool),
     RenameSelection(bool),
     UiScale(i32),
     ReduceMotion(bool),
@@ -280,6 +286,7 @@ struct DesktopPolicy {
     row_rules: i32,
     icon_caption: i32,
     selection_boxes: bool,
+    qt_appearance: bool,
     telemetry: Option<bool>,
     auto_mount: bool,
 }
@@ -335,6 +342,7 @@ impl Default for PreferencesModelRust {
             row_rules: 0,
             icon_caption: 0,
             selection_boxes: false,
+            qt_appearance: false,
             rename_select_basename_only: true,
             ui_scale: 100,
             reduce_motion: false,
@@ -367,6 +375,7 @@ impl Change {
             Self::RowRules(size) => ("view", "row_rules", value(i64::from(size))),
             Self::IconCaption(choice) => ("view", "icon_caption", value(i64::from(choice))),
             Self::SelectionBoxes(enabled) => ("view", "selection_boxes", value(enabled)),
+            Self::QtAppearance(enabled) => ("view", "qt_appearance", value(enabled)),
             Self::RenameSelection(enabled) => {
                 ("interaction", "rename_select_basename_only", value(enabled))
             },
@@ -634,6 +643,12 @@ impl qobject::PreferencesModel {
         }
         self.as_mut().start(Some(Change::SelectionBoxes(enabled)));
     }
+    fn request_qt_appearance(mut self: Pin<&mut Self>, enabled: bool) {
+        if *self.busy() || !*self.ready() {
+            return;
+        }
+        self.as_mut().start(Some(Change::QtAppearance(enabled)));
+    }
 
     fn request_rename_select_basename_only(mut self: Pin<&mut Self>, enabled: bool) {
         if *self.busy() || !*self.ready() {
@@ -730,6 +745,7 @@ impl qobject::PreferencesModel {
                         telemetry,
                         auto_mount,
                         selection_boxes,
+                        qt_appearance,
                         list_thumbnail_size,
                         row_rules,
                         icon_caption,
@@ -758,6 +774,7 @@ impl qobject::PreferencesModel {
                 self.as_mut().rust_mut().row_rules = row_rules;
                 self.as_mut().rust_mut().icon_caption = icon_caption;
                 self.as_mut().rust_mut().selection_boxes = selection_boxes;
+                self.as_mut().rust_mut().qt_appearance = qt_appearance;
                 self.as_mut().rust_mut().rename_select_basename_only = rename_basename;
                 self.as_mut().rust_mut().ui_scale = ui_scale;
                 self.as_mut().rust_mut().reduce_motion = reduce_motion;
@@ -783,6 +800,7 @@ impl qobject::PreferencesModel {
                     self.as_mut().rust_mut().row_rules = 0;
                     self.as_mut().rust_mut().icon_caption = 0;
                     self.as_mut().rust_mut().selection_boxes = false;
+                    self.as_mut().rust_mut().qt_appearance = false;
                     self.as_mut().rust_mut().rename_select_basename_only = true;
                     self.as_mut().rust_mut().ui_scale = 100;
                     self.as_mut().rust_mut().reduce_motion = false;
@@ -819,6 +837,7 @@ impl qobject::PreferencesModel {
         self.as_mut().row_rules_changed();
         self.as_mut().icon_caption_changed();
         self.as_mut().selection_boxes_changed();
+        self.as_mut().qt_appearance_changed();
         self.as_mut().rename_select_basename_only_changed();
         self.as_mut().ui_scale_changed();
         self.as_mut().reduce_motion_changed();

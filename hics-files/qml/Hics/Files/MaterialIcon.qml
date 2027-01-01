@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import QtQuick.Controls.impl as ControlsImpl
 import Hics.Files 1.0
 
 Text {
@@ -13,7 +14,30 @@ Text {
     onColorChanged: cache.invalidate()
     onWidthChanged: cache.invalidate()
     onHeightChanged: cache.invalidate()
-    text: symbol
+    // Keep an em in the same font for the surrounding layout. No external
+    // path is accepted here. Missing theme entries retain the bundled glyph.
+    text: themed.ready ? "\u2003" : symbol
+    Loader {
+        id: themed
+        property bool ready: false
+        function syncIcon() {
+            ready = !!item && item.status === Image.Ready;
+        }
+        active: Theme.qtAppearance && Theme.desktopIcon(glyph.symbol).length > 0
+        onItemChanged: Qt.callLater(syncIcon)
+        anchors.centerIn: parent
+        width: glyph.font.pixelSize
+        height: width
+        sourceComponent: ControlsImpl.IconImage {
+            objectName: "qtSystemIcon"
+            name: Theme.desktopIcon(glyph.symbol)
+            color: glyph.color
+            onStatusChanged: Qt.callLater(themed.syncIcon)
+            visible: themed.ready && status === Image.Ready
+            fillMode: Image.PreserveAspectFit
+            Accessible.ignored: true
+        }
+    }
     font.family: Theme.symbolFamily
     font.pixelSize: Theme.iconStandard
     font.variableAxes: ({

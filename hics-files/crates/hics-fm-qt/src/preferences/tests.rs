@@ -820,3 +820,21 @@ fn icon_caption_roundtrip_and_bounds() -> TestResult {
     }
     Ok(())
 }
+
+#[test]
+fn qt_appearance_roundtrip_and_bounds() -> TestResult {
+    let dir = tempfile::tempdir()?;
+    let path = dir.path().join("config.toml");
+    fs::write(&path, "version=1\n[view]\nselection_boxes=true\n")?;
+    for choice in [true, false] {
+        save_setting(&path, Change::QtAppearance(choice)).map_err(|e| e.details)?;
+        let policy = load_policies(&path).map_err(|e| e.details)?;
+        assert_eq!(policy.11.qt_appearance, choice);
+        assert!(policy.11.selection_boxes);
+    }
+    for value in ["0", "-1", "6", "1.5"] {
+        fs::write(&path, format!("version=1\n[view]\nqt_appearance={value}\n"))?;
+        assert!(load_policies(&path).is_err());
+    }
+    Ok(())
+}

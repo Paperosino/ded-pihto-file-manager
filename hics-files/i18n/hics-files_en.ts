@@ -2309,6 +2309,10 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
             <translation>Preview cached thumbnails on hover</translation>
         </message>
         <message>
+            <source>Use Qt system appearance</source>
+            <translation>Use Qt system appearance</translation>
+        </message>
+        <message>
             <source>Sort: %1, %2</source>
             <extracomment>%1 is the sort key and %2 the direction.</extracomment>
             <translation>Sort: %1, %2</translation>

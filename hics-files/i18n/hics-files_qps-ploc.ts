@@ -2322,6 +2322,10 @@ Méŕĝé ĉómƀíńéš áĺĺ ƒóĺđéŕ ṕáíŕš áńđ áđđš óńĺ
             <translation>Ĥíĉš Fíĺéš: Ṕŕéṽíéŵ ĉáĉĥéđ ţĥúmƀńáíĺš óń ĥóṽéŕ···········</translation>
         </message>
         <message>
+            <source>Use Qt system appearance</source>
+            <translation>Ĥíĉš Fíĺéš: Úšé Qţ šýšţém áṕṕéáŕáńĉé········</translation>
+        </message>
+        <message>
             <source>Sort: %1, %2</source>
             <extracomment>%1 is the sort key and %2 the direction.</extracomment>
             <translation>Ĥíĉš Fíĺéš: Šóŕţ: %1, %2····</translation>

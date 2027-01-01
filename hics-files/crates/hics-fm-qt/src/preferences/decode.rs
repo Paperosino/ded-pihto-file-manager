@@ -95,6 +95,9 @@ pub(super) fn decode(bytes: &[u8]) -> Result<DocumentMut, Failure> {
         if table.get("selection_boxes").is_some_and(|item| item.as_bool().is_none()) {
             return Err(Failure::new("invalid", "view.selection_boxes must be a boolean"));
         }
+        if table.get("qt_appearance").is_some_and(|item| item.as_bool().is_none()) {
+            return Err(Failure::new("invalid", "view.qt_appearance must be a boolean"));
+        }
     }
     if let Some(interaction) = document.get("interaction") {
         let Some(table) = interaction.as_table_like() else {
@@ -264,6 +267,11 @@ pub(super) fn policies(document: &DocumentMut) -> Policies {
             selection_boxes: document
                 .get("view")
                 .and_then(|v| v.get("selection_boxes"))
+                .and_then(toml_edit::Item::as_bool)
+                .unwrap_or(false),
+            qt_appearance: document
+                .get("view")
+                .and_then(|v| v.get("qt_appearance"))
                 .and_then(toml_edit::Item::as_bool)
                 .unwrap_or(false),
             auto_mount: document

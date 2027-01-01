@@ -98,6 +98,7 @@ pub(super) fn preserve_unknown(
                 "single_click_open",
                 "hover_preview",
                 "selection_boxes",
+                "qt_appearance",
                 "list_thumbnail_size",
                 "row_rules",
                 "icon_caption",

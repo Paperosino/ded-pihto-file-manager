@@ -11,7 +11,10 @@ QtObject {
     readonly property FontLoader symbolFont: FontLoader {
         source: "qrc:/hics/files/fonts/MaterialSymbolsRounded.ttf"
     }
-    readonly property string fontFamily: bodyFont.name
+    readonly property bool qtAppearance: typeof hicsPreferences !== "undefined" && hicsPreferences
+                                         && hicsPreferences.qtAppearance === true
+    readonly property SystemPalette systemColors: SystemPalette { colorGroup: SystemPalette.Active }
+    readonly property string fontFamily: qtAppearance ? Qt.application.font.family : bodyFont.name
     readonly property string symbolFamily: symbolFont.name
     // REQ-A11Y-034/038: the environment override is kept for controlled probes, and the
     // saved preference is a live binding so switching it takes effect without a restart.
@@ -313,7 +316,77 @@ QtObject {
     function scaledReal(value) {
         return Tokens.realSize(value, uiScale);
     }
+    readonly property var iconNames: ({
+        menu: "application-menu", arrow_back: "go-previous", arrow_forward: "go-next",
+        home: "go-home", arrow_upward: "go-up", arrow_downward: "go-down",
+        chevron_left: "go-previous", chevron_right: "go-next", add: "list-add",
+        remove: "list-remove", close: "window-close", refresh: "view-refresh",
+        history: "document-open-recent", search: "edit-find", edit: "document-edit",
+        content_copy: "edit-copy", content_cut: "edit-cut", content_paste: "edit-paste",
+        delete: "user-trash", delete_forever: "edit-delete", undo: "edit-undo",
+        redo: "edit-redo", select_all: "edit-select-all", create_new_folder: "folder-new",
+        folder: "folder", folder_open: "folder-open",
+        folder_zip: "package-x-generic", bookmark: "user-bookmarks", bookmark_add: "bookmark-new",
+        description: "text-x-generic", insert_drive_file: "text-x-generic", image: "image-x-generic",
+        music_note: "audio-x-generic", movie: "video-x-generic", warning: "dialog-warning",
+        error: "dialog-error", info: "dialog-information", settings: "preferences-system",
+        check: "dialog-ok", cancel: "dialog-cancel", save: "document-save",
+        grid_view: "view-grid", view_list: "view-list-details", open_in_new: "window-new",
+        more_horiz: "view-more-horizontal", more_vert: "view-more", filter_alt: "view-filter",
+        terminal: "utilities-terminal", download: "folder-download", computer: "computer",
+        storage: "drive-harddisk", link: "emblem-symbolic-link", lock: "changes-prevent"
+    })
+    function desktopIcon(symbol) {
+        if (!Object.prototype.hasOwnProperty.call(iconNames, symbol))
+            return "";
+        const name = iconNames[symbol];
+        return name + "-symbolic";
+    }
     function role(name, fallback) {
+        if (qtAppearance && !name.startsWith("term")) {
+            const p = systemColors;
+            const dark = p.window.hslLightness < 0.5;
+            const paper = highContrast ? (dark ? "#000000" : "#ffffff") : p.window;
+            const ink = highContrast ? (dark ? "#ffffff" : "#000000") : p.windowText;
+            const accent = highContrast ? ink : p.highlight;
+            const onAccent = highContrast ? paper : p.highlightedText;
+            switch (name) {
+            case "background": case "surface": case "surfaceDim": case "surfaceContainerLow":
+                return paper;
+            case "surfaceContainerLowest": case "surfaceBright":
+                return highContrast ? paper : p.base;
+            case "surfaceContainer": case "surfaceVariant":
+                return highContrast ? paper : p.alternateBase;
+            case "surfaceContainerHigh": case "surfaceContainerHighest":
+                return highContrast ? paper : p.button;
+            case "inverseSurface": case "outline": case "onBackground": case "onSurface":
+            case "onSurfaceVariant": case "onPrimaryContainer": case "onSecondaryContainer":
+            case "onTertiaryContainer": case "onErrorContainer": case "onSuccessContainer":
+                return ink;
+            case "outlineVariant":
+                return highContrast ? ink : p.mid;
+            case "inverseOnSurface": case "onSecondary": case "onTertiary":
+                return paper;
+            case "primaryContainer": case "secondaryContainer": case "tertiaryContainer":
+            case "errorContainer": case "successContainer":
+                return Qt.tint(paper, Qt.alpha(accent, highContrast ? 0.18 : 0.22));
+            case "primary": case "surfaceTint": case "inversePrimary":
+                return accent;
+            case "onPrimary":
+                return onAccent;
+            case "secondary": case "tertiary":
+                return highContrast ? ink : p.text;
+            case "shadow": case "scrim":
+                return "#000000";
+            case "error": case "success":
+                return highContrast ? ink : name === "error" ? (dark ? "#ffb4ab" : "#a41612")
+                                                             : (dark ? "#88dba1" : "#12602e");
+            case "onError": case "onSuccess":
+                return paper;
+            default:
+                return name.startsWith("on") ? paper : ink;
+            }
+        }
         return Tokens.lookup(displayRoles, name, fallback);
     }
 }

@@ -1,3 +1,5 @@
+#include <QIcon>
+#include <QPalette>
 #include <sys/statvfs.h>
 #include <fcntl.h>
 #include <sys/stat.h>
@@ -61,6 +63,7 @@ static void probe(QQuickWindow *w, QQmlEngine *) {
 #include "toolbar-editor.inc"
 #include "toolbar-overflow.inc"
 #include "footer-sizes.inc"
+#include "qt-appearance.inc"
 #include "sort-keys.inc"
 #include "icon-caption.inc"
 #include "folder-art.inc"
@@ -200,6 +203,8 @@ static void probe(QQuickWindow *w, QQmlEngine *) {
   qApp->quit();
 }
 static void setup() {
+  if (qgetenv("FOOTER_MODE").startsWith("qt-"))
+    QIcon::setThemeName(qgetenv("FOOTER_MODE").startsWith("qt-weston") ? "breeze" : "Adwaita");
   auto *timer = new QTimer(qApp);
   QObject::connect(timer, &QTimer::timeout, timer, [timer] {
     for (auto *window : QGuiApplication::allWindows()) {

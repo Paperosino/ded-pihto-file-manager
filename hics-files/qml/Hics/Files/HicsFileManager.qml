@@ -3104,7 +3104,18 @@ ApplicationWindow {
                                 objectName: "accessibilityMenu"
                                 title: qsTr("Accessibility")
                                 enabled: hicsPreferences.ready && !hicsPreferences.busy
+                                HicsMenuItem {
+                                    objectName: "qtAppearanceAction"
+                                    text: qsTr("Use Qt system appearance")
+                                    checkable: true
+                                    checked: Theme.qtAppearance
+                                    onTriggered: {
+                                        hicsPreferences.requestQtAppearance(!Theme.qtAppearance);
+                                        checked = Qt.binding(() => Theme.qtAppearance);
+                                    }
+                                }
                                 HicsMenu {
+                                    enabled: !Theme.qtAppearance
                                     objectName: "colorSchemeMenu"
                                     title: qsTr("Color scheme")
                                     Repeater {
