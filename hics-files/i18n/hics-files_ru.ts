@@ -6386,6 +6386,10 @@ Details: %2</source>
     <context>
         <name>PlacesSidebar</name>
         <message>
+            <source>This folder is unavailable. Check the path and access permissions.</source>
+            <translation>Эта папка недоступна. Проверьте путь и права доступа.</translation>
+        </message>
+        <message>
             <source>Cannot update the bookmark. Check the folder, volume UUID and duplicate bookmarks.</source>
             <translation>Не удалось изменить закладку. Проверьте папку, UUID тома и наличие дубликатов.</translation>
         </message>

@@ -23,7 +23,36 @@ if (phase == "missing") {
         return v.toObject()["available"].toBool();
     return false;
   };
+  auto docs = lookup(side, "place-XDG_DOCUMENTS_DIR");
+  check(docs && docs->property("mutedPlace").toBool() &&
+            docs->property("trailingSymbol").toString().isEmpty() &&
+            docs->property("toolTipText").toString().contains("Documents") &&
+            !docs->property("toolTipText").toString().contains("file:"),
+        "muted standard folder with readable tooltip");
+  auto speech = QAccessible::queryAccessibleInterface(docs);
+  check(speech && speech->text(QAccessible::Name).contains("недоступ"),
+        "announce unavailable standard folder");
+  select("place-XDG_DOCUMENTS_DIR");
+  auto reason = [&]() {
+    auto message = lookup(side, "unavailablePlaceReason");
+    return message ? message->property("text").toString() : QString();
+  };
+  check(reason().contains("права доступа") && !reason().contains("заклад", Qt::CaseInsensitive),
+        "no bookmark claim for standard folder");
+  check(w->grabWindow().save("/work/standard.png"), "standard folder message");
+  check(QDir().mkdir("/work/home/Documents"), "restore standard folder");
+  act("retryPlace");
+  wait([&] { return ready() && warning("") && location() == "file:///work/home/Documents"; },
+       "standard folder retry opens");
+  frame();
+  docs = lookup(side, "place-XDG_DOCUMENTS_DIR");
+  check(docs && !docs->property("mutedPlace").toBool() &&
+            !docs->property("toolTipText").toString().contains("file:"),
+        "restored folder available");
+  select("place-home");
+  wait([&] { return location() == "file:///work/home"; }, "home after standard folder");
   select("place-absent");
+  check(reason().contains("Закладка сохранена"), "bookmark retention explanation");
   check(warning("Offline"), "offline name and retry");
   act("retryPlace");
   wait([&] { return ready() && warning("Offline"); }, "failed retry");

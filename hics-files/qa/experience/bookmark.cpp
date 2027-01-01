@@ -1,3 +1,4 @@
+#include <QAccessible>
 #include <QMimeData>
 #include <QDir>
 #include <QDragEnterEvent>

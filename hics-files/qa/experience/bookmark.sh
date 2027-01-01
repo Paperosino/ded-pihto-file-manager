@@ -31,6 +31,7 @@ if [[ ${3:-} == pin ]]; then
 fi
 if [[ ${3:-} == missing ]]; then
     phases=(missing)
+    echo 'XDG_DOCUMENTS_DIR="$HOME/Documents"' > "$base/config/user-dirs.dirs"
     cat >> "$base/config/hics-fm/bookmarks.toml" <<'EXTRA'
 [[bookmark]]
 id="other"

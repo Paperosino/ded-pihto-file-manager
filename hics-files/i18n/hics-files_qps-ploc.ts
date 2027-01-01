@@ -6386,6 +6386,10 @@ Details: %2</source>
     <context>
         <name>PlacesSidebar</name>
         <message>
+            <source>This folder is unavailable. Check the path and access permissions.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥíš ƒóĺđéŕ íš úńáṽáíĺáƀĺé. Ĉĥéĉķ ţĥé ṕáţĥ áńđ áĉĉéšš ṕéŕmíššíóńš.·······················</translation>
+        </message>
+        <message>
             <source>Cannot update the bookmark. Check the folder, volume UUID and duplicate bookmarks.</source>
             <translation>Ĥíĉš Fíĺéš: Ĉáńńóţ úṕđáţé ţĥé ƀóóķmáŕķ. Ĉĥéĉķ ţĥé ƒóĺđéŕ, ṽóĺúmé ÚÚÍĐ áńđ đúṕĺíĉáţé ƀóóķmáŕķš.····························</translation>
         </message>

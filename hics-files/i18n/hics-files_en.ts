@@ -6351,6 +6351,10 @@ Details: %2</translation>
     <context>
         <name>PlacesSidebar</name>
         <message>
+            <source>This folder is unavailable. Check the path and access permissions.</source>
+            <translation>This folder is unavailable. Check the path and access permissions.</translation>
+        </message>
+        <message>
             <source>Cannot update the bookmark. Check the folder, volume UUID and duplicate bookmarks.</source>
             <translation>Cannot update the bookmark. Check the folder, volume UUID and duplicate bookmarks.</translation>
         </message>

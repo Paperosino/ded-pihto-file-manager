@@ -1397,7 +1397,9 @@ Rectangle {
                 Layout.fillWidth: true
                 text: sidebar.unavailableAttempt?.backend
                       ? qsTr("The backend for this location is unavailable.")
-                      : qsTr("This folder is unavailable. The bookmark has been kept.")
+                      : sidebar.unavailableAttempt?.bookmarkId
+                        ? qsTr("This folder is unavailable. The bookmark has been kept.")
+                        : qsTr("This folder is unavailable. Check the path and access permissions.")
                 color: Theme.error
                 wrapMode: Text.Wrap
                 Accessible.role: Accessible.AlertMessage
@@ -1873,7 +1875,7 @@ Rectangle {
                     wrapText: text.includes("\n") || destination.model.kind === "tagStatus" || destination.model.kind === "volume"
                     //: %1 identifies the unavailable item for assistive technology.
                     toolTipText: !destination.model.uri.length ? text : destination.model.available
-                                                                 ? destination.model.uri : qsTr(
+                                                                 ? Format.displayPath(destination.model.uri) : qsTr(
                                                                        "%1 — unavailable").arg(
                                                                        Format.displayPath(
                                                                            destination.model.uri))
