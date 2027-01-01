@@ -314,6 +314,10 @@
             <translation>Ĥíĉš Fíĺéš: Ĉĥóóšé đéšţíńáţíóń······</translation>
         </message>
         <message>
+            <source>Remaining files only. Review destination paths before copying. Conflicts are checked separately.</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕémáíńíńĝ ƒíĺéš óńĺý. Ŕéṽíéŵ đéšţíńáţíóń ṕáţĥš ƀéƒóŕé ĉóṕýíńĝ. Ĉóńƒĺíĉţš áŕé ĉĥéĉķéđ šéṕáŕáţéĺý.·································</translation>
+        </message>
+        <message>
             <source>Destination folder</source>
             <translation>Ĥíĉš Fíĺéš: Đéšţíńáţíóń ƒóĺđéŕ······</translation>
         </message>
@@ -487,6 +491,10 @@
             <source>Safe copy requires %1, available space is %2. Direct writing can use the safety margin but does not reduce the file size. An interruption may leave an incomplete file. Continue?</source>
             <extracomment>%1 is the estimated storage requirement, %2 the available space.</extracomment>
             <translation>Ĥíĉš Fíĺéš: Šáƒé ĉóṕý ŕéqúíŕéš %1, áṽáíĺáƀĺé šṕáĉé íš %2. Đíŕéĉţ ŵŕíţíńĝ ĉáń úšé ţĥé šáƒéţý máŕĝíń ƀúţ đóéš ńóţ ŕéđúĉé ţĥé ƒíĺé šížé. Áń íńţéŕŕúṕţíóń máý ĺéáṽé áń íńĉómṕĺéţé ƒíĺé. Ĉóńţíńúé?·····························································</translation>
+        </message>
+        <message>
+            <source>Choose another volume for remaining files</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĥóóšé áńóţĥéŕ ṽóĺúmé ƒóŕ ŕémáíńíńĝ ƒíĺéš··············</translation>
         </message>
         <message>
             <source>Copy stopped because free space could not be measured.</source>

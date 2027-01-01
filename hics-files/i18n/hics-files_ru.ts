@@ -314,6 +314,10 @@
             <translation>Выбрать назначение</translation>
         </message>
         <message>
+            <source>Remaining files only. Review destination paths before copying. Conflicts are checked separately.</source>
+            <translation>Только оставшиеся файлы. Проверьте пути назначения перед копированием. Конфликты проверяются отдельно.</translation>
+        </message>
+        <message>
             <source>Destination folder</source>
             <translation>Папка назначения</translation>
         </message>
@@ -487,6 +491,10 @@
             <source>Safe copy requires %1, available space is %2. Direct writing can use the safety margin but does not reduce the file size. An interruption may leave an incomplete file. Continue?</source>
             <extracomment>%1 is the estimated storage requirement, %2 the available space.</extracomment>
             <translation>Для безопасного копирования нужно %1, доступно %2. Прямая запись позволяет использовать запас места, но не уменьшает размер файла. При прерывании может остаться неполный файл. Продолжить?</translation>
+        </message>
+        <message>
+            <source>Choose another volume for remaining files</source>
+            <translation>Выбрать другой том для оставшихся файлов</translation>
         </message>
         <message>
             <source>Copy stopped because free space could not be measured.</source>

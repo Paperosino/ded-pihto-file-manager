@@ -930,3 +930,6 @@ fn aggregate_eta_counts_partial_sparse_files_without_claiming_commit() {
     let cancelled = r.progress_snapshot(&mut estimate, t + Duration::from_secs(5));
     assert!(cancelled["batchEtaSeconds"].is_null(), "cancelled ETA {cancelled}");
 }
+
+#[path = "copy_remaining_tests.rs"]
+mod remaining;

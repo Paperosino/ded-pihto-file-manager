@@ -262,6 +262,14 @@ mod tests {
                 context(),
             )
             .await?;
+        let (_, partial) = receipts.split_last().ok_or("missing copy receipts")?;
+        assert!(
+            retirement_coverage(&plan, partial, &target_uri).is_err(),
+            "a partial destination must not authorize source retirement"
+        );
+        for name in ["file", "hard"] {
+            assert_eq!(fs::read(source.join(name))?, b"data", "original {name} must survive");
+        }
         let coverage = retirement_coverage(&plan, &receipts, &target_uri)?;
         assert_eq!(coverage.len(), plan.entries.len());
         let mut changed = receipts.clone();

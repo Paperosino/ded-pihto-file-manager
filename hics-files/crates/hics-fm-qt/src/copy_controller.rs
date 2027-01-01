@@ -2,6 +2,34 @@
 use super::*;
 use crate::worker::recover_worker;
 
+// A measured shortage stops before the next mutation, after draining every
+// returned receipt. Never infer the tail from the truncated UI rows or copied
+// count (skips also consume slots). No conflict decisions or direct-write consent
+// may travel to another destination.
+pub(super) fn remaining_selection(report: &Report, wire: &str) -> Option<String> {
+    if report.phase != 6
+        || report.space_warning_kind != "short"
+        || report.processed >= report.total
+        || report.uncertain_direct.is_some()
+        || report.symbolic_links
+        || report.hardlinks
+    {
+        return None;
+    }
+    let items = copy_sources::decode(wire).ok()?;
+    if items.len() != report.total {
+        return None;
+    }
+    let tail = items.get(report.processed..)?;
+    if tail
+        .iter()
+        .any(|item| item.expected.is_none() || hics_fm_core::is_document_portal_uri(&item.uri))
+    {
+        return None;
+    }
+    copy_sources::encode(tail).ok()
+}
+
 impl CopyJobRust {
     fn accepts_loaded_report(&self, token: &CancellationToken, serial: u64) -> bool {
         !token.is_cancelled() && self.serial == serial && !self.has_report
@@ -739,7 +767,16 @@ impl qobject::CopyJob {
                     if entries.is_empty() { None } else { copy_sources::encode(&entries).ok() }
                 });
             let undo_op = report.undo_op;
-            let snapshot = report.encode(true);
+            let snapshot = if links == LinkMode::None
+                && update_guard.is_empty()
+                && let Some(tail) = remaining_selection(&report, &sources)
+            {
+                let mut value = report.snapshot_value(true);
+                value["remainingSelection"] = Value::String(tail);
+                value.to_string()
+            } else {
+                report.encode(true)
+            };
             let summary = report.encode(false);
             let prompt = (report.phase == 6).then(|| SpacePrompt {
                 sources,

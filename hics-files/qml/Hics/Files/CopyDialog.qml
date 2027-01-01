@@ -227,6 +227,11 @@ Dialog {
     function submitWithPolicy(automatic) {
         if (job.busy || nameCheck.pending)
             return;
+        // A consumed prefix cannot be retried under a new conflict policy.
+        if (report.phase === 6 && report.processed > 0 && report.remainingSelection) {
+            chooseRemaining(path.text);
+            return;
+        }
         if (movePending || linkMode || portalImport) {
             dispatchCopy(automatic);
             return;
@@ -256,9 +261,18 @@ Dialog {
         if (!job.busy)
             conflictActions.request = "";
     }
+    property bool redirectedBatch: false
+    function chooseRemaining(target) {
+        const tail = report.remainingSelection;
+        if (!tail || job.busy || destination.creatingDirectory || movePending || portalImport || linkMode)
+            return;
+        showFor(tail, target, false);
+        redirectedBatch = true;
+    }
     function showFor(sources, initialTarget, locked) {
         if (nameCheck && nameCheck.pending) nameCheck.discard();
         if (!job.busy && !destination.creatingDirectory) {
+            redirectedBatch = false;
             publishedBatch = null;
             automaticPaste = null;
             pasteSourceCount = 0;
@@ -870,6 +884,33 @@ Dialog {
                 wrapMode: Text.Wrap
                 color: Theme.onSurface
                 Accessible.name: text
+            }
+            Label {
+                Layout.fillWidth: true
+                visible: dialog.redirectedBatch && dialog.canBrowse
+                color: Theme.onSurface
+                wrapMode: Text.Wrap
+                text: qsTr("Remaining files only. Review destination paths before copying. Conflicts are checked separately.")
+            }
+            ListView {
+                id: remainingPaths
+                readonly property string folder: visible ? destination.localDestination(path.text) : ""
+                objectName: "copyRemainingPaths"
+                Layout.fillWidth: true
+                Layout.preferredHeight: Math.min(contentHeight, Theme.scaled(112))
+                visible: dialog.redirectedBatch && dialog.canBrowse
+                clip: true
+                model: folder.length ? JSON.parse(dialog.sourcesJson) : []
+                ScrollBar.vertical: ScrollBar {}
+                delegate: Label {
+                    required property var modelData
+                    width: remainingPaths.width - Theme.spaceM
+                    textFormat: Text.PlainText
+                    color: Theme.onSurface
+                    wrapMode: Text.WrapAnywhere
+                    text: Format.displayPath(remainingPaths.folder.replace(/\/$/, "") + "/"
+                                             + modelData.uri.slice(modelData.uri.lastIndexOf("/") + 1))
+                }
             }
             Label {
                 text: qsTr("Destination folder")
@@ -1513,6 +1554,14 @@ Dialog {
                           qsTr("Safe copy requires %1, available space is %2. Direct writing can use the safety margin but does not reduce the file size. An interruption may leave an incomplete file. Continue?").arg(
                               space[0] || qsTr("unknown")).arg(space[1] || qsTr("unknown")) : qsTr(
                               "The size of every file could not be determined, so free space is no guarantee. Continue?")
+            }
+            ToolbarButton {
+                onClicked: dialog.chooseRemaining(path.text)
+                objectName: "copyChooseVolume"
+                visible: !job.busy && !!dialog.report.remainingSelection && !dialog.movePending
+                         && !dialog.portalImport && !dialog.linkMode
+                text: qsTr("Choose another volume for remaining files")
+                symbol: "folder_open"
             }
             // Only the case the mode label does not cover: the sizes were unknown, so the
             // copy proceeds without a space guarantee. Repeating the numbers here would show

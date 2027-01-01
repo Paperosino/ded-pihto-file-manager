@@ -313,6 +313,10 @@
             <translation>Choose destination</translation>
         </message>
         <message>
+            <source>Remaining files only. Review destination paths before copying. Conflicts are checked separately.</source>
+            <translation>Remaining files only. Review destination paths before copying. Conflicts are checked separately.</translation>
+        </message>
+        <message>
             <source>Destination folder</source>
             <translation>Destination folder</translation>
         </message>
@@ -483,6 +487,10 @@
             <source>Safe copy requires %1, available space is %2. Direct writing can use the safety margin but does not reduce the file size. An interruption may leave an incomplete file. Continue?</source>
             <extracomment>%1 is the estimated storage requirement, %2 the available space.</extracomment>
             <translation>Safe copy requires %1, available space is %2. Direct writing can use the safety margin but does not reduce the file size. An interruption may leave an incomplete file. Continue?</translation>
+        </message>
+        <message>
+            <source>Choose another volume for remaining files</source>
+            <translation>Choose another volume for remaining files</translation>
         </message>
         <message>
             <source>Copy stopped because free space could not be measured.</source>
