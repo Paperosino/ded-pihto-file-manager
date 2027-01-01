@@ -107,7 +107,7 @@
   {"id": "E07", "priority": "P1", "status": "partial", "sha": "d7338a4776f465ab72b04504de9857a8e8479dec", "evidence": "removal-busy.md", "reason": "external-physical-usb"},
   {"id": "E08", "priority": "P1", "status": "met", "sha": "8dc02eab4420ea9e897cd335413bed541fcfde0c", "evidence": "terminal-link.md"},
   {"id": "E09", "priority": "P2", "status": "met", "sha": "e96c9aba7e6d9852e6a01893ef6111c4d8dccb84", "evidence": "previous-versions.md"},
-  {"id": "E10", "priority": "P2", "status": "unassessed"},
+  {"id": "E10", "priority": "P2", "status": "met", "sha": "0ab4fa94dd1ce2640d9053446111fbce347b60ca", "evidence": "remote-document.md"},
   {"id": "E11", "priority": "P2", "status": "unassessed"},
   {"id": "E12", "priority": "P2", "status": "unassessed"},
   {"id": "HM-ARC-001", "priority": "P0", "status": "met", "sha": "0fbcf46d5acf1c904cea5e90221419214e083ab6", "evidence": "motion-standalone.md"},
