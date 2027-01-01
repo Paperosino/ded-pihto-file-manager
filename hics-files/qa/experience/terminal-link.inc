@@ -58,9 +58,16 @@ cwd(target);
 command("pwd > /work/after");
 wait([&] { return receipt("after") == target + '\n'; }, "deferred directory");
 view->forceActiveFocus();
+const qreal singleWidth = view->width();
 key(Qt::Key_E, toggle);
 wait([&] { return window->property("secondaryActive").toBool() &&
                    panel()->property("folderPath").toString().toUtf8() == target; }, "split");
+wait([&] { return view->width() > 0 && view->width() < singleWidth; }, "split geometry");
+auto *flight = view->property("folderFlight").value<QObject *>();
+check(flight && flight->property("running").isValid(), "folder transition available");
+check(!flight->property("running").toBool() ||
+          flight->property("targetRect").toRectF().width() <= view->width() + 1,
+      "old folder transition must not cover the second pane");
 key(Qt::Key_Up, Qt::AltModifier);
 wait([&] { return panel()->property("folderPath").toString() == "/work/home"; }, "other pane");
 cwd("/work/home");

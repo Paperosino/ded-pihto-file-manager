@@ -2160,6 +2160,21 @@ FocusScope {
     // only cursor and leading-item observations here. Listing IDs expire on
     // navigation, so restore by URI plus observed identity, never row number.
     required property HM.MotionHost motionStage
+    // The flight uses window coordinates. Its old bounds can cover another
+    // pane when a split opens before the folder transition has finished.
+    function invalidateFolderFlight() {
+        if (folderFlight) {
+            folderFlight.departure = null;
+            if (folderFlight.running)
+                folderFlight.reset();
+        }
+    }
+    onWidthChanged: invalidateFolderFlight()
+    onHeightChanged: invalidateFolderFlight()
+    onXChanged: invalidateFolderFlight()
+    onYChanged: invalidateFolderFlight()
+    onVisibleChanged: if (!visible) invalidateFolderFlight()
+
     readonly property HM.MotionMorph folderFlight: HM.MotionMorph {
         id: flight
         host: root.motionStage
