@@ -91,7 +91,7 @@
   {"id": "D03", "priority": "P0", "status": "deferred", "reason": "outside-v1-ch10-ch16", "evidence": "archive-inspector-scope.md"},
   {"id": "D04", "priority": "P1", "status": "met", "sha": "b2bc50d8e94e5ad847dfb411a7f5a6edda17c418", "evidence": "photo-review.md"},
   {"id": "D05", "priority": "P1", "status": "met", "sha": "77c9627bb9249dea46d0bac27c3b21d4195d426c", "evidence": "video-timeline.md"},
-  {"id": "D06", "priority": "P1", "status": "unassessed"},
+  {"id": "D06", "priority": "P1", "status": "met", "sha": "7b7ee7a06224fd4f1ace94fa5907934cf4579ac5", "evidence": "project-files.md"},
   {"id": "D07", "priority": "P1", "status": "unassessed"},
   {"id": "D08", "priority": "P1", "status": "unassessed"},
   {"id": "D09", "priority": "P1", "status": "unassessed"},
