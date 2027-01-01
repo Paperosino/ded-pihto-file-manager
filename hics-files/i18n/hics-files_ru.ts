@@ -2270,6 +2270,10 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
             <translation>Сбросить оформление папки</translation>
         </message>
         <message>
+            <source>Git status…</source>
+            <translation>Статус Git…</translation>
+        </message>
+        <message>
             <source>Row highlighting</source>
             <translation>Оформление строк</translation>
         </message>
@@ -11762,6 +11766,97 @@ Changed: %2. Errors: %3.</source>
         <message>
             <source>Continue</source>
             <translation>Продолжить</translation>
+        </message>
+    </context>
+    <context>
+        <name>GitInspector</name>
+        <message>
+            <source>This folder is outside a Git repository.</source>
+            <translation>Эта папка находится вне репозитория Git.</translation>
+        </message>
+        <message>
+            <source>Choose a local folder.</source>
+            <translation>Выберите локальную папку.</translation>
+        </message>
+        <message>
+            <source>The result exceeds the preview limit.</source>
+            <translation>Результат превышает лимит предпросмотра.</translation>
+        </message>
+        <message>
+            <source>Git extension unavailable or timed out. Check hics-fm-git and libgit2.</source>
+            <translation>Расширение Git недоступно или не ответило вовремя. Проверьте hics-fm-git и libgit2.</translation>
+        </message>
+        <message>
+            <source>Cannot read repository data. Refresh and try again.</source>
+            <translation>Не удалось прочитать данные репозитория. Обновите список и повторите попытку.</translation>
+        </message>
+        <message>
+            <source>Staged changes</source>
+            <translation>В индексе</translation>
+        </message>
+        <message>
+            <source>Working tree</source>
+            <translation>Рабочая копия</translation>
+        </message>
+        <message>
+            <source>No textual changes to display.</source>
+            <translation>Нет текстовых изменений для просмотра.</translation>
+        </message>
+        <message>
+            <source>Ignored</source>
+            <translation>Игнорируется</translation>
+        </message>
+        <message>
+            <source>Conflict</source>
+            <translation>Конфликт</translation>
+        </message>
+        <message>
+            <source>Deleted</source>
+            <translation>Удалён</translation>
+        </message>
+        <message>
+            <source>New</source>
+            <translation>Новый</translation>
+        </message>
+        <message>
+            <source>Modified</source>
+            <translation>Изменён</translation>
+        </message>
+        <message>
+            <source>Git status</source>
+            <translation>Статус Git</translation>
+        </message>
+        <message>
+            <source>Disable Git</source>
+            <translation>Отключить Git</translation>
+        </message>
+        <message>
+            <source>Enable Git here</source>
+            <translation>Включить Git здесь</translation>
+        </message>
+        <message>
+            <source>Refresh</source>
+            <translation>Обновить</translation>
+        </message>
+        <message>
+            <source>Close</source>
+            <translation>Закрыть</translation>
+        </message>
+        <message>
+            <source>Inspect this repository until the panel closes.</source>
+            <translation>Просмотр репозитория доступен до закрытия панели.</translation>
+        </message>
+        <message>
+            <source>Reading repository…</source>
+            <translation>Чтение репозитория…</translation>
+        </message>
+        <message>
+            <source>Showing the first 4096 entries.</source>
+            <translation>Показаны первые 4096 записей.</translation>
+        </message>
+        <message>
+            <source>No changes.</source>
+            <translation>Изменений нет.</translation>
         </message>
     </context>
 </TS>

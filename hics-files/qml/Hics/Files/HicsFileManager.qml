@@ -2920,6 +2920,13 @@ ApplicationWindow {
                                     }
                                 }
                             }
+                            HicsMenuItem {
+                                onTriggered: gitInspector.showFor(window.activeFolder.canonicalLocation(
+                                              window.activeFileView.activeLocation))
+                                objectName: "gitInspectorAction"
+                                text: qsTr("Git status…")
+                                symbol: "account_tree"
+                            }
                             HicsMenu {
                                 objectName: "rowRulesMenu"
                                 title: qsTr("Row highlighting")
@@ -5729,6 +5736,9 @@ ApplicationWindow {
                 riskDialog.close();
         }
         target: activation
+    }
+    GitInspector {
+        id: gitInspector
     }
     ShareDialog {
         id: shareDialog

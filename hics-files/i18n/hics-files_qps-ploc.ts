@@ -2270,6 +2270,10 @@ Méŕĝé ĉómƀíńéš áĺĺ ƒóĺđéŕ ṕáíŕš áńđ áđđš óńĺ
             <translation>Ĥíĉš Fíĺéš: Ŕéšéţ ƒóĺđéŕ áṕṕéáŕáńĉé········</translation>
         </message>
         <message>
+            <source>Git status…</source>
+            <translation>Ĥíĉš Fíĺéš: Ĝíţ šţáţúš…···</translation>
+        </message>
+        <message>
             <source>Row highlighting</source>
             <translation>Ĥíĉš Fíĺéš: Ŕóŵ ĥíĝĥĺíĝĥţíńĝ·····</translation>
         </message>
@@ -11762,6 +11766,97 @@ Changed: %2. Errors: %3.</source>
         <message>
             <source>Continue</source>
             <translation>Ĥíĉš Fíĺéš: Ĉóńţíńúé··</translation>
+        </message>
+    </context>
+    <context>
+        <name>GitInspector</name>
+        <message>
+            <source>This folder is outside a Git repository.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥíš ƒóĺđéŕ íš óúţšíđé á Ĝíţ ŕéṕóšíţóŕý.··············</translation>
+        </message>
+        <message>
+            <source>Choose a local folder.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĥóóšé á ĺóĉáĺ ƒóĺđéŕ.·······</translation>
+        </message>
+        <message>
+            <source>The result exceeds the preview limit.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé ŕéšúĺţ éẋĉééđš ţĥé ṕŕéṽíéŵ ĺímíţ.············</translation>
+        </message>
+        <message>
+            <source>Git extension unavailable or timed out. Check hics-fm-git and libgit2.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĝíţ éẋţéńšíóń úńáṽáíĺáƀĺé óŕ ţíméđ óúţ. Ĉĥéĉķ ĥíĉš-ƒm-ĝíţ áńđ ĺíƀĝíţ2.························</translation>
+        </message>
+        <message>
+            <source>Cannot read repository data. Refresh and try again.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉáńńóţ ŕéáđ ŕéṕóšíţóŕý đáţá. Ŕéƒŕéšĥ áńđ ţŕý áĝáíń.·················</translation>
+        </message>
+        <message>
+            <source>Staged changes</source>
+            <translation>Ĥíĉš Fíĺéš: Šţáĝéđ ĉĥáńĝéš····</translation>
+        </message>
+        <message>
+            <source>Working tree</source>
+            <translation>Ĥíĉš Fíĺéš: Ŵóŕķíńĝ ţŕéé····</translation>
+        </message>
+        <message>
+            <source>No textual changes to display.</source>
+            <translation>Ĥíĉš Fíĺéš: Ńó ţéẋţúáĺ ĉĥáńĝéš ţó đíšṕĺáý.··········</translation>
+        </message>
+        <message>
+            <source>Ignored</source>
+            <translation>Ĥíĉš Fíĺéš: Íĝńóŕéđ··</translation>
+        </message>
+        <message>
+            <source>Conflict</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóńƒĺíĉţ··</translation>
+        </message>
+        <message>
+            <source>Deleted</source>
+            <translation>Ĥíĉš Fíĺéš: Đéĺéţéđ··</translation>
+        </message>
+        <message>
+            <source>New</source>
+            <translation>Ĥíĉš Fíĺéš: Ńéŵ·</translation>
+        </message>
+        <message>
+            <source>Modified</source>
+            <translation>Ĥíĉš Fíĺéš: Móđíƒíéđ··</translation>
+        </message>
+        <message>
+            <source>Git status</source>
+            <translation>Ĥíĉš Fíĺéš: Ĝíţ šţáţúš···</translation>
+        </message>
+        <message>
+            <source>Disable Git</source>
+            <translation>Ĥíĉš Fíĺéš: Đíšáƀĺé Ĝíţ···</translation>
+        </message>
+        <message>
+            <source>Enable Git here</source>
+            <translation>Ĥíĉš Fíĺéš: Éńáƀĺé Ĝíţ ĥéŕé·····</translation>
+        </message>
+        <message>
+            <source>Refresh</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéƒŕéšĥ··</translation>
+        </message>
+        <message>
+            <source>Close</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĺóšé·</translation>
+        </message>
+        <message>
+            <source>Inspect this repository until the panel closes.</source>
+            <translation>Ĥíĉš Fíĺéš: Íńšṕéĉţ ţĥíš ŕéṕóšíţóŕý úńţíĺ ţĥé ṕáńéĺ ĉĺóšéš.················</translation>
+        </message>
+        <message>
+            <source>Reading repository…</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéáđíńĝ ŕéṕóšíţóŕý…······</translation>
+        </message>
+        <message>
+            <source>Showing the first 4096 entries.</source>
+            <translation>Ĥíĉš Fíĺéš: Šĥóŵíńĝ ţĥé ƒíŕšţ 4096 éńţŕíéš.··········</translation>
+        </message>
+        <message>
+            <source>No changes.</source>
+            <translation>Ĥíĉš Fíĺéš: Ńó ĉĥáńĝéš.···</translation>
         </message>
     </context>
 </TS>

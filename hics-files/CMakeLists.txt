@@ -141,3 +141,12 @@ option(HICS_BUILD_OWNERSHIP "Build isolated fd-only ownership helper and tests" 
 if(HICS_BUILD_OWNERSHIP)
     add_subdirectory(native/ownership)
 endif()
+
+option(HICS_GIT_EXTENSION "Build the optional read-only Git inspector" OFF)
+if(HICS_GIT_EXTENSION)
+    pkg_check_modules(GIT_EXTENSION REQUIRED IMPORTED_TARGET libgit2>=1.8)
+    add_executable(hics-fm-git extensions/git/main.cpp)
+    target_compile_features(hics-fm-git PRIVATE cxx_std_20)
+    target_link_libraries(hics-fm-git PRIVATE Qt6::Core PkgConfig::GIT_EXTENSION)
+    install(TARGETS hics-fm-git RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
+endif()

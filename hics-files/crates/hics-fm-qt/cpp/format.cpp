@@ -1218,3 +1218,43 @@ void FormatHelper::shareDevice(const QString& device, const QString& uri, QJSVal
     job->start("/usr/bin/kdeconnect-cli", {"--device", device, "--share", url.toString(QUrl::FullyEncoded)}, QIODevice::ReadOnly);
     deadline->start(15000);
 }
+
+void FormatHelper::stopInspector()
+{
+    auto* job = m_inspector;
+    m_inspector = nullptr;
+    if (job) job->kill();
+}
+
+void FormatHelper::inspectRepository(const QString& uri, const QString& key, QJSValue ready)
+{
+    stopInspector();
+    const auto url = QUrl::fromEncoded(uri.toUtf8(), QUrl::StrictMode);
+    if (!url.isLocalFile() || !url.host().isEmpty() || !url.path().startsWith('/')
+        || url.hasQuery() || url.hasFragment() || url.path().contains(QChar::Null)
+        || url.path().contains(QChar::ReplacementCharacter) || key.size() > 8192) {
+        ready.call({QStringLiteral(R"({"error":"local"})")});
+        return;
+    }
+    auto* job = new QProcess(this);
+    m_inspector = job;
+    auto* timer = new QTimer(job);
+    timer->setSingleShot(true);
+    connect(timer, &QTimer::timeout, job, &QProcess::kill);
+    auto finish = [this,job,ready](bool ok) mutable {
+        job->deleteLater();
+        if (m_inspector != job) return;
+        m_inspector = nullptr;
+        const auto data = ok ? job->readAllStandardOutput() : QByteArray();
+        if (ready.isCallable()) ready.call({QString::fromUtf8(data)});
+    };
+    connect(job, &QProcess::finished, this, [finish](int code, QProcess::ExitStatus status) mutable {
+        finish(code == 0 && status == QProcess::NormalExit);
+    });
+    connect(job, &QProcess::errorOccurred, this, [finish](QProcess::ProcessError error) mutable {
+        if (error == QProcess::FailedToStart) finish(false);
+    });
+    job->setStandardErrorFile(QProcess::nullDevice());
+    job->start(QCoreApplication::applicationDirPath() + "/hics-fm-git", {url.toLocalFile(),key}, QIODevice::ReadOnly);
+    timer->start(12000);
+}

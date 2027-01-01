@@ -41,6 +41,7 @@ PermanentDeleteDialog 1.0 PermanentDeleteDialog.qml
 TrashPanel 1.0 TrashPanel.qml
 FilePicker 1.0 FilePicker.qml
 ShareDialog 1.0 ShareDialog.qml
+GitInspector 1.0 GitInspector.qml
 PortalPicker 1.0 PortalPicker.qml
 MoveDialog 1.0 MoveDialog.qml
 FilterBar 1.0 FilterBar.qml

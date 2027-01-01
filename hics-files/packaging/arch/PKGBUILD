@@ -4,15 +4,16 @@ provides=('hics-files')
 conflicts=('hics-files' 'ded-pihto-git')
 _root="$startdir/../.."
 pkgver=0.1.0
-pkgrel=3
+pkgrel=4
 pkgdesc='Native HICS file manager'
 arch=('x86_64')
 license=('GPL-3.0-or-later')
 depends=('acl' 'ffmpeg' 'fuse3' 'glib2' 'icu' 'libmtp' 'libraw' 'libsecret' 'libseccomp'
          'poppler' 'qt6-base' 'qt6-declarative' 'qt6-wayland' 'qt6-multimedia' 'sqlite' 'wayland')
-makedepends=('wayland-protocols' 'git' 'bubblewrap' 'cmake' 'ninja' 'rust>=1.99.0' 'clang' 'pkgconf' 'qt6-shadertools' 'python')
+makedepends=('libgit2' 'wayland-protocols' 'git' 'bubblewrap' 'cmake' 'ninja' 'rust>=1.99.0' 'clang' 'pkgconf' 'qt6-shadertools' 'python')
 checkdepends=('desktop-file-utils')
-optdepends=('xdg-desktop-portal: system file chooser and application selection'
+optdepends=('libgit2: optional Git status and diff extension'
+            'xdg-desktop-portal: system file chooser and application selection'
             'gvfs: system network locations' 'bubblewrap: preview isolation')
 options=('!debug' '!lto')
 _term_rev=8913504fa2ebd220ebe7c680c32954e1b3c035c5
@@ -33,7 +34,7 @@ build() {
     fi
     (cd "$srcdir/terminal" && sha256sum --check --quiet module.sha256)
     cmake -S "$_root" -B "$srcdir/build" -G Ninja \
-        -DCARGO_OUTPUT_DIRECTORY="${CARGO_TARGET_DIR:-$srcdir/build/cargo}" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
+        -DCARGO_OUTPUT_DIRECTORY="${CARGO_TARGET_DIR:-$srcdir/build/cargo}" -DHICS_GIT_EXTENSION=ON -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
     cmake --build "$srcdir/build" --parallel "${CARGO_BUILD_JOBS:-3}"
 }
 check() {

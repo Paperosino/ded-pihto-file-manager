@@ -2257,6 +2257,10 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
             <translation>Reset folder appearance</translation>
         </message>
         <message>
+            <source>Git status…</source>
+            <translation>Git status…</translation>
+        </message>
+        <message>
             <source>Row highlighting</source>
             <translation>Row highlighting</translation>
         </message>
@@ -11715,6 +11719,97 @@ Changed: %2. Errors: %3.</translation>
         <message>
             <source>Continue</source>
             <translation>Continue</translation>
+        </message>
+    </context>
+    <context>
+        <name>GitInspector</name>
+        <message>
+            <source>This folder is outside a Git repository.</source>
+            <translation>This folder is outside a Git repository.</translation>
+        </message>
+        <message>
+            <source>Choose a local folder.</source>
+            <translation>Choose a local folder.</translation>
+        </message>
+        <message>
+            <source>The result exceeds the preview limit.</source>
+            <translation>The result exceeds the preview limit.</translation>
+        </message>
+        <message>
+            <source>Git extension unavailable or timed out. Check hics-fm-git and libgit2.</source>
+            <translation>Git extension unavailable or timed out. Check hics-fm-git and libgit2.</translation>
+        </message>
+        <message>
+            <source>Cannot read repository data. Refresh and try again.</source>
+            <translation>Cannot read repository data. Refresh and try again.</translation>
+        </message>
+        <message>
+            <source>Staged changes</source>
+            <translation>Staged changes</translation>
+        </message>
+        <message>
+            <source>Working tree</source>
+            <translation>Working tree</translation>
+        </message>
+        <message>
+            <source>No textual changes to display.</source>
+            <translation>No textual changes to display.</translation>
+        </message>
+        <message>
+            <source>Ignored</source>
+            <translation>Ignored</translation>
+        </message>
+        <message>
+            <source>Conflict</source>
+            <translation>Conflict</translation>
+        </message>
+        <message>
+            <source>Deleted</source>
+            <translation>Deleted</translation>
+        </message>
+        <message>
+            <source>New</source>
+            <translation>New</translation>
+        </message>
+        <message>
+            <source>Modified</source>
+            <translation>Modified</translation>
+        </message>
+        <message>
+            <source>Git status</source>
+            <translation>Git status</translation>
+        </message>
+        <message>
+            <source>Disable Git</source>
+            <translation>Disable Git</translation>
+        </message>
+        <message>
+            <source>Enable Git here</source>
+            <translation>Enable Git here</translation>
+        </message>
+        <message>
+            <source>Refresh</source>
+            <translation>Refresh</translation>
+        </message>
+        <message>
+            <source>Close</source>
+            <translation>Close</translation>
+        </message>
+        <message>
+            <source>Inspect this repository until the panel closes.</source>
+            <translation>Inspect this repository until the panel closes.</translation>
+        </message>
+        <message>
+            <source>Reading repository…</source>
+            <translation>Reading repository…</translation>
+        </message>
+        <message>
+            <source>Showing the first 4096 entries.</source>
+            <translation>Showing the first 4096 entries.</translation>
+        </message>
+        <message>
+            <source>No changes.</source>
+            <translation>No changes.</translation>
         </message>
     </context>
 </TS>
