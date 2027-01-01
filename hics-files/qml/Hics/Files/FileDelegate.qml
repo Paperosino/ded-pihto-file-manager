@@ -236,6 +236,8 @@ Rectangle {
             RowLayout {
                 id: nameLayout
                 anchors.fill: parent
+                anchors.leftMargin: row.toolsOnLeft && strip.active ? strip.width + Theme.small : 0
+                anchors.rightMargin: !row.toolsOnLeft && strip.active ? strip.width + Theme.small : 0
                 spacing: Theme.small
                 Label {
                     id: nameLabel
@@ -715,9 +717,10 @@ Rectangle {
         onTriggered: {
             if (!row.canHover || row.controller.icons)
                 return;
-            // Freeze the side at reveal. Never place a new target under a resting pointer.
-            row.toolsOnLeft = pointer.point.position.x >= strip.trailingX - Theme.small;
-            if (!row.toolsOnLeft || pointer.point.position.x > strip.width + Theme.rowInset)
+            // A stationary pointer must never acquire a newly revealed action.
+            row.toolsOnLeft = Qt.application.layoutDirection === Qt.RightToLeft;
+            const px = pointer.point.position.x;
+            if (px < strip.x - Theme.small || px > strip.x + strip.width + Theme.small)
                 row.toolsReady = true;
         }
         interval: 320
@@ -730,16 +733,18 @@ Rectangle {
     }
     Loader {
         id: strip
-        readonly property real edge: Math.min(row.height, Theme.touchTargetSize)
-        readonly property real trailingX: Math.max(0, Math.min(row.width, row.controller.width)
-                                                   - width - Theme.rowInset)
+        readonly property real edge: Math.min(row.height, Theme.touchTargetSize,
+                                                Math.floor((nameColumn.width - Theme.scaled(48)
+                                                            - Theme.small) / (row.isDirectory ? 2 : 3)))
+        readonly property real trailingX: Theme.rowInset + nameColumn.x
+                                          + (row.toolsOnLeft ? 0 : nameColumn.width - width)
         asynchronous: true
-        active: !row.disposing && row.toolsReady && !row.controller.icons && row.width > width
+        active: edge >= 24 && !row.disposing && row.toolsReady && !row.controller.icons && row.width > width
                 + Theme.touchTargetSize
-        width: edge * (row.isDirectory ? 2 : 3)
-        height: edge
+        width: Math.max(0, edge) * (row.isDirectory ? 2 : 3)
+        height: Math.max(0, edge)
         anchors.verticalCenter: parent.verticalCenter
-        x: row.toolsOnLeft ? Theme.rowInset : trailingX
+        x: trailingX
         sourceComponent: Rectangle {
             objectName: "hoverStrip"
             color: row.isSelected ? Theme.primaryContainer : Theme.surfaceContainerHigh

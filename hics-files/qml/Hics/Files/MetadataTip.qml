@@ -26,14 +26,16 @@ ToolTip {
     contentItem: Text {
         text: tip.text
         font: tip.font
-        color: Theme.inverseOnSurface
+        color: Theme.onSurface
         textFormat: Text.PlainText
         wrapMode: Text.Wrap
         maximumLineCount: tip.limitLines ? 8 : undefined
         elide: Text.ElideRight
     }
     background: Rectangle {
-        color: Theme.inverseSurface
+        color: Theme.surfaceContainerHighest
+        border.color: Theme.outlineVariant
+        border.width: 1
         radius: Theme.radiusMedium
     }
     enter: Transition {

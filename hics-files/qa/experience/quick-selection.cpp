@@ -56,6 +56,46 @@ static void probe(QQuickWindow *w, QQuickItem *view) {
 
   const auto mode = qgetenv("MODE"), change = qgetenv("CHANGE");
   const bool tree = mode == "tree";
+  if (!tree && change == "hover") {
+    const auto findRow = [&](auto &&self, QQuickItem *node) -> QQuickItem * {
+      if (node->isVisible() && node->property("entryUri").toString().endsWith("/" + names[0])
+          && node->property("toolsReady").isValid())
+        return node;
+      for (auto *child : node->childItems())
+        if (auto *found = self(self, child))
+          return found;
+      return nullptr;
+    };
+    QQuickItem *row = nullptr;
+    check(QTest::qWaitFor([&] { return (row = findRow(findRow, view)); }), "visible row");
+    auto *name = row->findChild<QQuickItem *>("rowNameSlot");
+    auto *type = row->findChild<QQuickItem *>("fileType");
+    check(name && type && type->isVisible(), "detail cells");
+    const auto bounds = [](QQuickItem *i) { return i->mapRectToScene(i->boundingRect()); };
+    const auto before = bounds(type);
+    const auto cursor = row->mapToScene(QPointF(55, row->height() / 2)).toPoint();
+    QTest::mouseMove(w, cursor);
+    QQuickItem *strip = nullptr;
+    check(QTest::qWaitFor([&] {
+      strip = row->findChild<QQuickItem *>("hoverStrip");
+      return strip && strip->isVisible();
+    }), "hover actions");
+    check(bounds(name).contains(bounds(strip).center()) &&
+              bounds(strip).right() <= bounds(name).right() &&
+              !bounds(strip).contains(cursor) && bounds(type) == before &&
+              !bounds(strip).intersects(before), "action space");
+    auto *tip = row->findChild<QObject *>("entryMetadataTip");
+    check(tip && QTest::qWaitFor([&] { return tip->property("opened").toBool(); }),
+          "metadata tooltip");
+    auto *bg = tip->property("background").value<QQuickItem *>();
+    auto *fg = tip->property("contentItem").value<QQuickItem *>();
+    check(bg && fg && bg->property("color").value<QColor>().lightness() <
+                          fg->property("color").value<QColor>().lightness(), "dark tooltip");
+    check(w->grabWindow().save("/work/hover.png"), "capture");
+    fprintf(stderr, "PASS quick selection list hover\n");
+    qApp->quit();
+    return;
+  }
   if (tree) {
     QTest::keyClick(w, Qt::Key_4, Qt::ControlModifier);
     check(QTest::qWaitFor([&] {

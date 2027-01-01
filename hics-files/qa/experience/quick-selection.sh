@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# H13. APP OUT LANGUAGE list|tree keep|remove
+# H13. APP OUT LANGUAGE list|tree keep|remove|hover
 set -euo pipefail
 umask 077
 app=$(realpath "$1")
