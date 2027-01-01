@@ -1,3 +1,4 @@
+#include "../choose-folder.hpp"
 #include <QGuiApplication>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -116,7 +117,9 @@ static void exercise(QQuickWindow *w) {
   if (create) {
     verify("Original", "needle", d + "/home", true);
     fill("smartFolderName", "Private");
-    fill("smartFolderScope", d + "/scope");
+    if (!chooseFolder(w, get("smartFolderScope"), d + "/scope", "scopeFolder", true)
+        || !chooseFolder(w, get("smartFolderScope"), d + "/scope", "scopeFolder"))
+      std::exit(5);
     fill("smartFolderQuery", "other");
     hit("smartFolderPin");
     hit("smartFolderEdit");

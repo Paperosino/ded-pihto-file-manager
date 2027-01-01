@@ -1,3 +1,4 @@
+#include "../choose-folder.hpp"
 // REQ-KBD-001, keyboard table 76. Only real window input drives the operation.
 #include <QAbstractItemModel>
 #include <QGuiApplication>
@@ -86,10 +87,8 @@ static void exercise(QQuickWindow *window, QQuickItem *view,
         },
         "initial folder");
     tabTo("copyDestinationPath");
-    QTest::keyClick(window, Qt::Key_A, Qt::ControlModifier);
-    for (char c : QByteArray("/work/dest"))
-      QTest::keyClick(window, c);
-    QTest::keyClick(window, Qt::Key_Return);
+    if (!chooseFolder(window, window->activeFocusItem(), "/work/dest"))
+      std::exit(8);
     wait(
         [&] {
           auto *button = item("copyHardlinks");

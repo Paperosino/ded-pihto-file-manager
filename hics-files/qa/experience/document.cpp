@@ -1,3 +1,4 @@
+#include "../choose-folder.hpp"
 // REQ-KBD-131 §8.2. All interaction goes through the active window.
 #include <QFile>
 #include <QGuiApplication>
@@ -179,6 +180,14 @@ static void exercise(QQuickWindow *window, QQuickItem *view) {
   };
   submit(true);
   wait([&] { return ready() && item("editDocument-0"); }, "DAV listing");
+  auto *download = item("chooseDownloadFolder");
+  if (!chooseFolder(window, download, "/work/storage", "downloadFolder", true))
+    fail("download cancel");
+  if (!chooseFolder(window, download, "/work/storage", "downloadFolder"))
+    fail("download choice");
+  if (dialog->property("localFolder").toString() != "file:///work/storage" ||
+      !item("downloadDestination")->property("text").toString().contains("storage"))
+    fail("download picker");
   for (int pass = 0; pass < 2; ++pass) {
     click("editDocument-0");
     wait(

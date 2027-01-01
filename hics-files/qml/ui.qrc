@@ -69,6 +69,7 @@
 <file alias="PermanentDeleteDialog.qml">Hics/Files/PermanentDeleteDialog.qml</file>
 <file alias="TrashPanel.qml">Hics/Files/TrashPanel.qml</file>
 <file alias="PortalPicker.qml">Hics/Files/PortalPicker.qml</file>
+<file alias="DestinationPicker.qml">Hics/Files/DestinationPicker.qml</file>
 <file alias="FilePicker.qml">Hics/Files/FilePicker.qml</file>
 <file alias="ShareDialog.qml">Hics/Files/ShareDialog.qml</file>
 <file alias="GitInspector.qml">Hics/Files/GitInspector.qml</file>

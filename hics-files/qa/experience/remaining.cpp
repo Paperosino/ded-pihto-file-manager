@@ -1,3 +1,4 @@
+#include "../choose-folder.hpp"
 #include <QAbstractItemModel>
 #include <QClipboard>
 #include <QDir>
@@ -65,14 +66,10 @@ static void probe(QQuickWindow *w, QQuickItem *) {
   check(QTest::qWaitFor([&] { return dialog->property("opened").toBool(); }),
         "opened");
   auto enter = [&](QString text) {
-    field->forceActiveFocus();
-    QTest::keyClick(w, Qt::Key_A, Qt::ControlModifier);
-    QInputMethodEvent ime;
-    ime.setCommitString(text);
-    QCoreApplication::sendEvent(field, &ime);
-    check(field->property("text") == text, "address");
-    QTest::keyClick(w, Qt::Key_Return);
+    check(chooseFolder(w,field,text),"choose folder");
+    check(QTest::qWaitFor([&]{return field->property("text")==text;}),"confirmed folder");
   };
+  check(chooseFolder(w,field,"/small","copyFolder",true),"cancel unchanged");
   enter("/small");
   press("copyStart");
   check(QTest::qWaitFor([&] {

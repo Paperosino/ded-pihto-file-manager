@@ -1,3 +1,4 @@
+#include "../choose-folder.hpp"
 #include <QGuiApplication>
 #include <QQuickWindow>
 #include <QQuickItem>
@@ -141,7 +142,8 @@ static void drive() {
             if (step == 18) {
                 auto path = w->findChild<QQuickItem*>("copyDestinationPath");
                 if (!path || !path->isVisible() || !path->isEnabled()) return;
-                if (!path->setProperty("text", target)) { QCoreApplication::exit(31); return; }
+                step = -1;
+                if (!chooseFolder(w, path, target)) { QCoreApplication::exit(31); return; }
                 step = 19;
                 return;
             }

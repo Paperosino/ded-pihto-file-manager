@@ -1,3 +1,4 @@
+#include "../choose-folder.hpp"
 #include <QClipboard>
 #include <QAbstractItemModel>
 #include <QAccessible>

@@ -39,16 +39,18 @@ Dialog {
         }));
     }
     function clearEdit() {
-        for (const field of [titleField, queryField, scopeField]) {
+        for (const field of [titleField, queryField]) {
             field.policy.invalidateScope();
             field.clear();
         }
+        scopeField.text = "";
         original = null;
         removing = false;
         issue = "";
     }
 
     onOpened: load()
+    onAboutToHide: scopePicker.dismiss()
     onClosed: clearEdit()
     objectName: "smartFolders"
     parent: Overlay.overlay
@@ -131,13 +133,18 @@ Dialog {
                     placeholderText: qsTr("Search query")
                 }
                 TextPasteStatus { policy: queryField.policy }
-                Caption { text: scopeField.placeholderText }
-                Entry {
+                Caption { text: qsTr("Search folder") }
+                ToolbarButton {
                     id: scopeField
+                    onClicked: scopePicker.choose(text, scopeField)
                     objectName: "smartFolderScope"
-                    placeholderText: qsTr("Folder (absolute path)")
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    symbol: "folder_open"
+                    textAlignment: Text.AlignLeft
+                    Accessible.name: qsTr("Search folder")
+                    Accessible.description: text
                 }
-                TextPasteStatus { policy: scopeField.policy }
                 ToolbarButton {
                     id: pin
                     objectName: "smartFolderPin"
@@ -155,7 +162,7 @@ Dialog {
                         text: qsTr("Save")
                         enabled: !!titleField.text.trim() && !!queryField.text.trim() &&
                                  scopeField.text.startsWith("/") && scopeField.text.length > 1 &&
-                                 [titleField, queryField, scopeField].every(f =>
+                                 [titleField, queryField].every(f =>
                                      !f.inputMethodComposing && !f.policy.confirmationBlocked)
                     }
                     ToolbarButton {
@@ -267,5 +274,14 @@ Dialog {
             }
         }
         target: editor.backend
+    }
+    DestinationPicker {
+        id: scopePicker
+        prefix: "scopeFolder"
+        absoluteOnly: true
+        onChosen: (uri, location) => {
+            if (editor.opened && !editor.backend.saving)
+                scopeField.text = location;
+        }
     }
 }

@@ -18,12 +18,7 @@ if (qgetenv("CHECK_MODE").startsWith("table")) {
   auto job = w->findChild<QObject *>("copyJob");
   auto table = w->findChild<QObject *>("conflictTable");
   require(job && field && table, "copy controls");
-  field->forceActiveFocus();
-  QTest::keyClick(w, Qt::Key_A, Qt::ControlModifier);
-  QInputMethodEvent ime;
-  ime.setCommitString("/work/right");
-  QCoreApplication::sendEvent(field, &ime);
-  QTest::keyClick(w, Qt::Key_Return);
+  require(chooseFolder(w,field,"/work/right"),"destination picker");
   auto data = [](const QString &name) {
     QFile file("/work/right/" + name);
     return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();

@@ -53,13 +53,9 @@ Dialog {
         return rows;
     }
     property bool creatingTarget: false
-    readonly property bool pasteBusy: (copyPathPaste ? copyPathPaste.busy : false) || (
-                                          copyTargetNamePaste ? copyTargetNamePaste.busy : false)
-    readonly property bool pasteFailed: (copyPathPaste ? copyPathPaste.readError.length > 0
-                                                         || copyPathPaste.pasteRejected : false) || (
-                                            copyTargetNamePaste
-                                            ? copyTargetNamePaste.readError.length > 0
-                                              || copyTargetNamePaste.pasteRejected : false)
+    readonly property bool pasteBusy: !!copyTargetNamePaste?.busy
+    readonly property bool pasteFailed: !!copyTargetNamePaste?.readError.length
+                                        || !!copyTargetNamePaste?.pasteRejected
     // Paste locks navigation, not the conflict policy. Cut uses the move job.
     readonly property bool canCompare: !report.hardlinks && choosingTarget && report.phase !== 6 &&
                                        !movePending
@@ -385,7 +381,7 @@ Dialog {
             moveDecision(false);
         }
         waitingForScan = false;
-        copyPathPaste.invalidateScope();
+        copyChooser.dismiss();
         copyTargetNamePaste.invalidateScope();
         minimized = job.busy;
     }
@@ -399,7 +395,7 @@ Dialog {
             path.forceActiveFocus();
     }
     onClosed: {
-        copyPathPaste.invalidateScope();
+        copyChooser.dismiss();
         copyTargetNamePaste.invalidateScope();
         creatingTarget = false;
         destination.stopWatching();
@@ -845,7 +841,7 @@ Dialog {
                 visible: dialog.canBrowse && !dialog.frozenUri
                 enabled: !destination.busy
                 checked: dialog.choosingShortcut
-                text: qsTr("Choose destination")
+                text: qsTr("Quick locations")
                 symbol: "folder_open"
                 trailingSymbol: checked ? "expand_less" : "expand_more"
                 wrapText: true
@@ -918,9 +914,9 @@ Dialog {
             }
             RowLayout {
                 Layout.fillWidth: true
-                TextField {
+                ToolbarButton {
                     id: path
-                    onTextChanged: {
+                    function revalidateDestination() {
                         if (nameCheck && nameCheck.pending) nameCheck.discard();
                         if (dialog.pickedUri && destination.localDestination(text) !== dialog.pickedUri)
                             dialog.pickedUri = "";
@@ -930,52 +926,17 @@ Dialog {
                         conflictActions.request = "";
                         Qt.callLater(dialog.refreshConflicts);
                     }
-                    Keys.onEscapePressed: event => {
-                        event.accepted = !inputMethodComposing && dialog.savedDecisions.length > 0 &&
-                                         text !== dialog.decisionPath;
-                        if (event.accepted) {
-                            dialog.pathEdited = false;
-                            text = dialog.decisionPath;
-                            cursorPosition = text.length;
-                        }
-                    }
-                    onTextEdited: dialog.pathEdited = true
-                    onAccepted: if (!inputMethodComposing) {
-                                    dialog.pathEdited = false;
-                                    dialog.reconcileDecisions();
-                                    destination.openDirectory(text);
-                                }
+                    onTextChanged: revalidateDestination()
+                    onClicked: copyChooser.choose(text, path)
                     objectName: "copyDestinationPath"
-                    ContextMenu.menu: TextPasteMenu {
-                        editor: path
-                        policy: copyPathPaste
-                    }
                     Layout.fillWidth: true
-                    Layout.minimumWidth: Theme.scaled(80)
-                    implicitHeight: Math.max(Theme.touchTargetSize, Theme.scaled(40))
-                    enabled: dialog.canBrowse
-                    selectByMouse: true
-                    color: Theme.mOnSurface
-                    selectionColor: Theme.primaryContainer
-                    selectedTextColor: Theme.mOnPrimaryContainer
-                    Accessible.name: qsTr("Destination folder")
-                    background: Rectangle {
-                        color: Theme.surfaceContainer
-                        radius: Theme.radiusSmall
-                        border.width: path.activeFocus ? Theme.focusStrokeWidth : 1
-                        border.color: path.activeFocus ? Theme.focusRingColor : Theme.outline
-                    }
-                }
-                ToolbarButton {
-                    onClicked: {
-                        dialog.pathEdited = false;
-                        dialog.reconcileDecisions();
-                        destination.openDirectory(path.text);
-                    }
-                    text: qsTr("Go")
-                    symbol: "arrow_forward"
-                    compact: true
-                    enabled: dialog.canBrowse && path.text.length > 0
+                    Layout.minimumWidth: 0
+                    textAlignment: Text.AlignLeft
+                    symbol: "folder_open"
+                    trailingSymbol: "expand_more"
+                    enabled: dialog.canBrowse && !destination.busy
+                    Accessible.name: qsTr("Choose destination")
+                    Accessible.description: text
                 }
                 ToolbarButton {
                     onClicked: {
@@ -1736,12 +1697,22 @@ Dialog {
             easing.bezierCurve: Motion.popupEffectsCurve
         }
     }
-    // REQ-UX-023: destination path and new-folder name use the product-owned
-    // bounded async clipboard policy.
-    FilenamePastePolicy {
-        id: copyPathPaste
-        target: path
-        plainText: true
+    DestinationPicker {
+        id: copyChooser
+        prefix: "copyFolder"
+        onChosen: (uri, location) => {
+            if (!dialog.opened || !dialog.canBrowse || destination.busy)
+                return;
+            dialog.choosingShortcut = false;
+            dialog.pathEdited = false;
+            // Re-selecting the same path must also revalidate saved decisions.
+            if (path.text === location)
+                path.revalidateDestination();
+            else
+                path.text = location;
+            dialog.pickedUri = uri;
+            destination.openDirectory(uri);
+        }
     }
     FilenamePastePolicy {
         id: copyTargetNamePaste

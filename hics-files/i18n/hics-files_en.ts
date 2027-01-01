@@ -321,10 +321,6 @@
             <translation>Destination folder</translation>
         </message>
         <message>
-            <source>Go</source>
-            <translation>Go</translation>
-        </message>
-        <message>
             <source>Up one level</source>
             <translation>Up one level</translation>
         </message>
@@ -429,6 +425,10 @@
                 <numerusform>%n file was written without a staging copy and may be incomplete if the copy was interrupted.</numerusform>
                 <numerusform>%n files were written without a staging copy and may be incomplete if the copy was interrupted.</numerusform>
             </translation>
+        </message>
+        <message>
+            <source>Quick locations</source>
+            <translation>Quick locations</translation>
         </message>
         <message numerus="yes">
             <source>Processed %1 of %Ln · Copied %2 · Errors %3 · Warnings %4 · %5</source>
@@ -7790,6 +7790,10 @@ Details: %2</translation>
             <translation>Import into date folders</translation>
         </message>
         <message>
+            <source>Choose download folder</source>
+            <translation>Choose download folder</translation>
+        </message>
+        <message>
             <source>Edit a working copy</source>
             <translation>Edit a working copy</translation>
         </message>
@@ -9930,8 +9934,8 @@ Changed: %2. Errors: %3.</translation>
             <translation>Search query</translation>
         </message>
         <message>
-            <source>Folder (absolute path)</source>
-            <translation>Folder (absolute path)</translation>
+            <source>Search folder</source>
+            <translation>Search folder</translation>
         </message>
         <message>
             <source>Show in Places</source>

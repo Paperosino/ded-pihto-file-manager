@@ -322,10 +322,6 @@
             <translation>Ĥíĉš Fíĺéš: Đéšţíńáţíóń ƒóĺđéŕ······</translation>
         </message>
         <message>
-            <source>Go</source>
-            <translation>Ĥíĉš Fíĺéš: Ĝó</translation>
-        </message>
-        <message>
             <source>Up one level</source>
             <translation>Ĥíĉš Fíĺéš: Úṕ óńé ĺéṽéĺ····</translation>
         </message>
@@ -432,6 +428,10 @@
                 <numerusform>Ĥíĉš Fíĺéš: %n ƒíĺé(š) ŵéŕé ŵŕíţţéń ŵíţĥóúţ á šţáĝíńĝ ĉóṕý áńđ máý ƀé íńĉómṕĺéţé íƒ ţĥé ĉóṕý ŵáš íńţéŕŕúṕţéđ.·································</numerusform>
                 <numerusform>Ĥíĉš Fíĺéš: %n ƒíĺé(š) ŵéŕé ŵŕíţţéń ŵíţĥóúţ á šţáĝíńĝ ĉóṕý áńđ máý ƀé íńĉómṕĺéţé íƒ ţĥé ĉóṕý ŵáš íńţéŕŕúṕţéđ.·································</numerusform>
             </translation>
+        </message>
+        <message>
+            <source>Quick locations</source>
+            <translation>Ĥíĉš Fíĺéš: Qúíĉķ ĺóĉáţíóńš·····</translation>
         </message>
         <message numerus="yes">
             <source>Processed %1 of %Ln · Copied %2 · Errors %3 · Warnings %4 · %5</source>
@@ -7833,6 +7833,10 @@ Details: %2</source>
             <translation>Ĥíĉš Fíĺéš: Ímṕóŕţ íńţó đáţé ƒóĺđéŕš········</translation>
         </message>
         <message>
+            <source>Choose download folder</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĥóóšé đóŵńĺóáđ ƒóĺđéŕ·······</translation>
+        </message>
+        <message>
             <source>Edit a working copy</source>
             <translation>Ĥíĉš Fíĺéš: Éđíţ á ŵóŕķíńĝ ĉóṕý······</translation>
         </message>
@@ -9977,8 +9981,8 @@ Changed: %2. Errors: %3.</source>
             <translation>Ĥíĉš Fíĺéš: Šéáŕĉĥ qúéŕý····</translation>
         </message>
         <message>
-            <source>Folder (absolute path)</source>
-            <translation>Ĥíĉš Fíĺéš: Ƒóĺđéŕ (áƀšóĺúţé ṕáţĥ)·······</translation>
+            <source>Search folder</source>
+            <translation>Ĥíĉš Fíĺéš: Šéáŕĉĥ ƒóĺđéŕ····</translation>
         </message>
         <message>
             <source>Show in Places</source>

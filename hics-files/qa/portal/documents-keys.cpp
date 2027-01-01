@@ -1,3 +1,4 @@
+#include "../choose-folder.hpp"
 // REQ-KBD-131 / REQ-INT-192. The private portal peer verifies the received fd.
 #include <QDir>
 #include <QFile>
@@ -135,15 +136,14 @@ static void exercise(QQuickWindow *w, QQuickItem *view, QObject *model, QObject 
                  w->activeFocusItem() ? qPrintable(w->activeFocusItem()->objectName()) : "-",
                  int(copyDialog->property("defaultSkip").toBool()));
     tabTo(path, "destination focus");
-    QTest::keyClick(w, Qt::Key_A, Qt::ControlModifier);
-    type(target.toUtf8());
+    if (!chooseFolder(w, path, target)) fail("Documents destination picker");
     QFile copy(target + "/a b.txt");
     auto ready = [&] {
         const auto conflicts = copyDialog->property("conflictsLeft");
         return path->property("text").toString() == target && startButton->isEnabled() &&
                conflicts.isValid() && conflicts.toInt() == 0;
     };
-    wait(ready, "typed private path and completed conflict scan");
+    wait(ready, "selected private path and completed conflict scan");
     tabTo(startButton, "copy button focus");
     if (!ready() || copy.exists()) fail("keyboard consent");
     std::fprintf(stderr, "Documents copy confirmed pathMatches=1 conflicts=0 focus=copyStart\n");

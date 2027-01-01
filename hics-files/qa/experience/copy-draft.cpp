@@ -1,3 +1,4 @@
+#include "../choose-folder.hpp"
 #include <QAbstractItemModel>
 #include <QClipboard>
 #include <QDir>
@@ -40,16 +41,33 @@ static void probe(QQuickWindow *w, QQuickItem *) {
     QTest::keyClick(w, Qt::Key_Space);
   };
   QTest::keyClick(w, Qt::Key_A, Qt::ControlModifier);
-  press("copyToButton");
-  check(QTest::qWaitFor([&] { return field->isVisible(); }), "open");
-  auto enter = [&](QString text) {
-    field->forceActiveFocus();
-    QTest::keyClick(w, Qt::Key_A, Qt::ControlModifier);
-    QInputMethodEvent ime;
-    ime.setCommitString(text);
-    QCoreApplication::sendEvent(field, &ime);
-    check(field->property("text") == text, "address");
+  auto *command = item("copyToButton");
+  check(command && QTest::qWaitFor([&] { return command->isEnabled(); }),
+        "copy command available");
+  if (command->isVisible()) {
+    press("copyToButton");
+  } else {
+    press("toolbarMore");
+    auto *menu = w->findChild<QObject *>("toolbarMoreMenu");
+    check(menu && QTest::qWaitFor(
+                      [&] { return menu->property("opened").toBool(); }),
+          "overflow opened");
+    auto selected = [&] {
+      auto *list = menu->property("contentItem").value<QQuickItem *>();
+      auto *row =
+          list ? list->property("currentItem").value<QQuickItem *>() : nullptr;
+      return row && row->property("text") == command->property("text");
+    };
+    for (int i = 0; i <= menu->property("count").toInt() && !selected(); ++i)
+      QTest::keyClick(w, Qt::Key_Down);
+    check(selected(), "copy command reachable in overflow");
     QTest::keyClick(w, Qt::Key_Return);
+  }
+  check(QTest::qWaitFor([&] { return dialog->property("opened").toBool(); }),
+        "opened");
+  auto enter = [&](QString text) {
+    check(chooseFolder(w,field,text),"choose folder");
+    check(QTest::qWaitFor([&]{return field->property("text")==text;}),"confirmed folder");
   };
   auto wait = [&](int n, const char *why) {
     check(QTest::qWaitFor([&] {
@@ -70,34 +88,21 @@ static void probe(QQuickWindow *w, QQuickItem *) {
   press("copyNextConflict");
   press("copyPairDecision");
   wait(2, "second");
-  auto typo = [&] {
-    field->forceActiveFocus();
-    field->setProperty("cursorPosition",
-                       field->property("text").toString().size());
-    QTest::keyClick(w, Qt::Key_X);
-    check(job->property("conflictExceptions").toString() == "[]" &&
-              field->property("text").toString().endsWith("x"),
-          "paused");
-  };
-  typo();
-  QTest::keyClick(w, Qt::Key_Backspace);
-  wait(2, "backspace");
-  typo();
-  QTest::keyClick(w, Qt::Key_Escape);
-  wait(2, "escape");
+  check(chooseFolder(w,field,"/work/other","copyFolder",true),"cancel edit");
+  wait(2,"cancel retains decisions");
   const auto mode = qgetenv("DRAFT_MODE");
   if (mode == "other") {
     enter("/work/other");
     wait(0, "new directory");
   } else {
-    typo();
+
     QFile f(mode == "source" ? "/work/home/a.txt" : "/work/out/a.txt");
     check(QFile::rename(f.fileName(), "/work/old") &&
               f.open(QIODevice::WriteOnly | QIODevice::NewOnly) &&
               f.write("changed") == 7,
           "swap");
     f.close();
-    QTest::keyClick(w, Qt::Key_Backspace);
+    enter("/work/out");
     wait(1, "changed");
     const auto sources =
         QJsonDocument::fromJson(dialog->property("sourcesJson").toByteArray())

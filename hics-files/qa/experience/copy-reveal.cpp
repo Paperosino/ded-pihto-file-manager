@@ -1,3 +1,4 @@
+#include "../choose-folder.hpp"
 #include <QAbstractItemModel>
 #include <QClipboard>
 #include <QDir>
@@ -42,16 +43,33 @@ static void probe(QQuickWindow *w, QQuickItem *) {
     QTest::keyClick(w, Qt::Key_Space);
   };
   QTest::keyClick(w, Qt::Key_A, Qt::ControlModifier);
-  press("copyToButton");
-  check(QTest::qWaitFor([&] { return field->isVisible(); }), "open");
-  auto enter = [&](QString text) {
-    field->forceActiveFocus();
-    QTest::keyClick(w, Qt::Key_A, Qt::ControlModifier);
-    QInputMethodEvent ime;
-    ime.setCommitString(text);
-    QCoreApplication::sendEvent(field, &ime);
-    check(field->property("text") == text, "address");
+  auto *command = item("copyToButton");
+  check(command && QTest::qWaitFor([&] { return command->isEnabled(); }),
+        "copy command available");
+  if (command->isVisible()) {
+    press("copyToButton");
+  } else {
+    press("toolbarMore");
+    auto *menu = w->findChild<QObject *>("toolbarMoreMenu");
+    check(menu && QTest::qWaitFor(
+                      [&] { return menu->property("opened").toBool(); }),
+          "overflow opened");
+    auto selected = [&] {
+      auto *list = menu->property("contentItem").value<QQuickItem *>();
+      auto *row =
+          list ? list->property("currentItem").value<QQuickItem *>() : nullptr;
+      return row && row->property("text") == command->property("text");
+    };
+    for (int i = 0; i <= menu->property("count").toInt() && !selected(); ++i)
+      QTest::keyClick(w, Qt::Key_Down);
+    check(selected(), "copy command reachable in overflow");
     QTest::keyClick(w, Qt::Key_Return);
+  }
+  check(QTest::qWaitFor([&] { return dialog->property("opened").toBool(); }),
+        "opened");
+  auto enter = [&](QString text) {
+    check(chooseFolder(w,field,text),"choose folder");
+    check(QTest::qWaitFor([&]{return field->property("text")==text;}),"confirmed folder");
   };
   auto wait = [&](int n, const char *why) {
     check(QTest::qWaitFor([&] {

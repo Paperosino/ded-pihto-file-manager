@@ -322,10 +322,6 @@
             <translation>Папка назначения</translation>
         </message>
         <message>
-            <source>Go</source>
-            <translation>Перейти</translation>
-        </message>
-        <message>
             <source>Up one level</source>
             <translation>На уровень выше</translation>
         </message>
@@ -432,6 +428,10 @@
                 <numerusform>%n файла записаны без промежуточной копии и могут оказаться неполными, если копирование было прервано.</numerusform>
                 <numerusform>%n файлов записаны без промежуточной копии и могут оказаться неполными, если копирование было прервано.</numerusform>
             </translation>
+        </message>
+        <message>
+            <source>Quick locations</source>
+            <translation>Быстрый доступ</translation>
         </message>
         <message numerus="yes">
             <source>Processed %1 of %Ln · Copied %2 · Errors %3 · Warnings %4 · %5</source>
@@ -7833,6 +7833,10 @@ Details: %2</source>
             <translation>Импорт в папки по датам</translation>
         </message>
         <message>
+            <source>Choose download folder</source>
+            <translation>Выбрать папку загрузки</translation>
+        </message>
+        <message>
             <source>Edit a working copy</source>
             <translation>Изменить рабочую копию</translation>
         </message>
@@ -9977,8 +9981,8 @@ Changed: %2. Errors: %3.</source>
             <translation>Поисковый запрос</translation>
         </message>
         <message>
-            <source>Folder (absolute path)</source>
-            <translation>Папка (абсолютный путь)</translation>
+            <source>Search folder</source>
+            <translation>Папка поиска</translation>
         </message>
         <message>
             <source>Show in Places</source>

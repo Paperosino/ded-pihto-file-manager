@@ -344,6 +344,7 @@ Dialog {
         revealAddress = "";
         autoConnectPending = false;
         mountRefreshPending = false;
+        downloadPicker.dismiss();
         uploadPicker.close();
         dialog.invalidatePasteScopes();
         service.leave();
@@ -1670,6 +1671,7 @@ Dialog {
         }
         Label {
             Layout.fillWidth: true
+            id: downloadDestination
             objectName: "downloadDestination"
             visible: !dialog.gvfsListing && !dialog.offline && !!dialog.listing && !dialog.document
                      && !dialog.confirming && dialog.editing !== "rename"
@@ -1692,6 +1694,15 @@ Dialog {
             textFormat: Text.PlainText
             wrapMode: dialog.ftpFamily && dialog.editing === "upload" ? Text.Wrap : Text.NoWrap
             elide: wrapMode === Text.Wrap ? Text.ElideNone : Text.ElideMiddle
+        }
+        ToolbarButton {
+            id: downloadChoice
+            onClicked: downloadPicker.choose(dialog.localFolder, downloadChoice)
+            objectName: "chooseDownloadFolder"
+            visible: downloadDestination.visible && !dialog.editing
+            enabled: !service.busy
+            text: qsTr("Choose download folder")
+            symbol: "folder_open"
         }
         LoginField {
             id: filterText
@@ -2546,6 +2557,16 @@ Dialog {
         id: filterTextPaste
         target: filterText
         plainText: true
+    }
+    DestinationPicker {
+        id: downloadPicker
+        prefix: "downloadFolder"
+        onChosen: (uri, location) => {
+            if (!dialog.opened || service.busy || !downloadChoice.visible)
+                return;
+            dialog.localFolder = uri;
+            dialog.localPath = location;
+        }
     }
     FilePicker {
         id: uploadPicker
