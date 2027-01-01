@@ -26,3 +26,13 @@ a15d020c6732a783e125088e67a903e859d41b96524ac14a494fc8fd400439d4  reverse-60.mp4
 a3af342493f9d6c3c379230779279c5ec039f1d4bee740e9f13e6598911d682f  reverse-trace.json
 8a9c337db000f477acb4a7cd0c3b86138f06cd4db65ec80f613edba313ea0ce9  reverse.json
 ~~~
+
+## Сверка после изменений MotionMorph.qml
+
+На 8e135038 заново собраны MotionLab и MotionSystemTests в Release
+с Qt 6.12.1. MotionLab.manual, MotionLab.frames и MotionLab.scenes прошли.
+Повторный экспорт lab/film.py в отдельном каталоге дал те же 35, 66 и 25
+изменений соответственно. SHA-256 всех шести MP4, трёх заданий и трёх
+трасс совпали с ранее переданным комплектом. Итог относится к сценам
+MotionLab, без переноса на конкретные окна файлового менеджера.
+Решение владельца по этим трём сценам остаётся открытым.
