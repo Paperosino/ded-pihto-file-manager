@@ -18,6 +18,7 @@ mod qobject {
         #[qproperty(bool, telemetry_enabled, cxx_name = "telemetryEnabled", READ, NOTIFY)]
         #[qproperty(bool, telemetry_decided, cxx_name = "telemetryDecided", READ, NOTIFY)]
         #[qproperty(bool, hover_preview, cxx_name = "hoverPreview", READ, NOTIFY)]
+        #[qproperty(i32, explicit_view_policy, cxx_name = "explicitViewPolicy", READ, NOTIFY)]
         #[qproperty(i32, list_thumbnail_size, cxx_name = "listThumbnailSize", READ, NOTIFY)]
         #[qproperty(bool, selection_boxes, cxx_name = "selectionBoxes", READ, NOTIFY)]
         #[qproperty(
@@ -202,6 +203,7 @@ pub struct PreferencesModelRust {
     telemetry_enabled: bool,
     telemetry_decided: bool,
     hover_preview: bool,
+    explicit_view_policy: i32,
     list_thumbnail_size: i32,
     selection_boxes: bool,
     rename_select_basename_only: bool,
@@ -261,6 +263,7 @@ enum SizeUnits {
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 struct DesktopPolicy {
+    explicit_view_policy: i32,
     list_thumbnail_size: i32,
     selection_boxes: bool,
     telemetry: Option<bool>,
@@ -313,6 +316,7 @@ impl Default for PreferencesModelRust {
             telemetry_enabled: false,
             telemetry_decided: false,
             hover_preview: false,
+            explicit_view_policy: 0,
             list_thumbnail_size: 0,
             selection_boxes: false,
             rename_select_basename_only: true,
@@ -692,7 +696,13 @@ impl qobject::PreferencesModel {
                     compact_rows,
                     theme_mode,
                     drag_open_folder_ms,
-                    DesktopPolicy { telemetry, auto_mount, selection_boxes, list_thumbnail_size },
+                    DesktopPolicy {
+                        telemetry,
+                        auto_mount,
+                        selection_boxes,
+                        list_thumbnail_size,
+                        explicit_view_policy,
+                    },
                 ),
                 bindings,
             )) => {
@@ -711,6 +721,7 @@ impl qobject::PreferencesModel {
                 self.as_mut().rust_mut().telemetry_enabled = telemetry.unwrap_or(false);
                 self.as_mut().rust_mut().telemetry_decided = telemetry.is_some();
                 self.as_mut().rust_mut().hover_preview = hover_preview;
+                self.as_mut().rust_mut().explicit_view_policy = explicit_view_policy;
                 self.as_mut().rust_mut().list_thumbnail_size = list_thumbnail_size;
                 self.as_mut().rust_mut().selection_boxes = selection_boxes;
                 self.as_mut().rust_mut().rename_select_basename_only = rename_basename;
@@ -733,6 +744,7 @@ impl qobject::PreferencesModel {
                     self.as_mut().rust_mut().telemetry_enabled = false;
                     self.as_mut().rust_mut().telemetry_decided = false;
                     self.as_mut().rust_mut().hover_preview = false;
+                    self.as_mut().rust_mut().explicit_view_policy = 0;
                     self.as_mut().rust_mut().list_thumbnail_size = 0;
                     self.as_mut().rust_mut().selection_boxes = false;
                     self.as_mut().rust_mut().rename_select_basename_only = true;
@@ -766,6 +778,7 @@ impl qobject::PreferencesModel {
         self.as_mut().telemetry_enabled_changed();
         self.as_mut().telemetry_decided_changed();
         self.as_mut().hover_preview_changed();
+        self.as_mut().explicit_view_policy_changed();
         self.as_mut().list_thumbnail_size_changed();
         self.as_mut().selection_boxes_changed();
         self.as_mut().rename_select_basename_only_changed();

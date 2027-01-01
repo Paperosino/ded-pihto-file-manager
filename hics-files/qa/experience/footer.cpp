@@ -60,6 +60,7 @@ static void probe(QQuickWindow *w, QQmlEngine *) {
 #include "toolbar-editor.inc"
 #include "toolbar-overflow.inc"
 #include "footer-sizes.inc"
+#include "folder-purpose.inc"
 #include "list-thumbnails.inc"
 #include "column-widths.inc"
   bool fixed = qgetenv("FOOTER_MODE") == "fixed";

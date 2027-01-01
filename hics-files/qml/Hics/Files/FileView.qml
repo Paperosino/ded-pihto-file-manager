@@ -299,10 +299,17 @@ FocusScope {
                                                                      activeLocation) : ""
     property int zoomLevel: Theme.defaultZoom
     readonly property int iconSize: Theme.iconSizes[zoomLevel]
-    readonly property int listThumbnailSize: mode === "list" && hicsPreferences.listThumbnailSize > 0
-                                                 ? Theme.scaled(hicsPreferences.listThumbnailSize) : 0
+    property int viewPurpose: 0
+    readonly property bool compactProfile: mode === "list" && (viewPurpose === 2 || viewPurpose === 3)
+                                           && !(hicsPreferences.explicitViewPolicy & 1)
+    readonly property int listThumbnailSize: {
+        if (mode !== "list") return 0;
+        const size = (hicsPreferences.explicitViewPolicy & 2) ? hicsPreferences.listThumbnailSize
+                                                             : [0, 64, 32, 0, 48][viewPurpose];
+        return size > 0 ? Theme.scaled(size) : 0;
+    }
     readonly property int rowHeight: Math.max(Theme.touchRowMinimum, listThumbnailSize + Theme.rowIconInset, Math.round(
-                                                  Theme.fileRowHeights[zoomLevel] * Theme.uiScale))
+                                                  (compactProfile ? Theme.compactFileHeights : Theme.fileRowHeights)[zoomLevel] * Theme.uiScale))
     readonly property int rowIconWidth: Math.max(listThumbnailSize, Math.ceil(rowIconMetrics.advanceWidth))
     // Preserve every requested column on narrow panes; only the viewport shrinks.
     property string propertyId: ""
@@ -5022,6 +5029,7 @@ FocusScope {
         } catch (error) {
             parsed = [0, 0, 0, 0];
         }
+        viewPurpose = activeDirectoryModel ? activeDirectoryModel.viewPurpose() : 0;
         columnWidths = parsed;
         propertyId = activeDirectoryModel ? activeDirectoryModel.propertyColumn() : "";
         detailMask = activeDirectoryModel ? activeDirectoryModel.detailColumns() : 0;

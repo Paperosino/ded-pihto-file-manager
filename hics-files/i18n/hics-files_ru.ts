@@ -1531,6 +1531,30 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
             <translation>Размер миниатюр списка</translation>
         </message>
         <message>
+            <source>Documents</source>
+            <translation>Документы</translation>
+        </message>
+        <message>
+            <source>Code</source>
+            <translation>Код</translation>
+        </message>
+        <message>
+            <source>Downloads</source>
+            <translation>Загрузки</translation>
+        </message>
+        <message>
+            <source>Photos</source>
+            <translation>Фото</translation>
+        </message>
+        <message>
+            <source>Default</source>
+            <translation>По умолчанию</translation>
+        </message>
+        <message>
+            <source>Folder profile</source>
+            <translation>Профиль папки</translation>
+        </message>
+        <message>
             <source>Show selection checkboxes</source>
             <translation>Показывать флажки выделения</translation>
         </message>

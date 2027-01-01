@@ -348,6 +348,12 @@ pub(crate) mod qobject {
         #[qinvokable]
         #[cxx_name = "filterStateJson"]
         fn filter_state_json(self: &FolderModel) -> QString;
+        #[qinvokable]
+        #[cxx_name = "viewPurpose"]
+        fn view_purpose(self: &FolderModel) -> i32;
+        #[qinvokable]
+        #[cxx_name = "choosePurpose"]
+        fn choose_purpose(self: Pin<&mut FolderModel>, purpose: i32) -> bool;
         /// Remember the column widths for this folder (REQ-VIEW-031).
         #[qinvokable]
         #[cxx_name = "setColumnWidths"]

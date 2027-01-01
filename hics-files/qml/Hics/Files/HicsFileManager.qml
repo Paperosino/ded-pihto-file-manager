@@ -2797,6 +2797,30 @@ ApplicationWindow {
                                 text: qsTr("Use this view by default")
                                 symbol: "view_list"
                             }
+                            HicsMenu {
+                                objectName: "folderPurposeMenu"
+                                title: qsTr("Folder profile")
+                                enabled: window.activeFileView.mode === "list" && !folder.busy
+                                         && !folder.refreshing && !folder.sorting
+                                Repeater {
+                                    model: [qsTr("Default"), qsTr("Photos"), qsTr("Downloads"),
+                                            qsTr("Code"), qsTr("Documents")]
+                                    delegate: MenuOption {
+                                        required property int index
+                                        required property string modelData
+                                        objectName: "folderPurpose" + index
+                                        text: modelData
+                                        checkable: true
+                                        checked: window.activeFileView.viewPurpose === index
+                                        onTriggered: {
+                                            const view = window.activeFileView;
+                                            if (view.activeDirectoryModel.choosePurpose(index))
+                                                view.reloadColumnWidths();
+                                            checked = Qt.binding(() => window.activeFileView.viewPurpose === index);
+                                        }
+                                    }
+                                }
+                            }
                             HicsMenuItem {
                                 onTriggered: activeFileView.activeDirectoryModel.rememberMode(
                                                  activeFileView.mode, false)

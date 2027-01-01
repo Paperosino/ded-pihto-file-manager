@@ -51,6 +51,8 @@ pub enum ViewMode {
 #[derive(Clone, Debug, Eq, PartialEq)]
 #[non_exhaustive]
 pub struct ViewState {
+    /// Folder preset. Zero follows global defaults, 1..=4 are purpose profiles.
+    pub purpose: u8,
     /// Layout mode.
     pub mode: ViewMode,
     /// Icon size in pixels; 0 means "use the default for the mode".
@@ -161,6 +163,7 @@ pub struct ViewStore {
 impl Default for ViewState {
     fn default() -> Self {
         Self {
+            purpose: 0,
             mode: ViewMode::Icons,
             zoom: 0,
             // REQ-META-009. Explicit per-folder and global choices win.
@@ -226,6 +229,21 @@ impl Overrides {
 }
 
 impl ViewState {
+    fn with_purpose(mut self, purpose: u8) -> Self {
+        let (widths, sort_field, descending) = match purpose {
+            1 => ([0, 100, 160, 130], 2, true),
+            2 => ([0, 124, 160, 152], 2, true),
+            3 => ([0, 84, 138, 108], 0, false),
+            4 => ([0, 96, 144, 180], 0, false),
+            _ => return self,
+        };
+        self.purpose = purpose;
+        self.column_widths = widths;
+        self.sort_field = sort_field;
+        self.sort_descending = descending;
+        self
+    }
+
     /// Apply `folder`'s overrides on top of `global`, which is what the view shows.
     ///
     /// Restore sort and column groups together. Recency stays independent of appearance.
@@ -252,6 +270,7 @@ impl ViewState {
     /// ```
     #[must_use]
     pub fn apply_overrides(mut self, folder: &Self, overrides: Overrides) -> Self {
+        self = self.with_purpose(folder.purpose);
         if overrides.contains(Overrides::MODE) {
             self.mode = folder.mode;
         }
@@ -282,6 +301,13 @@ impl ViewState {
     /// Which fields of `self` differ from `global` and must therefore be overridden.
     #[must_use]
     pub fn overrides_against(&self, global: &Self) -> Overrides {
+        let base;
+        let global = if self.purpose == 0 {
+            global
+        } else {
+            base = global.clone().with_purpose(self.purpose);
+            &base
+        };
         let mut bits = Overrides::NONE;
         if self.mode != global.mode {
             bits = bits.union(Overrides::MODE);
@@ -312,7 +338,8 @@ impl ViewState {
     /// Whether this state differs from `other` in anything a save would record.
     #[must_use]
     pub fn differs(&self, other: &Self) -> bool {
-        self.mode != other.mode
+        self.purpose != other.purpose
+            || self.mode != other.mode
             || self.zoom != other.zoom
             || self.sort_field != other.sort_field
             || self.group_field != other.group_field
@@ -470,6 +497,23 @@ impl ViewStore {
         None
     }
 
+    /// Rebase on another preset without converting its defaults into manual
+    /// settings. Keep explicit groups even if they match the new defaults.
+    pub fn choose_purpose(&mut self, folder: &FolderKey<'_>, purpose: u8) -> ViewState {
+        let mut current = self.resolve(folder);
+        if purpose > 4 || current.purpose == purpose {
+            return current;
+        }
+        let bits = self.overrides_of(folder.path).union(current.overrides_against(&self.global));
+        current.purpose = purpose;
+        let next = self.global.clone().apply_overrides(&current, bits);
+        self.remember(folder, &next);
+        if !bits.is_empty() && self.entries.contains_key(folder.path) {
+            self.overrides.insert(folder.path.to_owned(), bits);
+        }
+        next
+    }
+
     /// The global default every folder starts from.
     #[must_use]
     pub fn global(&self) -> &ViewState {
@@ -506,7 +550,20 @@ impl ViewStore {
         let mut stored = state.clone();
         stored.used = now;
         // Only the fields that differ from the global default are this folder's own.
-        let bits = state.overrides_against(&self.global);
+        let mut bits = state.overrides_against(&self.global);
+        if state.purpose != 0
+            && let Some(old) = self.entries.get(folder.path)
+        {
+            let previous = self.overrides_of(folder.path);
+            let mut comparison = state.clone();
+            comparison.purpose = 0;
+            let changed = comparison.overrides_against(old);
+            for group in [Overrides::SORT, Overrides::WIDTHS] {
+                if previous.contains(group) && !changed.contains(group) {
+                    bits = bits.union(group);
+                }
+            }
+        }
         if bits.is_empty() {
             self.overrides.remove(folder.path);
         } else {
@@ -638,6 +695,32 @@ fn json_string(text: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn purpose_preserves_manual_columns_and_sort_across_profiles() {
+        let mut store = ViewStore::new(12);
+        let folder = key("/sample");
+        let mut state = store.choose_purpose(&folder, 1);
+        assert!(state.sort_descending);
+        assert_eq!(state.column_widths[1], 100);
+        state.column_widths[1] = 177;
+        store.remember(&folder, &state);
+        let mut code = store.choose_purpose(&folder, 3);
+        assert_eq!(code.sort_field, 0);
+        assert_eq!(code.column_widths[1], 177);
+        code.sort_field = 2;
+        code.sort_descending = true;
+        store.remember(&folder, &code);
+        let mut downloads = store.choose_purpose(&folder, 2);
+        downloads.zoom = 48;
+        store.remember(&folder, &downloads);
+        let docs = store.choose_purpose(&folder, 4);
+        assert_eq!(docs.sort_field, 2);
+        assert!(docs.sort_descending);
+        assert_eq!(docs.column_widths[1], 177);
+        assert_eq!(store.resolve(&key("/other")).purpose, 0);
+        assert_eq!(store.choose_purpose(&folder, 0).column_widths[1], 177);
+    }
 
     fn key(path: &str) -> FolderKey<'_> {
         FolderKey { path, important: false }

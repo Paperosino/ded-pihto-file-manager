@@ -230,6 +230,10 @@ pub(super) fn policies(document: &DocumentMut) -> Policies {
             .and_then(|n| i32::try_from(n).ok())
             .unwrap_or(700),
         DesktopPolicy {
+            explicit_view_policy: i32::from(a11y.is_some_and(|t| t.get("compact_rows").is_some()))
+                | (i32::from(
+                    document.get("view").is_some_and(|t| t.get("list_thumbnail_size").is_some()),
+                ) << 1),
             list_thumbnail_size: document
                 .get("view")
                 .and_then(|v| v.get("list_thumbnail_size"))

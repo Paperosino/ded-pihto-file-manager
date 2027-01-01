@@ -1518,6 +1518,30 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
             <translation>List thumbnail size</translation>
         </message>
         <message>
+            <source>Documents</source>
+            <translation>Documents</translation>
+        </message>
+        <message>
+            <source>Code</source>
+            <translation>Code</translation>
+        </message>
+        <message>
+            <source>Downloads</source>
+            <translation>Downloads</translation>
+        </message>
+        <message>
+            <source>Photos</source>
+            <translation>Photos</translation>
+        </message>
+        <message>
+            <source>Default</source>
+            <translation>Default</translation>
+        </message>
+        <message>
+            <source>Folder profile</source>
+            <translation>Folder profile</translation>
+        </message>
+        <message>
             <source>Show selection checkboxes</source>
             <translation>Show selection checkboxes</translation>
         </message>

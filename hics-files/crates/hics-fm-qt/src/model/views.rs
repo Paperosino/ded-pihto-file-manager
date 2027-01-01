@@ -1,6 +1,42 @@
 //! views module for model.
 use super::*;
 impl qobject::FolderModel {
+    pub fn view_purpose(&self) -> i32 {
+        let Some(uri) = self.rust().uri.as_ref() else { return 0 };
+        let (path, important) = folder_state_key(uri);
+        let key = hics_fm_core::FolderKey { path: &path, important };
+        crate::view_store::store(|store| i32::from(store.resolve(&key).purpose))
+    }
+
+    pub fn choose_purpose(self: Pin<&mut Self>, purpose: i32) -> bool {
+        let state = self.rust();
+        let Some(uri) = state.uri.as_ref() else { return false };
+        if state.busy
+            || state.sorting
+            || state.projecting
+            || state.refreshing
+            || !(0..=4).contains(&purpose)
+        {
+            return false;
+        }
+        let (path, important) = folder_state_key(uri);
+        let key = hics_fm_core::FolderKey { path: &path, important };
+        let Ok(preset) = u8::try_from(purpose) else { return false };
+        let next = crate::view_store::store(|store| store.choose_purpose(&key, preset));
+        crate::view_store::request_save();
+        if (state.sort_field, state.sort_descending) != (next.sort_field, next.sort_descending) {
+            let mixed = state.mix_directories;
+            self.request_sort(
+                next.sort_field,
+                next.sort_descending,
+                mixed,
+                next.secondary_sort,
+                next.group_field,
+            );
+        }
+        true
+    }
+
     /// Negative commands restore the most recent group (-1) or all (-2).
     pub fn fold_group(mut self: Pin<&mut Self>, row: i32) {
         let s = self.rust();

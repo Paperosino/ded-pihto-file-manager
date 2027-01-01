@@ -1531,6 +1531,30 @@ Méŕĝé ĉómƀíńéš áĺĺ ƒóĺđéŕ ṕáíŕš áńđ áđđš óńĺ
             <translation>Ĥíĉš Fíĺéš: Ĺíšţ ţĥúmƀńáíĺ šížé······</translation>
         </message>
         <message>
+            <source>Documents</source>
+            <translation>Ĥíĉš Fíĺéš: Đóĉúméńţš···</translation>
+        </message>
+        <message>
+            <source>Code</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóđé·</translation>
+        </message>
+        <message>
+            <source>Downloads</source>
+            <translation>Ĥíĉš Fíĺéš: Đóŵńĺóáđš···</translation>
+        </message>
+        <message>
+            <source>Photos</source>
+            <translation>Ĥíĉš Fíĺéš: Ṕĥóţóš··</translation>
+        </message>
+        <message>
+            <source>Default</source>
+            <translation>Ĥíĉš Fíĺéš: Đéƒáúĺţ··</translation>
+        </message>
+        <message>
+            <source>Folder profile</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒóĺđéŕ ṕŕóƒíĺé····</translation>
+        </message>
+        <message>
             <source>Show selection checkboxes</source>
             <translation>Ĥíĉš Fíĺéš: Šĥóŵ šéĺéĉţíóń ĉĥéĉķƀóẋéš········</translation>
         </message>
