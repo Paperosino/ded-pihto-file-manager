@@ -73,6 +73,22 @@ if (mode == "unsupported") {
       fail("confirmation");
   } else if (status().contains("Drive ejected"))
     fail("false success");
+  if (mode == "busy") {
+    wait([&] { return item("removalWork") && item("retryDriveRemoval") &&
+                      item("releaseDrivePreviews"); }, "busy actions");
+    if (!item("removalWork")->property("text").toString().startsWith("No active transfers") ||
+        !w->grabWindow().save(home + "/../busy.png"))
+      fail("busy work");
+    press("releaseDrivePreviews");
+    wait([&] { return !item("sidePreviewPanel") && !item("releaseDrivePreviews"); },
+         "preview released");
+    press("retryDriveRemoval");
+    wait([&] { return item("cancelSafeEject") && item("cancelSafeEject")->hasActiveFocus(); },
+         "retry consent");
+    press("confirmSafeEject");
+    wait([&] { return idle() && devices().isEmpty() && status().startsWith("Drive ejected")
+                      && !item("retryDriveRemoval"); }, "retry confirmed");
+  }
   if (mode == "denied" &&
       (!devices().at(0).toObject()["uri"].toString().isEmpty() ||
        devices().at(1).toObject()["uri"].toString().isEmpty()))

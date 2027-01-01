@@ -2535,6 +2535,18 @@ Méŕĝé ĉómƀíńéš áĺĺ ƒóĺđéŕ ṕáíŕš áńđ áđđš óńĺ
             <translation>Ĥíĉš Fíĺéš: Ĉóúĺđ ńóţ šţáŕţ ţĥé ţéŕmíńáĺ šĥéĺĺ.············</translation>
         </message>
         <message>
+            <source>File transfer</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒíĺé ţŕáńšƒéŕ····</translation>
+        </message>
+        <message>
+            <source>Batch rename</source>
+            <translation>Ĥíĉš Fíĺéš: Ɓáţĉĥ ŕéńámé····</translation>
+        </message>
+        <message>
+            <source>Extract archive</source>
+            <translation>Ĥíĉš Fíĺéš: Éẋţŕáĉţ áŕĉĥíṽé·····</translation>
+        </message>
+        <message>
             <source>No grouping</source>
             <translation>Ĥíĉš Fíĺéš: Ńó ĝŕóúṕíńĝ···</translation>
         </message>
@@ -7555,6 +7567,23 @@ Details: %2</source>
             <source>Import photos by device modification date (UTC) %1</source>
             <extracomment>%1 is the chosen day or all dates.</extracomment>
             <translation>Ĥíĉš Fíĺéš: Ímṕóŕţ ṕĥóţóš ƀý đéṽíĉé móđíƒíĉáţíóń đáţé (ÚŢĈ) %1·················</translation>
+        </message>
+        <message>
+            <source>%1 · Active in this window (possible causes): %2</source>
+            <extracomment>%1 identifies the device, %2 lists operations in this window. They may involve other drives.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: %1 · Áĉţíṽé íń ţĥíš ŵíńđóŵ (ṕóššíƀĺé ĉáúšéš): %2················</translation>
+        </message>
+        <message>
+            <source>No active transfers in this window. Another application may be using the drive.</source>
+            <translation>Ĥíĉš Fíĺéš: Ńó áĉţíṽé ţŕáńšƒéŕš íń ţĥíš ŵíńđóŵ. Áńóţĥéŕ áṕṕĺíĉáţíóń máý ƀé úšíńĝ ţĥé đŕíṽé.···························</translation>
+        </message>
+        <message>
+            <source>Close previews and switch gallery to list</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĺóšé ṕŕéṽíéŵš áńđ šŵíţĉĥ ĝáĺĺéŕý ţó ĺíšţ··············</translation>
+        </message>
+        <message>
+            <source>Close previews in this window</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĺóšé ṕŕéṽíéŵš íń ţĥíš ŵíńđóŵ··········</translation>
         </message>
         <message>
             <source>Open</source>

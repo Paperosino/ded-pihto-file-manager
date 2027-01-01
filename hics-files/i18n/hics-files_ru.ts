@@ -2535,6 +2535,18 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
             <translation>Не удалось запустить командную оболочку терминала.</translation>
         </message>
         <message>
+            <source>File transfer</source>
+            <translation>Передача файлов</translation>
+        </message>
+        <message>
+            <source>Batch rename</source>
+            <translation>Массовое переименование</translation>
+        </message>
+        <message>
+            <source>Extract archive</source>
+            <translation>Распаковать архив</translation>
+        </message>
+        <message>
             <source>No grouping</source>
             <translation>Без группировки</translation>
         </message>
@@ -7555,6 +7567,23 @@ Details: %2</source>
             <source>Import photos by device modification date (UTC) %1</source>
             <extracomment>%1 is the chosen day or all dates.</extracomment>
             <translation>Импорт снимков по дате изменения на устройстве (UTC) %1</translation>
+        </message>
+        <message>
+            <source>%1 · Active in this window (possible causes): %2</source>
+            <extracomment>%1 identifies the device, %2 lists operations in this window. They may involve other drives.</extracomment>
+            <translation>%1 · Операции в этом окне, которые могут мешать извлечению: %2</translation>
+        </message>
+        <message>
+            <source>No active transfers in this window. Another application may be using the drive.</source>
+            <translation>В этом окне нет активных передач. Возможно, диск занят другим приложением.</translation>
+        </message>
+        <message>
+            <source>Close previews and switch gallery to list</source>
+            <translation>Закрыть просмотры и сменить галерею на список</translation>
+        </message>
+        <message>
+            <source>Close previews in this window</source>
+            <translation>Закрыть просмотры в окне</translation>
         </message>
         <message>
             <source>Open</source>

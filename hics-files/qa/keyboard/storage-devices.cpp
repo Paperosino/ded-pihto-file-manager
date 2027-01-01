@@ -75,6 +75,12 @@ static void exercise(QQuickWindow *w, QAbstractItemModel *folder) {
             && folder->property("listingFailure").toString().isEmpty();
     };
     wait([&] { return location(home); }, "home");
+#ifdef EJECT_PROBE
+    if (qEnvironmentVariable("EJECT_CASE") == "busy") {
+        key(Qt::Key_O, Qt::ControlModifier | Qt::AltModifier);
+        wait([&] { return item("sidePreviewPanel"); }, "preview open");
+    }
+#endif
     press("storageButton");
     auto devices = [&] { return QJsonDocument::fromJson(service()->property("devices").toByteArray()).array(); };
 #ifdef EJECT_PROBE

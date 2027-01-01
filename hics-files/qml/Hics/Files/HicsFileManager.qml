@@ -7917,6 +7917,37 @@ ApplicationWindow {
         id: storageLoader
         active: false
         sourceComponent: StorageDialog {
+            onReleasePreviews: {
+                sidePreview.shown = false;
+                if (quickView.visible)
+                    quickView.close();
+                for (const pane of [window.activeFileView, window.otherFileView]) {
+                    if (pane?.readyColumnsItem)
+                        pane.readyColumnsItem.previewEnabled = false;
+                    if (pane?.galleryActive)
+                        pane.setMode("list");
+                }
+            }
+            hasGallery: !!window.activeFileView.galleryActive || !!window.otherFileView?.galleryActive
+            hasPreviews: sidePreview.shown || quickView.visible
+                         || [window.activeFileView, window.otherFileView].some(
+                             pane => pane?.galleryActive || pane?.readyColumnsItem?.previewEnabled)
+            localWork: {
+                const jobs = [];
+                for (const row of operations.records) {
+                    if (row.dialog?.reportJob.busy)
+                        jobs.push(row.dialog.report.current || qsTr("File transfer"));
+                }
+                if (pasteJob.busy)
+                    jobs.push(qsTr("Paste"));
+                if (trashModel.busy)
+                    jobs.push(qsTr("Trash"));
+                if (batchRenameModel.busy)
+                    jobs.push(qsTr("Batch rename"));
+                if (extraction.running)
+                    jobs.push(qsTr("Extract archive"));
+                return jobs;
+            }
             pinSidebar: widePlaces.visible ? widePlaces : null
             favorites: placesModel
             pinnedUris: placesModel.pinnedUris

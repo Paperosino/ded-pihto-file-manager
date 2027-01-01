@@ -41,7 +41,7 @@ class Volume(dbus.service.Object):
         if options or not self.mounted:
             raise RuntimeError("forced or repeated unmount")
         m.calls.append("unmount" + str(self.index))
-        if m.mode == "busy":
+        if m.mode == "busy" and len(m.calls) == 1:
             with (self.path / "sentinel").open("rb"):
                 fail(dbus.exceptions.DBusException("busy", name="org.freedesktop.UDisks2.Error.DeviceBusy"))
             return
@@ -143,7 +143,7 @@ if __name__ == "__main__":
                     "qa/keyboard/storage-devices.cpp", "-o", probe, *flags], check=True)
     failures = []
     for mode, expected in dict(offline=["eject"], one=["unmount0", "eject"], two=["unmount0", "unmount1", "eject"],
-            busy=["unmount0"], denied=["unmount0", "unmount1"], lost=["unmount0"],
+            busy=["unmount0", "unmount0", "eject"], denied=["unmount0", "unmount1"], lost=["unmount0"],
             slow=["unmount0", "eject"], unsupported=["unmount0"]).items():
         try:
             run(binary, base/mode, probe, mode, expected)

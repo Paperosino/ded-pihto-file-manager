@@ -2522,6 +2522,18 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
             <translation>Could not start the terminal shell.</translation>
         </message>
         <message>
+            <source>File transfer</source>
+            <translation>File transfer</translation>
+        </message>
+        <message>
+            <source>Batch rename</source>
+            <translation>Batch rename</translation>
+        </message>
+        <message>
+            <source>Extract archive</source>
+            <translation>Extract archive</translation>
+        </message>
+        <message>
             <source>No grouping</source>
             <translation>No grouping</translation>
         </message>
@@ -7512,6 +7524,23 @@ Details: %2</translation>
             <source>Import photos by device modification date (UTC) %1</source>
             <extracomment>%1 is the chosen day or all dates.</extracomment>
             <translation>Import photos by device modification date (UTC) %1</translation>
+        </message>
+        <message>
+            <source>%1 · Active in this window (possible causes): %2</source>
+            <extracomment>%1 identifies the device, %2 lists operations in this window. They may involve other drives.</extracomment>
+            <translation>%1 · Active in this window (possible causes): %2</translation>
+        </message>
+        <message>
+            <source>No active transfers in this window. Another application may be using the drive.</source>
+            <translation>No active transfers in this window. Another application may be using the drive.</translation>
+        </message>
+        <message>
+            <source>Close previews and switch gallery to list</source>
+            <translation>Close previews and switch gallery to list</translation>
+        </message>
+        <message>
+            <source>Close previews in this window</source>
+            <translation>Close previews in this window</translation>
         </message>
         <message>
             <source>Open</source>

@@ -12,6 +12,9 @@ Dialog {
     property PlacesSidebar pinSidebar: null
     readonly property point serverPoint: serverDrag.last
     property string serverPinOffer: ""
+    property var localWork: []
+    property bool hasPreviews: false
+    property bool hasGallery: false
     property Item owner
     property PlacesModel favorites: null
     property list<string> pinnedUris
@@ -81,6 +84,7 @@ Dialog {
     property bool mountRefreshPending: false
     readonly property bool canReloadDrives: opened && !service.busy && !service.waiting && !listing &&
                                             !document && !editing && !confirming && !mountChallenge
+    signal releasePreviews()
     signal navigate(string uri)
     signal remoteOpened(string uri)
     signal remoteFailed(string uri)
@@ -356,6 +360,7 @@ Dialog {
         uploadName = "";
     }
     onClosed: {
+        removal.retryRow = null;
         dialog.invalidatePasteScopes();
         if (owner && owner.visible)
             owner.forceActiveFocus();
@@ -1933,6 +1938,9 @@ Dialog {
         Label {
             id: removal
             property string action: ""
+            property var candidate: null
+            property var retryRow: null
+            property string retryKind: ""
             property string deviceId: ""
             property string drive: ""
             property string label: ""
@@ -1944,6 +1952,8 @@ Dialog {
                 target: removal.visible ? 1 : 0
             }
             function begin(kind, row) {
+                candidate = row;
+                retryRow = null;
                 deviceId = row.id;
                 drive = row.safeRemoval?.drive || row.drive || "";
                 label = row.label || row.device || row.id;
@@ -1957,6 +1967,10 @@ Dialog {
                     return;
                 pending = false;
                 if (service.failure) {
+                    if (service.failure === "busy" && dialog.visible) {
+                        retryKind = action;
+                        retryRow = candidate;
+                    }
                     action = "";
                     return;
                 }
@@ -1995,10 +2009,61 @@ Dialog {
                 function onBusyChanged() {
                     if (!service.busy)
                         removal.finish();
-                    else if (!removal.pending)
+                    else if (!removal.pending) {
                         removal.action = "";
+                        removal.retryRow = null;
+                    }
                 }
                 target: service
+            }
+        }
+        ColumnLayout {
+            Layout.fillWidth: true
+            visible: !!removal.retryRow && service.failure === "busy" && !service.busy
+                     && !dialog.listing && !dialog.showNfs
+            spacing: Theme.spaceXS
+            Label {
+                objectName: "removalWork"
+                Layout.fillWidth: true
+                textFormat: Text.PlainText
+                //: %1 identifies the device, %2 lists operations in this window. They may involve other drives.
+                text: dialog.localWork.length ? qsTr("%1 · Active in this window (possible causes): %2")
+                      .arg(removal.label).arg(dialog.localWork.join(" · "))
+                      : qsTr("No active transfers in this window. Another application may be using the drive.")
+                wrapMode: Text.Wrap
+                maximumLineCount: 3
+                elide: Text.ElideRight
+                color: Theme.mOnSurface
+                font.family: Theme.fontFamily
+            }
+            RowLayout {
+                ToolbarButton {
+                    onClicked: dialog.releasePreviews()
+                    objectName: "releaseDrivePreviews"
+                    visible: dialog.hasPreviews
+                    compact: dialog.width < Theme.scaled(dialog.hasGallery ? 740 : 530)
+                    symbol: "visibility_off"
+                    text: dialog.hasGallery ? qsTr("Close previews and switch gallery to list") : qsTr("Close previews in this window")
+                }
+                ToolbarButton {
+                    onClicked: {
+                        // Never redirect a retry to a new device at the same index.
+                        // Keep the original plan for backend revalidation and consent.
+                        const row = removal.retryRow;
+                        if (!row || service.busy || service.waiting)
+                            return;
+                        if (removal.retryKind === "eject" && row.safeRemoval) {
+                            ejectReview.showFor(row);
+                            return;
+                        }
+                        removal.begin(removal.retryKind, row);
+                        service.request(removal.retryKind, JSON.stringify(row));
+                    }
+                    objectName: "retryDriveRemoval"
+                    enabled: !service.busy && !service.waiting
+                    symbol: "refresh"
+                    text: qsTr("Retry")
+                }
             }
         }
         ListView {
