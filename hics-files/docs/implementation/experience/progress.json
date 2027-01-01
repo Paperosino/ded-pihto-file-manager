@@ -95,7 +95,7 @@
   {"id": "D07", "priority": "P1", "status": "met", "sha": "2c0a06e1b5497b5602998b856f5e4e58c0d29554", "evidence": "photo-import.md"},
   {"id": "D08", "priority": "P1", "status": "met", "sha": "e225bc302f80ac482389a8deaac9ec685a48cd92", "evidence": "archive-work.md"},
   {"id": "D09", "priority": "P1", "status": "met", "sha": "9e3692bb13eb9f1247fdfd17b1ad68e5648f2d29", "evidence": "batch-extract.md"},
-  {"id": "D10", "priority": "P2", "status": "unassessed"},
+  {"id": "D10", "priority": "P2", "status": "met", "sha": "cf5c412b284750007018dd165e614c0cc7854a06", "evidence": "aes-tree.md"},
   {"id": "D11", "priority": "P2", "status": "unassessed"},
   {"id": "D12", "priority": "P2", "status": "unassessed"},
   {"id": "E01", "priority": "P0", "status": "unassessed"},
