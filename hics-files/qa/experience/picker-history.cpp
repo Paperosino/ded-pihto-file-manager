@@ -143,6 +143,26 @@ Item {
   auto *places = control("pickerPlaces");
   if (!places->isVisible())
     press(control("pickerPlacesButton"));
+  auto *search = control("pickerPlaceSearch");
+  auto searchFor = [&](QString value, int matches) {
+    search->forceActiveFocus();
+    QInputMethodEvent query;
+    query.setCommitString(value);
+    QCoreApplication::sendEvent(search, &query);
+    if (!QTest::qWaitFor([&] { return places->property("count").toInt() == matches; }))
+      qFatal("Incorrect place search result");
+  };
+  if (!QTest::qWaitFor([&] { return places->property("count").toInt() >= 3; }))
+    qFatal("Missing initial places");
+  searchFor("absentPlace", 0);
+  if (!control("pickerPlaceEmpty")->isVisible())
+    qFatal("Missing empty state");
+  QTest::keyClick(window, Qt::Key_Escape);
+  if (!picker->property("opened").toBool() || !search->property("text").toString().isEmpty())
+    qFatal("Escape must first clear place search");
+  searchFor("/WORK/d", 1);
+  if (!window->grabWindow().save("/work/place-match.png"))
+    qFatal("Missing place search frame");
   QQuickItem *favorite = nullptr;
   if (!QTest::qWaitFor([&] {
         auto *content = places->property("contentItem").value<QQuickItem *>();
@@ -155,6 +175,8 @@ Item {
         return false;
       }))
     qFatal("Missing available bookmark");
+  if (favorite->property("toolTipText").toString().contains("file:"))
+    qFatal("Raw URI in bookmark tooltip");
   press(favorite);
   ready("D");
   if (forward->isEnabled())
@@ -203,9 +225,15 @@ Item {
                drawer->property("count").toInt() >= 3;
       }))
     qFatal("Places must replace the list at narrow width");
+  places = control("pickerPlaces");
+  search = control("pickerPlaceSearch");
   if (!window->grabWindow().save("/work/narrow.png"))
     qFatal("Missing narrow places capture");
-  press(control("pickerPlacesButton"));
+  searchFor("fixture", 1);
+  QTest::keyClick(window, Qt::Key_Return);
+  ready("D");
+  if (!search->property("text").toString().isEmpty())
+    qFatal("Stale search after visiting bookmark");
   if (!list->isVisible())
     qFatal("Cannot return to list");
   cancel();

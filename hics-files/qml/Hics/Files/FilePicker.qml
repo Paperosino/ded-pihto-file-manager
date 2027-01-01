@@ -540,38 +540,129 @@ Dialog {
                         id: places
                         Component.onCompleted: refresh()
                     }
-                    ListView {
-                        id: shortcuts
-                        objectName: dialog.controlPrefix + "Places"
+                    FilenamePastePolicy {
+                        id: lookupPaste
+                        target: lookup
+                        plainText: true
+                    }
+                    ColumnLayout {
                         anchors.fill: parent
                         anchors.margins: Theme.spaceS
-                        clip: true
-                        spacing: Theme.rowGap
-                        ScrollBar.vertical: ScrollBar {}
-                        model: JSON.parse(places.entries || "[]").filter(row =>
-                            row.available && row.uri.startsWith("file:///") && !row.volumeBound)
-                        header: Label {
-                            text: qsTranslate("PlacesSidebar", "Places")
+                        TextField {
+                            id: lookup
+                            objectName: dialog.controlPrefix + "PlaceSearch"
+                            Layout.fillWidth: true
+                            implicitHeight: Theme.touchTargetSize
+                            placeholderText: qsTranslate("PlacesSidebar", "Find a place")
+                            Accessible.name: placeholderText
                             color: Theme.onSurface
-                            font.bold: true
-                            padding: Theme.spaceS
+                            placeholderTextColor: Theme.onSurfaceVariant
+                            leftPadding: Theme.spaceM
+                            rightPadding: clearLookup.visible ? clearLookup.width : Theme.spaceS
+                            selectByMouse: true
+                            selectionColor: Theme.primaryContainer
+                            selectedTextColor: Theme.onPrimaryContainer
+                            background: Rectangle {
+                                color: Theme.surfaceContainer
+                                radius: Theme.radiusFull
+                                border.width: lookup.activeFocus ? Theme.focusStrokeWidth : 1
+                                border.color: lookup.activeFocus ? Theme.focusRingColor : Theme.outline
+                            }
+                            ContextMenu.menu: TextPasteMenu {
+                                editor: lookup
+                                policy: lookupPaste
+                            }
+                            Keys.onEscapePressed: event => {
+                                event.accepted = !inputMethodComposing && text.length > 0;
+                                if (event.accepted)
+                                    clear();
+                            }
+                            onAccepted: {
+                                if (text.trim() && !inputMethodComposing && shortcuts.count === 1)
+                                    shortcuts.visit(shortcuts.model[0]);
+                            }
+                            ToolbarButton {
+                                id: clearLookup
+                                anchors.right: parent.right
+                                anchors.verticalCenter: parent.verticalCenter
+                                visible: lookup.text.length > 0
+                                enabled: !lookup.inputMethodComposing
+                                text: qsTranslate("FilterBar", "Clear filter")
+                                symbol: "close"
+                                compact: true
+                                onClicked: {
+                                    lookup.clear();
+                                    lookup.forceActiveFocus();
+                                }
+                            }
                         }
-                        delegate: ToolbarButton {
-                            required property var modelData
-                            onClicked: {
-                                dialog.navigate(modelData.uri);
+                        TextPasteStatus {
+                            policy: lookupPaste
+                        }
+                        Label {
+                            objectName: dialog.controlPrefix + "PlaceEmpty"
+                            Layout.fillWidth: true
+                            visible: !places.busy && shortcuts.count === 0 && !!shortcuts.query
+                            text: qsTranslate("CompareFolders", "No matches")
+                            color: Theme.onSurfaceVariant
+                            wrapMode: Text.Wrap
+                        }
+                        ListView {
+                            id: shortcuts
+                            objectName: dialog.controlPrefix + "Places"
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            Layout.minimumHeight: 0
+                            clip: true
+                            spacing: Theme.rowGap
+                            ScrollBar.vertical: ScrollBar {}
+                            readonly property var locations: JSON.parse(places.entries || "[]")
+                                .filter(row => row.available && row.uri.startsWith("file:///") && !row.volumeBound)
+                                .map(row => ({
+                                    uri: row.uri,
+                                    label: row.id === "home" ? qsTranslate("PlacesSidebar", "Home")
+                                         : row.id === "root" ? qsTranslate("PlacesSidebar", "File system") : row.label,
+                                    category: row.bookmarkId ? row.section || qsTranslate("PlacesSidebar", "Bookmarks")
+                                                            : qsTranslate("PlacesSidebar", "Locations"),
+                                    icon: row.bookmarkId ? "bookmark" : row.icon,
+                                    path: Format.displayPath(row.uri)
+                                }))
+                            readonly property string query: lookup.text.trim().toLocaleLowerCase()
+                            model: !query ? locations : locations.filter(row =>
+                                [row.label, row.category, row.path.replace(/[\u2066-\u2069]/g, "")].some(
+                                    value => value.toLocaleLowerCase().includes(query)))
+                            function visit(row) {
+                                if (!dialog.settled || places.busy || lookupPaste.confirmationBlocked)
+                                    return;
+                                dialog.navigate(row.uri);
+                                lookup.clear();
                                 if (!dialog.wide)
                                     dialog.showPlaces = false;
                                 moveFolderList.forceActiveFocus();
                             }
-                            width: shortcuts.width
-                            textAlignment: Text.AlignLeft
-                            text: modelData.id === "home" ? qsTranslate("PlacesSidebar", "Home")
-                                  : modelData.id === "root" ? qsTranslate("PlacesSidebar", "File system")
-                                  : modelData.label
-                            symbol: modelData.bookmarkId ? "bookmark" : modelData.icon
-                            checked: dialog.currentUri === modelData.uri
-                            enabled: modelData.available && dialog.settled && !places.busy
+                            section.property: "category"
+                            section.delegate: Label {
+                                required property string section
+                                objectName: "pickerPlaceHeading"
+                                width: shortcuts.width
+                                text: section
+                                textFormat: Text.PlainText
+                                elide: Text.ElideRight
+                                color: Theme.onSurface
+                                font.bold: true
+                                padding: Theme.spaceS
+                            }
+                            delegate: ToolbarButton {
+                                required property var modelData
+                                onClicked: shortcuts.visit(modelData)
+                                width: shortcuts.width
+                                textAlignment: Text.AlignLeft
+                                text: modelData.label
+                                toolTipText: modelData.path
+                                symbol: modelData.icon
+                                checked: dialog.currentUri === modelData.uri
+                                enabled: dialog.settled && !places.busy && !lookupPaste.confirmationBlocked
+                            }
                         }
                     }
                 }
