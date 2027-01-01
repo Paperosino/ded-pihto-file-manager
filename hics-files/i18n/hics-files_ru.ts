@@ -2150,6 +2150,18 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
             <translation>Показать отчёты о сбоях</translation>
         </message>
         <message>
+            <source>Select one local PNG, JPEG, GIF, BMP or WebP image in this folder.</source>
+            <translation>Выделите в этой папке одно локальное изображение PNG, JPEG, GIF, BMP или WebP.</translation>
+        </message>
+        <message>
+            <source>Cannot save folder appearance. Check the image or reset other folders.</source>
+            <translation>Не удалось сохранить оформление. Проверьте изображение или сбросьте оформление других папок.</translation>
+        </message>
+        <message>
+            <source>Folder appearance updated</source>
+            <translation>Оформление папки обновлено</translation>
+        </message>
+        <message>
             <source>Search results. Copy files or open their location to edit them.</source>
             <translation>Результаты поиска. Файлы можно скопировать. Для изменения откройте исходную папку.</translation>
         </message>
@@ -2184,6 +2196,46 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
         <message>
             <source>Telemetry…</source>
             <translation>Телеметрия…</translation>
+        </message>
+        <message>
+            <source>Appearance of this folder</source>
+            <translation>Оформление этой папки</translation>
+        </message>
+        <message>
+            <source>Primary color</source>
+            <translation>Основной цвет</translation>
+        </message>
+        <message>
+            <source>Secondary color</source>
+            <translation>Дополнительный цвет</translation>
+        </message>
+        <message>
+            <source>Tertiary color</source>
+            <translation>Третий цвет</translation>
+        </message>
+        <message>
+            <source>Neutral color</source>
+            <translation>Нейтральный цвет</translation>
+        </message>
+        <message>
+            <source>Folder icon</source>
+            <translation>Значок папки</translation>
+        </message>
+        <message>
+            <source>Folder with star</source>
+            <translation>Папка со звездой</translation>
+        </message>
+        <message>
+            <source>Open folder icon</source>
+            <translation>Значок открытой папки</translation>
+        </message>
+        <message>
+            <source>Use selected image as cover</source>
+            <translation>Выбрать выделенное изображение обложкой</translation>
+        </message>
+        <message>
+            <source>Reset folder appearance</source>
+            <translation>Сбросить оформление папки</translation>
         </message>
         <message>
             <source>Row highlighting</source>

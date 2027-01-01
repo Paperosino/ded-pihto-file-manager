@@ -88,6 +88,42 @@ ApplicationWindow {
                                                                                                secondaryLoader.item.fileView :
                                                                                                null
     readonly property var folder: activeFolder
+    property int folderArtRevision: 0
+    readonly property var folderDecorations: {
+        const revision = folderArtRevision;
+        return folder ? JSON.parse(folder.folderArt()) || {} : {};
+    }
+    function editFolderArt(choice) {
+        const uri = activeFileView.zoomFolder;
+        if (!uri.startsWith("file:///"))
+            return;
+        const map = Object.assign({}, folderDecorations);
+        const art = (map[uri] || [0, 0, ""]).slice();
+        if (choice < 4) {
+            art[0] = choice;
+            art[2] = "";
+        } else if (choice < 7) {
+            art[1] = choice - 4;
+            art[2] = "";
+        } else if (choice === 7) {
+            const items = JSON.parse(folder.selectedUrisJson() || "[]");
+            if (items.length !== 1 || !/[.](png|jpe?g|gif|bmp|webp)$/i.test(items[0])) {
+                tabNotice.show(qsTr("Select one local PNG, JPEG, GIF, BMP or WebP image in this folder."));
+                return;
+            }
+            art[2] = items[0];
+        }
+        if (choice === 8)
+            delete map[uri];
+        else
+            map[uri] = art;
+        if (!folder.saveFolderArt(JSON.stringify(map))) {
+            tabNotice.show(qsTr("Cannot save folder appearance. Check the image or reset other folders."));
+            return;
+        }
+        ++folderArtRevision;
+        tabNotice.show(qsTr("Folder appearance updated"));
+    }
     readonly property bool historyAvailable: !!activeFolder && !!activeFileView.activeLocation && (
                                                  !activeFileView.columnsActive || !
                                                  !activeFileView.readyColumnsItem)
@@ -2796,6 +2832,28 @@ ApplicationWindow {
                                 objectName: "defaultViewAction"
                                 text: qsTr("Use this view by default")
                                 symbol: "view_list"
+                            }
+                            HicsMenu {
+                                objectName: "folderArtMenu"
+                                title: qsTr("Appearance of this folder")
+                                enabled: window.activeFileView.zoomFolder.startsWith("file:///") && !folder.busy
+                                Repeater {
+                                    model: [qsTr("Primary color"), qsTr("Secondary color"),
+                                            qsTr("Tertiary color"), qsTr("Neutral color"),
+                                            qsTr("Folder icon"), qsTr("Folder with star"),
+                                            qsTr("Open folder icon"), qsTr("Use selected image as cover"),
+                                            qsTr("Reset folder appearance")]
+                                    delegate: MenuOption {
+                                        required property int index
+                                        required property string modelData
+                                        objectName: "folderArt" + index
+                                        symbolColor: index < 4 ? [Theme.primary, Theme.secondary, Theme.tertiary, Theme.mOnSurface][index] : Theme.onSurfaceVariant
+                                        text: modelData
+                                        symbol: index < 5 ? "folder" : index === 5 ? "folder_special"
+                                                : index === 6 ? "folder_open" : index === 7 ? "image" : "refresh"
+                                        onTriggered: window.editFolderArt(index)
+                                    }
+                                }
                             }
                             HicsMenu {
                                 objectName: "rowRulesMenu"

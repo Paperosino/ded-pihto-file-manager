@@ -1,6 +1,12 @@
 //! views module for model.
 use super::*;
 impl qobject::FolderModel {
+    pub fn folder_art(&self) -> QString {
+        QString::from(&crate::view_store::folder_art::load())
+    }
+    pub fn save_folder_art(&self, payload: &QString) -> bool {
+        crate::view_store::folder_art::save(&payload.to_string())
+    }
     pub fn view_purpose(&self) -> i32 {
         let Some(uri) = self.rust().uri.as_ref() else { return 0 };
         let (path, important) = folder_state_key(uri);

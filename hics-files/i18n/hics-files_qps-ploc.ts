@@ -2150,6 +2150,18 @@ Méŕĝé ĉómƀíńéš áĺĺ ƒóĺđéŕ ṕáíŕš áńđ áđđš óńĺ
             <translation>Ĥíĉš Fíĺéš: Šĥóŵ ĉŕášĥ ŕéṕóŕţš······</translation>
         </message>
         <message>
+            <source>Select one local PNG, JPEG, GIF, BMP or WebP image in this folder.</source>
+            <translation>Ĥíĉš Fíĺéš: Šéĺéĉţ óńé ĺóĉáĺ ṔŃĜ, ĴṔÉĜ, ĜÍƑ, ƁMṔ óŕ ŴéƀṔ ímáĝé íń ţĥíš ƒóĺđéŕ.·······················</translation>
+        </message>
+        <message>
+            <source>Cannot save folder appearance. Check the image or reset other folders.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉáńńóţ šáṽé ƒóĺđéŕ áṕṕéáŕáńĉé. Ĉĥéĉķ ţĥé ímáĝé óŕ ŕéšéţ óţĥéŕ ƒóĺđéŕš.························</translation>
+        </message>
+        <message>
+            <source>Folder appearance updated</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒóĺđéŕ áṕṕéáŕáńĉé úṕđáţéđ········</translation>
+        </message>
+        <message>
             <source>Search results. Copy files or open their location to edit them.</source>
             <translation>Ĥíĉš Fíĺéš: Šéáŕĉĥ ŕéšúĺţš. Ĉóṕý ƒíĺéš óŕ óṕéń ţĥéíŕ ĺóĉáţíóń ţó éđíţ ţĥém.······················</translation>
         </message>
@@ -2184,6 +2196,46 @@ Méŕĝé ĉómƀíńéš áĺĺ ƒóĺđéŕ ṕáíŕš áńđ áđđš óńĺ
         <message>
             <source>Telemetry…</source>
             <translation>Ĥíĉš Fíĺéš: Ţéĺéméţŕý…···</translation>
+        </message>
+        <message>
+            <source>Appearance of this folder</source>
+            <translation>Ĥíĉš Fíĺéš: Áṕṕéáŕáńĉé óƒ ţĥíš ƒóĺđéŕ········</translation>
+        </message>
+        <message>
+            <source>Primary color</source>
+            <translation>Ĥíĉš Fíĺéš: Ṕŕímáŕý ĉóĺóŕ····</translation>
+        </message>
+        <message>
+            <source>Secondary color</source>
+            <translation>Ĥíĉš Fíĺéš: Šéĉóńđáŕý ĉóĺóŕ·····</translation>
+        </message>
+        <message>
+            <source>Tertiary color</source>
+            <translation>Ĥíĉš Fíĺéš: Ţéŕţíáŕý ĉóĺóŕ····</translation>
+        </message>
+        <message>
+            <source>Neutral color</source>
+            <translation>Ĥíĉš Fíĺéš: Ńéúţŕáĺ ĉóĺóŕ····</translation>
+        </message>
+        <message>
+            <source>Folder icon</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒóĺđéŕ íĉóń···</translation>
+        </message>
+        <message>
+            <source>Folder with star</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒóĺđéŕ ŵíţĥ šţáŕ·····</translation>
+        </message>
+        <message>
+            <source>Open folder icon</source>
+            <translation>Ĥíĉš Fíĺéš: Óṕéń ƒóĺđéŕ íĉóń·····</translation>
+        </message>
+        <message>
+            <source>Use selected image as cover</source>
+            <translation>Ĥíĉš Fíĺéš: Úšé šéĺéĉţéđ ímáĝé áš ĉóṽéŕ·········</translation>
+        </message>
+        <message>
+            <source>Reset folder appearance</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéšéţ ƒóĺđéŕ áṕṕéáŕáńĉé········</translation>
         </message>
         <message>
             <source>Row highlighting</source>

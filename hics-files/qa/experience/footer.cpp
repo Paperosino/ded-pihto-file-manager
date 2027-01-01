@@ -1,3 +1,4 @@
+#include <sys/statvfs.h>
 #include <fcntl.h>
 #include <sys/stat.h>
 #include <QDir>
@@ -60,6 +61,7 @@ static void probe(QQuickWindow *w, QQmlEngine *) {
 #include "toolbar-editor.inc"
 #include "toolbar-overflow.inc"
 #include "footer-sizes.inc"
+#include "folder-art.inc"
 #include "row-rules.inc"
 #include "folder-purpose.inc"
 #include "list-thumbnails.inc"

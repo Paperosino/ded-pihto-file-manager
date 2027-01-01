@@ -397,6 +397,12 @@ pub(crate) mod qobject {
         #[cxx_name = "actionBuilderResult"]
         fn action_builder_result(self: Pin<&mut FolderModel>, payload: &QString);
         #[qinvokable]
+        #[cxx_name = "folderArt"]
+        fn folder_art(self: &FolderModel) -> QString;
+        #[qinvokable]
+        #[cxx_name = "saveFolderArt"]
+        fn save_folder_art(self: &FolderModel, payload: &QString) -> bool;
+        #[qinvokable]
         #[cxx_name = "actionPresets"]
         fn action_presets(self: &FolderModel) -> QString;
         #[qinvokable]

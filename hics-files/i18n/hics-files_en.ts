@@ -2137,6 +2137,18 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
             <translation>Show crash reports</translation>
         </message>
         <message>
+            <source>Select one local PNG, JPEG, GIF, BMP or WebP image in this folder.</source>
+            <translation>Select one local PNG, JPEG, GIF, BMP or WebP image in this folder.</translation>
+        </message>
+        <message>
+            <source>Cannot save folder appearance. Check the image or reset other folders.</source>
+            <translation>Cannot save folder appearance. Check the image or reset other folders.</translation>
+        </message>
+        <message>
+            <source>Folder appearance updated</source>
+            <translation>Folder appearance updated</translation>
+        </message>
+        <message>
             <source>Search results. Copy files or open their location to edit them.</source>
             <translation>Search results. Copy files or open their location to edit them.</translation>
         </message>
@@ -2171,6 +2183,46 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
         <message>
             <source>Telemetry…</source>
             <translation>Telemetry…</translation>
+        </message>
+        <message>
+            <source>Appearance of this folder</source>
+            <translation>Appearance of this folder</translation>
+        </message>
+        <message>
+            <source>Primary color</source>
+            <translation>Primary color</translation>
+        </message>
+        <message>
+            <source>Secondary color</source>
+            <translation>Secondary color</translation>
+        </message>
+        <message>
+            <source>Tertiary color</source>
+            <translation>Tertiary color</translation>
+        </message>
+        <message>
+            <source>Neutral color</source>
+            <translation>Neutral color</translation>
+        </message>
+        <message>
+            <source>Folder icon</source>
+            <translation>Folder icon</translation>
+        </message>
+        <message>
+            <source>Folder with star</source>
+            <translation>Folder with star</translation>
+        </message>
+        <message>
+            <source>Open folder icon</source>
+            <translation>Open folder icon</translation>
+        </message>
+        <message>
+            <source>Use selected image as cover</source>
+            <translation>Use selected image as cover</translation>
+        </message>
+        <message>
+            <source>Reset folder appearance</source>
+            <translation>Reset folder appearance</translation>
         </message>
         <message>
             <source>Row highlighting</source>

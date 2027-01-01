@@ -195,11 +195,12 @@ Rectangle {
             visible: !selectionBox.active && !thumbnail.item?.ready
             // REQ-META-027: the icon follows the MIME type, from the same table the
             // type column uses.
-            symbol: row.iconSymbol
+            symbol: thumbnail.glyph
             anchors.verticalCenter: parent.verticalCenter
             x: parent.rtl ? parent.width - width : 0
             width: row.controller.rowIconWidth
-            color: Theme.primary
+            objectName: "folderListGlyph"
+            color: thumbnail.tint
             font.pixelSize: Math.min(Theme.iconStandard, row.controller.rowHeight
                                      - Theme.rowIconInset)
         }
@@ -507,13 +508,19 @@ Rectangle {
     // slot while hovered or selected. Neither slot changes layout or input.
     Loader {
         id: thumbnail
+        readonly property var art: row.isDirectory && row.iconSymbol !== "warning"
+                                   ? row.Window.window?.folderDecorations?.[row.entryUri] : null
+        readonly property string glyph: art ? ["folder", "folder_special", "folder_open"][art[1]] : row.iconSymbol
+        readonly property color tint: art ? [Theme.primary, Theme.secondary, Theme.tertiary, Theme.mOnSurface][art[0]]
+                                          : Theme.primary
+        readonly property string sourceUri: art && art[2] ? art[2] : row.entryUri
         readonly property Flickable viewport: row.controller.icons ? row.GridView.view :
                                                                      row.ListView.view
         readonly property real iconLeft: parent?.parent ? row.x + parent.x + parent.parent.x : 0
         readonly property bool wanted: !row.disposing && row.visible && row.index >= 0 && !
-                                       !viewport && row.kindId === "file" && row.entryUri.startsWith(
+                                       !viewport && ((art && !!art[2]) || (row.kindId === "file" && row.entryUri.startsWith(
                                            "file:") && /[.](png|jpe?g|gif|bmp|webp)$/i.test(
-                                           row.entryUri) && !!parent && viewport.width > 0
+                                           row.entryUri))) && !!parent && viewport.width > 0
                                        && viewport.height > 0 && iconLeft + parent.width
                                        > viewport.contentX && iconLeft < viewport.contentX
                                        + viewport.width && row.y + row.height > viewport.contentY
@@ -535,7 +542,7 @@ Rectangle {
                 objectName: "fileThumbnailSlot"
                 readonly property bool ready: picture.ready
                 // Reused delegates must drop old pixels even for edits at the same URI.
-                readonly property string generation: JSON.stringify([row.entryUri, row.sizeBytes,
+                readonly property string generation: JSON.stringify([thumbnail.sourceUri, row.sizeBytes,
                                                                      row.modified,
                                                                      row.modifiedNsec])
                 property bool initialized: false
@@ -569,7 +576,7 @@ Rectangle {
                     function onRefreshVisibleThumbnails() {
                         if (thumbnail.wanted) {
                             settle.stop();
-                            cached.refreshThumbnail(row.entryUri);
+                            cached.refreshThumbnail(thumbnail.sourceUri);
                         }
                     }
                     target: row.controller
@@ -577,7 +584,7 @@ Rectangle {
                 Timer {
                     id: settle
                     onTriggered: if (thumbnail.wanted)
-                                     cached.inspectRowThumbnail(row.entryUri,
+                                     cached.inspectRowThumbnail(thumbnail.sourceUri,
                                                                 thumbnailSlot.generation)
                     interval: 80
                 }
@@ -592,8 +599,8 @@ Rectangle {
                     onReadyChanged: reveal()
                     objectName: row.controller.icons ? "gridCachedThumbnail" : "listCachedThumbnail"
                     anchors.fill: parent
-                    entryId: row.entryUri
-                    textureKey: thumbnail.wanted && cached.requestedUri === row.entryUri
+                    entryId: thumbnail.sourceUri
+                    textureKey: thumbnail.wanted && cached.requestedUri === thumbnail.sourceUri
                                 ? cached.imageSource : ""
                     thumbClass: Math.min(256, Math.max(1, Math.ceil(Math.max(width, height)
                                                                     * Screen.devicePixelRatio)))
@@ -635,9 +642,9 @@ Rectangle {
             Layout.preferredHeight: row.controller.iconSize
             MaterialIcon {
                 anchors.centerIn: parent
-                symbol: row.iconSymbol
-                color: Theme.primary
-                font.pixelSize: row.controller.iconSize
+                symbol: thumbnail.glyph
+                color: thumbnail.tint
+                font.pixelSize: Math.min(row.controller.iconSize, gridIconSlot.height)
                 objectName: "thumbnailFallbackGlyph"
                 batchGlyphs: true
                 visible: !thumbnail.item?.ready

@@ -697,7 +697,7 @@ FocusScope {
     readonly property Item currentItem: loader.item ? (loader.item.currentItem || null) : null
     readonly property int columns: icons ? Math.max(1, Math.floor(width / (iconSize + 80))) : 1
     readonly property real cellWidth: Math.floor(width / columns)
-    readonly property real cellHeight: iconSize + 72
+    readonly property real cellHeight: iconSize + Math.max(72, Theme.scaled(72))
     readonly property int pageStep: Math.max(1, Math.floor((loader.item ? loader.item.height : height)
                                                            / (icons ? cellHeight : rowHeight + 2)))
                                     * columns

@@ -10,6 +10,7 @@ MenuItem {
     id: option
     property string actionId: ""
     property string symbol: ""
+    property color symbolColor: "transparent"
     Keys.onLeftPressed: event => {
         if (menu && menu.pageMode === true) {
             event.accepted = true;
@@ -44,7 +45,7 @@ MenuItem {
             Layout.preferredWidth: Theme.iconSizes[1]
             Layout.preferredHeight: Theme.iconSizes[1]
             font.pixelSize: Theme.iconSizes[1]
-            color: !option.enabled || option.checked ? line.ink : Theme.onSurfaceVariant
+            color: !option.enabled || option.checked ? line.ink : option.symbolColor.a > 0 ? option.symbolColor : Theme.onSurfaceVariant
         }
         Text {
             Layout.fillWidth: true
