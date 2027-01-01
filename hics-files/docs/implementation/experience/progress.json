@@ -97,7 +97,7 @@
   {"id": "D09", "priority": "P1", "status": "met", "sha": "9e3692bb13eb9f1247fdfd17b1ad68e5648f2d29", "evidence": "batch-extract.md"},
   {"id": "D10", "priority": "P2", "status": "met", "sha": "cf5c412b284750007018dd165e614c0cc7854a06", "evidence": "aes-tree.md"},
   {"id": "D11", "priority": "P2", "status": "deferred", "reason": "outside-v1-ch16", "evidence": "volume-scope.md"},
-  {"id": "D12", "priority": "P2", "status": "unassessed"},
+  {"id": "D12", "priority": "P2", "status": "met", "sha": "b7709dbbdcaf4019b9f0138704bd1f298ae0b310", "evidence": "image-privacy.md"},
   {"id": "E01", "priority": "P0", "status": "unassessed"},
   {"id": "E02", "priority": "P0", "status": "unassessed"},
   {"id": "E03", "priority": "P1", "status": "unassessed"},
