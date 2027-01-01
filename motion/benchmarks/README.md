@@ -142,3 +142,9 @@ python3 -B benchmarks/cold.py paired cold-full cold-off
 ```
 
 The report keeps main-to-first-submit nanoseconds separate from warm counts.
+
+For the Full_morph prefix, pacing.py reports the first 30 pairs under
+primary and the additional interval count under extra_n. Percentiles use
+the combined prefix population after the active-frame audit. Both the
+primary and combined slow fractions must meet the budget. The continuous
+controls and first-response distributions retain their original 30 runs.

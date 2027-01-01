@@ -53,9 +53,19 @@ def report(root, rehearsal, high_refresh=False):
         series[mode].extend(intervals(rows))
         if mode == "Full":
             series["Full_morph"].extend(intervals(rows, True))
+    # The first 30 pairs always stand on their own for the slow-frame gate.
+    # Only the shorter morph prefix may need tail samples for p99.
+    morph = series["Full_morph"]
+    primary_n = len(morph)
+    primary_slow = sum(ns * hz > 1_500_000_000 for ns in morph)
+    primary = dict(n=primary_n, slow=primary_slow, within_budget=100*primary_slow <= primary_n)
+    for path in sorted((root/"pairs").glob("extra-*-Full.csv")):
+        with path.open() as stream:
+            morph.extend(intervals(list(csv.DictReader(stream)), True))
     results = {key: stats(values, hz) for key, values in series.items()}
+    results["Full_morph"].update(primary=primary, extra_n=len(morph)-primary_n)
     return dict(profile=profile, response=latency["summary"], diagnostic=rehearsal, threshold_ns=1.5e9/hz,
-                intervals=results, reference_pass=not high_refresh and not rehearsal
+                intervals=results, reference_pass=not high_refresh and not rehearsal and primary["within_budget"]
                 and all(group["within_budget"] for group in results.values()))
 
 
