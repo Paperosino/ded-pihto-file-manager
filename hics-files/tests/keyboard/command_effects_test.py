@@ -39,7 +39,7 @@ class Effects(unittest.TestCase):
         self.config = self.base / "config/hics-fm/config.toml"
         self.config.write_text('''[a11y]
 theme_mode = 1
-compact_rows = true
+density = 1
 [kbd]
 scheme = "dolphin"
 [kbd.bindings]
@@ -92,7 +92,10 @@ fullscreen = ["Ctrl+Shift+Y"]
 
     def test_profile(self):
         original = self.config.read_text()
-        for bad in (original.replace("true", "false"), original.replace("= 1", "= true"),
+        for bad in (original.replace("density = 1", "density = 0"),
+                    original.replace("density = 1", "density = true"),
+                    original.replace("density = 1", "compact_rows = true"),
+                    original.replace("density = 1", "density = 1\ncompact_rows = true"), original.replace("= 1", "= true"),
                     original.replace("dolphin", "default"), original + "[kbd.disabled]\nrefresh=true"):
             self.config.write_text(bad)
             with self.assertRaises(ValueError):

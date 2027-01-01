@@ -108,7 +108,17 @@ pub(super) fn preserve_unknown(
             "interaction",
             &["autoscroll_max_px_s", "rename_select_basename_only", "drag_open_folder_ms"],
         ),
-        ("a11y", &["ui_scale", "reduce_motion", "high_contrast", "compact_rows", "theme_mode"]),
+        (
+            "a11y",
+            &[
+                "ui_scale",
+                "reduce_motion",
+                "high_contrast",
+                "compact_rows",
+                "density",
+                "theme_mode",
+            ],
+        ),
         ("thumbs", &["cache_limit_mib", "l2_codec"]),
         ("kbd", &["disabled", "bindings"]),
     ];
@@ -260,6 +270,9 @@ pub(super) fn save_setting_until(
         *next.decor_mut() = previous.decor().clone();
     }
     let table = settings_table(&mut document, &[section])?;
+    if section == "a11y" && key == "density" {
+        table.remove("compact_rows");
+    }
     table.insert(key, setting);
     if let Change::Telemetry(enabled) = change {
         if enabled {

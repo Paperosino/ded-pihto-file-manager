@@ -21,6 +21,7 @@
 #include <QGuiApplication>
 #include <QPointer>
 #include <QQmlEngine>
+#include <QQmlContext>
 #include <QQmlExpression>
 #include <QQmlProperty>
 #include <QQuickItem>
@@ -68,6 +69,7 @@ static void probe(QQuickWindow *w, QQmlEngine *) {
   }
 #include "ux-split.inc"
 #include "ux-position.inc"
+#include "ux-density.inc"
 #include "ux-header.inc"
 #include "ux-copy.inc"
 #include "ux-path.inc"
@@ -230,6 +232,7 @@ static void probe(QQuickWindow *w, QQmlEngine *) {
   qApp->quit();
 }
 static void setup() {
+  if (qgetenv("FOOTER_MODE") == "ux-density-device") QTest::createTouchDevice();
   if (qgetenv("FOOTER_MODE").startsWith("qt-"))
     QIcon::setThemeName(qgetenv("FOOTER_MODE").startsWith("qt-weston") ? "breeze" : "Adwaita");
   auto *timer = new QTimer(qApp);

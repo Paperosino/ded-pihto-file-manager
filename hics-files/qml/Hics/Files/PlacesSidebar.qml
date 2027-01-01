@@ -1296,7 +1296,7 @@ Rectangle {
                 policy: placeSearchPaste
             }
             Layout.fillWidth: true
-            implicitHeight: Math.max(Theme.touchTargetSize, Theme.scaled(36))
+            implicitHeight: Math.max(Theme.fieldHeight, contentHeight + Theme.spaceXS)
             placeholderText: qsTr("Find a place")
             Accessible.name: placeholderText
             color: Theme.mOnSurface
@@ -1883,6 +1883,7 @@ Rectangle {
                         destinations.forceActiveFocus();
                         sidebar.choose(destination.record);
                     }
+                    implicitHeight: Math.max(Theme.placesHeight, contentItem.implicitHeight + Theme.spaceXS)
                     objectName: destination.model.kind === "recent" ? "recentButton" : "place-"
                                                                       + destination.model.id
                     width: destination.combined ? Theme.touchTargetSize : parent.width

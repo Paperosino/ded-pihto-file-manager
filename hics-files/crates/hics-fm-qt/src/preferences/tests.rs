@@ -224,20 +224,7 @@ fn rename_selection_defaults_and_shared_writes_preserve_other_policy() -> TestRe
     );
     assert_eq!(
         load_policies(&path).map_err(|failure| failure.details)?,
-        (
-            false,
-            false,
-            true,
-            1200,
-            None,
-            100,
-            false,
-            false,
-            false,
-            0,
-            700,
-            DesktopPolicy::default()
-        )
+        (false, false, true, 1200, None, 100, false, false, 0, 0, 700, DesktopPolicy::default())
     );
     fs::write(
         &path,
@@ -245,55 +232,16 @@ fn rename_selection_defaults_and_shared_writes_preserve_other_policy() -> TestRe
     )?;
     assert_eq!(
         save_setting(&path, Change::RenameSelection(false)).map_err(|failure| failure.details)?,
-        (
-            true,
-            false,
-            false,
-            1200,
-            None,
-            100,
-            false,
-            false,
-            false,
-            0,
-            700,
-            DesktopPolicy::default()
-        )
+        (true, false, false, 1200, None, 100, false, false, 0, 0, 700, DesktopPolicy::default())
     );
     assert_eq!(
         load_policies(&path).map_err(|failure| failure.details)?,
-        (
-            true,
-            false,
-            false,
-            1200,
-            None,
-            100,
-            false,
-            false,
-            false,
-            0,
-            700,
-            DesktopPolicy::default()
-        )
+        (true, false, false, 1200, None, 100, false, false, 0, 0, 700, DesktopPolicy::default())
     );
     save(&path, false).map_err(|failure| failure.details)?;
     assert_eq!(
         load_policies(&path).map_err(|failure| failure.details)?,
-        (
-            false,
-            false,
-            false,
-            1200,
-            None,
-            100,
-            false,
-            false,
-            false,
-            0,
-            700,
-            DesktopPolicy::default()
-        )
+        (false, false, false, 1200, None, 100, false, false, 0, 0, 700, DesktopPolicy::default())
     );
     let text = fs::read_to_string(&path)?;
     assert!(text.contains("# selection"), "rename policy write lost selection comment");
@@ -326,7 +274,7 @@ fn size_policy_roundtrips_and_survives_other_edits() -> TestResult {
                 100,
                 false,
                 false,
-                false,
+                0,
                 0,
                 700,
                 DesktopPolicy::default()
@@ -437,9 +385,9 @@ fn display_policy_roundtrip_and_validation() -> TestResult {
     let path = temp.path().join("settings.toml");
     for mode in [1, 2, 0] {
         save_setting(&path, Change::ThemeMode(mode)).map_err(|e| e.details)?;
-        save_setting(&path, Change::CompactRows(true)).map_err(|e| e.details)?;
+        save_setting(&path, Change::Density(1)).map_err(|e| e.details)?;
         let settings = load_policies(&path).map_err(|e| e.details)?;
-        assert!(settings.8, "compact rows lost after saving mode {mode}");
+        assert_eq!(settings.8, 1, "compact rows lost after saving mode {mode}");
         assert_eq!(settings.9, mode, "theme lost after writing compact rows");
     }
     for bad in ["theme_mode=-1", "theme_mode=3", "theme_mode=true", "compact_rows=1"] {
@@ -772,11 +720,11 @@ fn list_thumbnail_size_roundtrips_with_density() -> TestResult {
     fs::write(&path, "version=1\n[view]\nselection_boxes=true\n")?;
     for size in [32, 48, 64, 0] {
         save_setting(&path, Change::ListThumbnailSize(size)).map_err(|e| e.details)?;
-        save_setting(&path, Change::CompactRows(true)).map_err(|e| e.details)?;
+        save_setting(&path, Change::Density(1)).map_err(|e| e.details)?;
         let policy = load_policies(&path).map_err(|e| e.details)?;
         assert_eq!(policy.11.list_thumbnail_size, size);
         assert!(policy.11.selection_boxes);
-        assert!(policy.8);
+        assert_eq!(policy.8, 1);
     }
     for value in ["true", "-1", "63", "128"] {
         fs::write(&path, format!("version=1\n[view]\nlist_thumbnail_size={value}\n"))?;
@@ -835,6 +783,32 @@ fn qt_appearance_roundtrip_and_bounds() -> TestResult {
     for value in ["0", "-1", "6", "1.5"] {
         fs::write(&path, format!("version=1\n[view]\nqt_appearance={value}\n"))?;
         assert!(load_policies(&path).is_err());
+    }
+    Ok(())
+}
+
+#[test]
+fn density_precedence_legacy_and_reset() -> TestResult {
+    let dir = tempfile::tempdir()?;
+    let path = dir.path().join("config.toml");
+    for (fields, expected) in [
+        ("compact_rows=true", 1),
+        ("compact_rows=false", 0),
+        ("compact_rows=true\ndensity=0", 0),
+        ("compact_rows=false\ndensity=2", 2),
+    ] {
+        fs::write(&path, format!("version=1\n[a11y]\n{fields}\n"))?;
+        let read = || load_policies(&path).map(|p| p.8).map_err(|e| e.details);
+        assert_eq!(read()?, expected, "migrate {fields}");
+        for mode in [2, 1, 0] {
+            save_setting(&path, Change::Density(mode)).map_err(|e| e.details)?;
+            assert_eq!(read()?, mode, "persist density {mode}");
+            assert!(!fs::read_to_string(&path)?.contains("compact_rows"), "obsolete flag");
+        }
+    }
+    for bad in ["-1", "3", "true", "'touch'"] {
+        fs::write(&path, format!("version=1\n[a11y]\ndensity={bad}\n"))?;
+        assert!(load_policies(&path).is_err(), "accepted invalid density {bad}");
     }
     Ok(())
 }

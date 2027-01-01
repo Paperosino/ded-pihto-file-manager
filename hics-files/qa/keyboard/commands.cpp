@@ -91,13 +91,13 @@ static void exercise(QQuickWindow *w, QQuickItem *view, QObject *prefs) {
   const auto profileKeys = ctrlAlt | Qt::ShiftModifier;
   const auto clear = Qt::ControlModifier | Qt::ShiftModifier;
   wait([&] { return saved() && idle() && folder->property("count").toInt() == 1; }, "fixture");
-  if (prefs->property("themeMode").toInt() != 0 || prefs->property("compactRows").toBool())
+  if (prefs->property("themeMode").toInt() != 0 || prefs->property("density").toInt() != 0)
     fail("Unexpected initial preferences");
   key(Qt::Key_K, ctrlAlt);
   wait([&] { return saved() && prefs->property("themeMode").toInt() == 1; }, "theme change");
   const int height = view->property("rowHeight").toInt();
   key(Qt::Key_D, ctrlAlt);
-  wait([&] { return saved() && prefs->property("compactRows").toBool() &&
+  wait([&] { return saved() && prefs->property("density").toInt() == 1 &&
                     view->property("rowHeight").toInt() < height; }, "compact file rows");
   fprintf(stderr, "PASS settings theme and compact rows\n");
 

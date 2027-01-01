@@ -44,7 +44,7 @@ if (qEnvironmentVariableIsSet("HICS_FM_TEST_DISPLAY") && !m_viewStage) {
             return;
         }
         const QString command[] = {"hicsPreferences.requestThemeMode(1)", "hicsPreferences.requestThemeMode(2)",
-            "hicsPreferences.requestCompactRows(true)", "hicsPreferences.requestHighContrast(true)",
+            "hicsPreferences.requestDensity(1)", "hicsPreferences.requestHighContrast(true)",
             expected == "light" ? "hicsPreferences.requestThemeMode(1)" : "hicsPreferences.requestThemeMode(2)"};
         evaluate(command[step++]);
         return;

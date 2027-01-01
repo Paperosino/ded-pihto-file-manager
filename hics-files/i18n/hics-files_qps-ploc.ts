@@ -2658,6 +2658,18 @@ Méŕĝé ĉómƀíńéš áĺĺ ƒóĺđéŕ ṕáíŕš áńđ áđđš óńĺ
             <translation>Ĥíĉš Fíĺéš: Ƒóĺđéŕš ƒíŕšţ····</translation>
         </message>
         <message>
+            <source>Use compact density</source>
+            <translation>Ĥíĉš Fíĺéš: Úšé ĉómṕáĉţ đéńšíţý······</translation>
+        </message>
+        <message>
+            <source>Use touch density</source>
+            <translation>Ĥíĉš Fíĺéš: Úšé ţóúĉĥ đéńšíţý·····</translation>
+        </message>
+        <message>
+            <source>Use regular density</source>
+            <translation>Ĥíĉš Fíĺéš: Úšé ŕéĝúĺáŕ đéńšíţý······</translation>
+        </message>
+        <message>
             <source>From %1 · Items: %2 · %3</source>
             <extracomment>%1 source folder, %2 selected item count, %3 known size or estimate.</extracomment>
             <translation>Ĥíĉš Fíĺéš: Ƒŕóm %1 · Íţémš: %2 · %3········</translation>
@@ -3140,10 +3152,6 @@ Méŕĝé ĉómƀíńéš áĺĺ ƒóĺđéŕ ṕáíŕš áńđ áđđš óńĺ
         <message>
             <source>Dark</source>
             <translation>Ĥíĉš Fíĺéš: Đáŕķ·</translation>
-        </message>
-        <message>
-            <source>Compact rows</source>
-            <translation>Ĥíĉš Fíĺéš: Ĉómṕáĉţ ŕóŵš····</translation>
         </message>
         <message>
             <source>Duplicate tab</source>
@@ -11544,12 +11552,24 @@ Existing   %2</source>
             <translation>Ĥíĉš Fíĺéš: Đáŕķ·</translation>
         </message>
         <message>
-            <source>Compact rows</source>
-            <translation>Ĥíĉš Fíĺéš: Ĉómṕáĉţ ŕóŵš····</translation>
-        </message>
-        <message>
             <source>density</source>
             <translation>Ĥíĉš Fíĺéš: đéńšíţý··</translation>
+        </message>
+        <message>
+            <source>Interface density</source>
+            <translation>Ĥíĉš Fíĺéš: Íńţéŕƒáĉé đéńšíţý·····</translation>
+        </message>
+        <message>
+            <source>Compact</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉómṕáĉţ··</translation>
+        </message>
+        <message>
+            <source>Regular</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéĝúĺáŕ··</translation>
+        </message>
+        <message>
+            <source>Touch</source>
+            <translation>Ĥíĉš Fíĺéš: Ţóúĉĥ·</translation>
         </message>
         <message>
             <source>File size units</source>

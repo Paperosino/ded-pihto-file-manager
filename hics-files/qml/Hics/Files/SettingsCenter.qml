@@ -75,7 +75,8 @@ Dialog {
         setting(2, "qtAppearance", qsTr("Use Qt system appearance"), qsTr("desktop icons"), false),
         setting(2, "themeMode", qsTr("Color scheme"), qsTr("theme dark light"), 0, [0, 1, 2],
                 [qsTr("System"), qsTr("Light"), qsTr("Dark")]),
-        setting(2, "compactRows", qsTr("Compact rows"), qsTr("density"), false),
+        setting(2, "density", qsTr("Interface density"), qsTr("density"), 0, [1, 0, 2],
+                [qsTr("Compact"), qsTr("Regular"), qsTr("Touch")]),
         setting(2, "sizeUnits", qsTr("File size units"), qsTr("bytes"), "si", ["si", "iec", "bytes"],
                 ["SI", "IEC", qsTr("Exact bytes")]),
         setting(2, "listThumbnailSize", qsTr("List thumbnail size"), qsTr("images"), 0, [0, 32, 48, 64],
@@ -124,7 +125,7 @@ Dialog {
     anchors.centerIn: parent
     width: Math.min(Theme.scaled(780), parent.width - Theme.spaceL)
     height: Math.min(Theme.scaled(640), parent.height - Theme.spaceL)
-    padding: Theme.spaceL
+    padding: Theme.dialogInset
     modal: true
     closePolicy: Popup.CloseOnEscape
     onAboutToShow: {
@@ -175,7 +176,7 @@ Dialog {
             id: search
             objectName: "settingsSearch"
             Layout.fillWidth: true
-            Layout.preferredHeight: Math.max(Theme.touchTargetSize, Theme.scaled(44))
+            Layout.preferredHeight: Math.max(Theme.fieldHeight, contentHeight + Theme.spaceXS)
             placeholderText: qsTr("Find a setting")
             Accessible.name: placeholderText
             maximumLength: 256

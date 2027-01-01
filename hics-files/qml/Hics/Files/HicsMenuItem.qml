@@ -53,7 +53,7 @@ MenuItem {
     rightPadding: horizontalPadding + (subMenu && !mirrored ? Theme.iconSizes[1] + spacing : 0)
     leftPadding: horizontalPadding + (subMenu && mirrored ? Theme.iconSizes[1] + spacing : 0)
     hoverEnabled: true
-    padding: Theme.padM
+    padding: Theme.spaceXS
     horizontalPadding: Theme.padL
     spacing: Theme.spaceM
     font.family: Theme.fontFamily
@@ -63,7 +63,7 @@ MenuItem {
                         })
     implicitWidth: labelMetrics.advanceWidth + horizontalPadding * 2 + Theme.iconSizes[1] * 2 + spacing
                    * 2 + (shortcutLabel ? keyMetrics.advanceWidth + spacing : 0)
-    implicitHeight: Math.max(Theme.touchTargetSize, Theme.space4XL, contentItem.implicitHeight
+    implicitHeight: Math.max(Theme.menuHeight, contentItem.implicitHeight
                              + topPadding + bottomPadding)
     Accessible.role: choice ? Accessible.RadioButton : Accessible.MenuItem
     Accessible.name: text

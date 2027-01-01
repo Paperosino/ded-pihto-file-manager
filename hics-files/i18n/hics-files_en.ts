@@ -2645,6 +2645,18 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
             <translation>Folders first</translation>
         </message>
         <message>
+            <source>Use compact density</source>
+            <translation>Use compact density</translation>
+        </message>
+        <message>
+            <source>Use touch density</source>
+            <translation>Use touch density</translation>
+        </message>
+        <message>
+            <source>Use regular density</source>
+            <translation>Use regular density</translation>
+        </message>
+        <message>
             <source>From %1 · Items: %2 · %3</source>
             <extracomment>%1 source folder, %2 selected item count, %3 known size or estimate.</extracomment>
             <translation>From %1 · Items: %2 · %3</translation>
@@ -3115,10 +3127,6 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
         <message>
             <source>Dark</source>
             <translation>Dark</translation>
-        </message>
-        <message>
-            <source>Compact rows</source>
-            <translation>Compact rows</translation>
         </message>
         <message>
             <source>Duplicate tab</source>
@@ -11497,12 +11505,24 @@ Existing   %2</translation>
             <translation>Dark</translation>
         </message>
         <message>
-            <source>Compact rows</source>
-            <translation>Compact rows</translation>
-        </message>
-        <message>
             <source>density</source>
             <translation>density</translation>
+        </message>
+        <message>
+            <source>Interface density</source>
+            <translation>Interface density</translation>
+        </message>
+        <message>
+            <source>Compact</source>
+            <translation>Compact</translation>
+        </message>
+        <message>
+            <source>Regular</source>
+            <translation>Regular</translation>
+        </message>
+        <message>
+            <source>Touch</source>
+            <translation>Touch</translation>
         </message>
         <message>
             <source>File size units</source>

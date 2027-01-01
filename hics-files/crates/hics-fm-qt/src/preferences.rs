@@ -38,7 +38,7 @@ mod qobject {
         #[qproperty(i32, ui_scale, cxx_name = "uiScale", READ, NOTIFY)]
         #[qproperty(bool, reduce_motion, cxx_name = "reduceMotion", READ, NOTIFY)]
         #[qproperty(bool, high_contrast, cxx_name = "highContrast", READ, NOTIFY)]
-        #[qproperty(bool, compact_rows, cxx_name = "compactRows", READ, NOTIFY)]
+        #[qproperty(i32, density, cxx_name = "density", READ, NOTIFY)]
         #[qproperty(i32, theme_mode, cxx_name = "themeMode", READ, NOTIFY)]
         #[qproperty(i32, drag_open_folder_ms, cxx_name = "dragOpenFolderMs", READ, NOTIFY)]
         #[qproperty(bool, ready, READ, NOTIFY)]
@@ -152,8 +152,8 @@ mod qobject {
         #[cxx_name = "requestHighContrast"]
         fn request_high_contrast(self: Pin<&mut PreferencesModel>, enabled: bool);
         #[qinvokable]
-        #[cxx_name = "requestCompactRows"]
-        fn request_compact_rows(self: Pin<&mut PreferencesModel>, enabled: bool);
+        #[cxx_name = "requestDensity"]
+        fn request_density(self: Pin<&mut PreferencesModel>, enabled: i32);
         #[qinvokable]
         #[cxx_name = "requestThemeMode"]
         fn request_theme_mode(self: Pin<&mut PreferencesModel>, enabled: i32);
@@ -242,7 +242,7 @@ pub struct PreferencesModelRust {
     ui_scale: i32,
     reduce_motion: bool,
     high_contrast: bool,
-    compact_rows: bool,
+    density: i32,
     theme_mode: i32,
     drag_open_folder_ms: i32,
     ready: bool,
@@ -271,7 +271,7 @@ enum Change {
     UiScale(i32),
     ReduceMotion(bool),
     HighContrast(bool),
-    CompactRows(bool),
+    Density(i32),
     ThemeMode(i32),
 }
 
@@ -309,7 +309,7 @@ struct DesktopPolicy {
 }
 
 type Policies =
-    (bool, bool, bool, i32, Option<SizeUnits>, i32, bool, bool, bool, i32, i32, DesktopPolicy);
+    (bool, bool, bool, i32, Option<SizeUnits>, i32, bool, bool, i32, i32, i32, DesktopPolicy);
 type LoadedConfig = (Policies, Option<String>);
 
 // Timing out a blocking writer could report failure before its rename commits.
@@ -364,7 +364,7 @@ impl Default for PreferencesModelRust {
             ui_scale: 100,
             reduce_motion: false,
             high_contrast: false,
-            compact_rows: false,
+            density: 0,
             theme_mode: 0,
             drag_open_folder_ms: 700,
             ready: false,
@@ -399,7 +399,7 @@ impl Change {
             Self::UiScale(percent) => ("a11y", "ui_scale", value(i64::from(percent))),
             Self::ReduceMotion(enabled) => ("a11y", "reduce_motion", value(enabled)),
             Self::HighContrast(enabled) => ("a11y", "high_contrast", value(enabled)),
-            Self::CompactRows(enabled) => ("a11y", "compact_rows", value(enabled)),
+            Self::Density(enabled) => ("a11y", "density", value(i64::from(enabled))),
             Self::ThemeMode(enabled) => ("a11y", "theme_mode", value(i64::from(enabled))),
         }
     }
@@ -695,11 +695,11 @@ impl qobject::PreferencesModel {
         self.as_mut().start(Some(Change::HighContrast(enabled)));
     }
 
-    fn request_compact_rows(mut self: Pin<&mut Self>, enabled: bool) {
-        if *self.busy() || !*self.ready() {
+    fn request_density(mut self: Pin<&mut Self>, enabled: i32) {
+        if !(0..=2).contains(&enabled) || *self.busy() || !*self.ready() {
             return;
         }
-        self.as_mut().start(Some(Change::CompactRows(enabled)));
+        self.as_mut().start(Some(Change::Density(enabled)));
     }
 
     fn request_theme_mode(mut self: Pin<&mut Self>, enabled: i32) {
@@ -755,7 +755,7 @@ impl qobject::PreferencesModel {
                     ui_scale,
                     reduce_motion,
                     high_contrast,
-                    compact_rows,
+                    density,
                     theme_mode,
                     drag_open_folder_ms,
                     DesktopPolicy {
@@ -796,7 +796,7 @@ impl qobject::PreferencesModel {
                 self.as_mut().rust_mut().ui_scale = ui_scale;
                 self.as_mut().rust_mut().reduce_motion = reduce_motion;
                 self.as_mut().rust_mut().high_contrast = high_contrast;
-                self.as_mut().rust_mut().compact_rows = compact_rows;
+                self.as_mut().rust_mut().density = density;
                 self.as_mut().rust_mut().theme_mode = theme_mode;
                 self.as_mut().rust_mut().drag_open_folder_ms = drag_open_folder_ms;
                 self.as_mut().rust_mut().error = QString::default();
@@ -822,7 +822,7 @@ impl qobject::PreferencesModel {
                     self.as_mut().rust_mut().ui_scale = 100;
                     self.as_mut().rust_mut().reduce_motion = false;
                     self.as_mut().rust_mut().high_contrast = false;
-                    self.as_mut().rust_mut().compact_rows = false;
+                    self.as_mut().rust_mut().density = 0;
                     self.as_mut().rust_mut().theme_mode = 0;
                     self.as_mut().rust_mut().drag_open_folder_ms = 700;
                 }
@@ -859,7 +859,7 @@ impl qobject::PreferencesModel {
         self.as_mut().ui_scale_changed();
         self.as_mut().reduce_motion_changed();
         self.as_mut().high_contrast_changed();
-        self.as_mut().compact_rows_changed();
+        self.as_mut().density_changed();
         self.as_mut().theme_mode_changed();
         self.as_mut().drag_open_folder_ms_changed();
         self.as_mut().error_changed();
@@ -1125,7 +1125,7 @@ fn load_config(path: &Path) -> Result<LoadedConfig, Failure> {
                 100,
                 false,
                 false,
-                false,
+                0,
                 0,
                 700,
                 DesktopPolicy::default(),

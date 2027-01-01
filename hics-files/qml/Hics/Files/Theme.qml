@@ -63,7 +63,7 @@ QtObject {
     readonly property int hairlineInset: 1
     readonly property int rowGap: 2
     readonly property int rowIconInset: 6
-    readonly property int dialogInset: scaled(24)
+    readonly property int dialogInset: scaled(compactRows ? 12 : density === 2 ? 24 : 20)
     readonly property int radiusProgress: 2
     readonly property int radiusAnchor: 20
     readonly property int radiusMembrane: 24
@@ -123,15 +123,22 @@ QtObject {
     readonly property list<int> iconSizes: [16, 24, 32, 40, 48, 64]
     // Lowest rows keep the mouse target minimum (24 px); icon zoom values stay stable
     // because view_store persists icon pixels, not scaled pixels.
-    readonly property bool compactRows: typeof hicsPreferences !== "undefined" && hicsPreferences
-                                        && hicsPreferences.compactRows
+    // Stored values are independent of zoom, scale and device capabilities.
+    readonly property int density: typeof hicsPreferences !== "undefined" && hicsPreferences
+                                   ? (hicsPreferences.density ?? (hicsPreferences.compactRows ? 1 : 0)) : 0
+    readonly property bool compactRows: density === 1
     readonly property int rowInset: compactRows ? small : medium
-    readonly property list<int> rowHeights: compactRows ? [36, 36, 40, 44, 56] : [44, 44, 48, 52,
-                                                                                  64]
-
-    // Keep fixed control sizes independent from the number of file zoom steps.
-    readonly property list<int> compactFileHeights: [36, 36, 40, 44, 44, 56]
-    readonly property list<int> fileRowHeights: compactRows ? compactFileHeights : [44, 44, 48, 50, 52, 64]
+    readonly property int inputMinimum: Math.max(24, touchRowMinimum)
+    readonly property int fileHeight: controlHeight(28, 36, 48)
+    readonly property int toolbarHeight: controlHeight(32, 40, 48)
+    readonly property int placesHeight: controlHeight(32, 40, 48)
+    readonly property int menuHeight: controlHeight(30, 36, 48)
+    readonly property int tabHeight: controlHeight(30, 38, 48)
+    readonly property int headerHeight: controlHeight(28, 34, 44)
+    readonly property int fieldHeight: controlHeight(32, 40, 48)
+    readonly property int statusHeight: controlHeight(24, 30, 40)
+    readonly property int itemGap: scaled(compactRows ? 4 : density === 2 ? 12 : 8)
+    readonly property list<int> rowHeights: compactRows ? [36, 36, 40, 44, 56] : [44, 44, 48, 52, 64]
     // Legacy tab codes 3 and 4 must still restore 48 and 64 pixels.
     readonly property list<int> tabZoomCodes: [0, 1, 2, 40, 3, 4]
     // Gallery supporting pane policy shared by adaptive composition.
@@ -310,6 +317,9 @@ QtObject {
     readonly property color textDim: mOnSurfaceVariant
     readonly property color text: mOnSurface
     readonly property color bg: mBackground
+    function controlHeight(compact: int, regular: int, touch: int): int {
+        return Math.max(inputMinimum, scaled(compactRows ? compact : density === 2 ? touch : regular));
+    }
     function scaled(value) {
         return Tokens.rounded(value, uiScale);
     }

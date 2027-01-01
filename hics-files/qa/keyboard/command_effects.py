@@ -47,7 +47,9 @@ def verify(base):
     config = base / "config/hics-fm"
     data = tomllib.loads((config / "config.toml").read_text())
     theme = data["a11y"]["theme_mode"]
-    if type(theme) is not int or theme != 1 or data["a11y"]["compact_rows"] is not True:
+    density = data["a11y"].get("density")
+    if (type(theme) is not int or theme != 1 or type(density) is not int or density != 1
+            or "compact_rows" in data["a11y"]):
         raise ValueError("appearance settings did not persist")
     keys = data["kbd"]
     if keys["scheme"] != "dolphin" or keys["bindings"] != BINDINGS or keys.get("disabled"):

@@ -1418,8 +1418,8 @@ argv=[{literal="60"}]
         import tomllib
         settings = tomllib.loads(policy.read_text())["a11y"]
         expected_mode = {"light": 1, "dark": 2}[display_test]
-        if "PASS live display" not in result.stderr or settings.get("theme_mode") != expected_mode or not all(
-                settings.get(k) is True for k in ("high_contrast", "reduce_motion", "compact_rows")):
+        if "PASS live display" not in result.stderr or settings.get("theme_mode") != expected_mode or settings.get("density") != 1 or not all(
+                settings.get(k) is True for k in ("high_contrast", "reduce_motion")):
             raise SystemExit(f"Display policy failed: {settings} {result.stderr}")
     # Qt can report a failed incubation directly after the last smoke PASS.
     if "hics-fm-qml:" in result.stderr or any(

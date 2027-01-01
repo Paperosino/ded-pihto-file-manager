@@ -32,7 +32,7 @@ Item {
     Accessible.name: text
     //: %1 is the one-based priority of this column in a multi-key ordering.
     Accessible.description: rank ? qsTr("Sort priority %1").arg(rank) : ""
-    implicitHeight: Math.max(Theme.touchTargetSize, Theme.scaled(44))
+    implicitHeight: Math.max(Theme.headerHeight, Theme.fontNormal + Theme.spaceS)
     Rectangle {
         anchors.fill: parent
         visible: cell.activeFocus

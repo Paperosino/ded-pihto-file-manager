@@ -150,9 +150,9 @@ Item {
         Rectangle {
             Layout.fillWidth: true
             Layout.minimumWidth: 0
-            Layout.minimumHeight: Theme.touchTargetSize
+            Layout.minimumHeight: Theme.inputMinimum
             // REQ-A11Y-035/037: the field keeps a 44 px touch target and a >= 2 px focus ring.
-            implicitHeight: Math.max(Theme.touchTargetSize, needle.implicitHeight + Theme.spaceS)
+            implicitHeight: Math.max(Theme.fieldHeight, needle.implicitHeight + Theme.spaceS)
             radius: Theme.radiusSmall
             color: Theme.surfaceContainer
             border.width: needle.activeFocus ? Theme.focusStrokeWidth : 0

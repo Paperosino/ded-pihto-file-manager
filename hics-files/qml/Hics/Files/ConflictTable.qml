@@ -124,7 +124,7 @@ Dialog {
         color: action === "replace" ? Theme.errorContainer : action === "both"
             ? Theme.successContainer : action === "merge" ? Theme.tertiaryContainer : Theme.surfaceContainerHigh
         radius: Theme.radiusSmall
-        implicitHeight: Math.max(label.implicitHeight, glyph.implicitHeight) + Theme.spaceM
+        implicitHeight: Math.max(Theme.fileHeight, Math.max(label.implicitHeight, glyph.implicitHeight) + Theme.itemGap)
         MaterialIcon {
             id: glyph
             anchors.left: parent.left

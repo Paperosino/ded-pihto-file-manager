@@ -73,7 +73,7 @@ Item {
     }
     objectName: "listHeader"
     clip: true
-    implicitHeight: Math.max(Theme.touchTargetSize, Theme.scaled(44))
+    implicitHeight: Math.max(Theme.headerHeight, Theme.fontNormal + Theme.spaceS)
     Rectangle {
         objectName: "detailsHeaderPlate"
         anchors.fill: parent

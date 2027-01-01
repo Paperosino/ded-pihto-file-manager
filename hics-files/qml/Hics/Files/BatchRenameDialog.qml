@@ -1023,7 +1023,7 @@ Dialog {
                 border.width: dialog.problemIndex === dialog.page * 200 + index ? Theme.focusStrokeWidth : 0
                 border.color: Theme.focusRingColor
                 width: preview.width
-                height: row.implicitHeight + Theme.spaceM * 2
+                height: Math.max(Theme.fileHeight, row.implicitHeight + Theme.itemGap * 2)
                 color: modelData.verdict === "Conflict" || modelData.verdict === "Error"
                        ? Theme.errorContainer : Theme.surfaceContainer
                 radius: Theme.radiusSmall

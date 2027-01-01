@@ -333,8 +333,10 @@ FocusScope {
                                                              : [0, 64, 32, 0, 48][viewPurpose];
         return size > 0 ? Theme.scaled(size) : 0;
     }
-    readonly property int rowHeight: Math.max(Theme.touchRowMinimum, listThumbnailSize + Theme.rowIconInset, Math.round(
-                                                  (compactProfile ? Theme.compactFileHeights : Theme.fileRowHeights)[zoomLevel] * Theme.uiScale))
+    readonly property int rowHeight: Math.max(Theme.inputMinimum, listThumbnailSize + Theme.rowIconInset,
+                                               Theme.fontNormal + Theme.spaceS,
+                                               compactProfile ? Theme.scaled(28) : Theme.fileHeight,
+                                               zoomLevel > Theme.defaultZoom ? Theme.scaled(iconSize) : 0)
     readonly property int rowIconWidth: Math.max(listThumbnailSize, Math.ceil(rowIconMetrics.advanceWidth))
     // Preserve every requested column on narrow panes; only the viewport shrinks.
     property string propertyId: ""

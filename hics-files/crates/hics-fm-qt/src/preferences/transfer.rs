@@ -17,7 +17,10 @@ const GROUPS: &[(&str, &[&str])] = &[
         ],
     ),
     ("interaction", &["autoscroll_max_px_s", "drag_open_folder_ms", "rename_select_basename_only"]),
-    ("a11y", &["ui_scale", "reduce_motion", "high_contrast", "compact_rows", "theme_mode"]),
+    (
+        "a11y",
+        &["ui_scale", "reduce_motion", "high_contrast", "compact_rows", "density", "theme_mode"],
+    ),
 ];
 fn invalid() -> Failure {
     Failure::new("invalid", "invalid portable settings")
@@ -45,7 +48,13 @@ fn project(doc: &DocumentMut, mask: i32) -> Result<DocumentMut, Failure> {
             } else {
                 return Err(invalid());
             };
-            table.insert(key, clean);
+            if key == "compact_rows" {
+                if doc[section].get("density").is_none() {
+                    table.insert("density", value(i64::from(item.as_bool().ok_or_else(invalid)?)));
+                }
+            } else {
+                table.insert(key, clean);
+            }
         }
     }
     Ok(out)
@@ -101,6 +110,12 @@ fn transact(path: &Path, op: &str, mask: i32, expected: &str) -> Result<String, 
     for (section, keys) in GROUPS {
         let Some(next) = after.get(section) else { continue };
         let dest = settings_table(&mut current, &[section])?;
+        // A legacy-only destination needs canonicalization even on an equivalent import.
+        if *section == "a11y" && dest.remove("compact_rows").is_some() {
+            if let Some(item) = next.get("density") {
+                dest.insert("density", item.clone());
+            }
+        }
         for &key in *keys {
             let old = before.get(section).and_then(|s| s.get(key)).map(ToString::to_string);
             let new = next.get(key).map(ToString::to_string);
@@ -176,6 +191,35 @@ impl qobject::PreferencesModel {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn legacy_density_transfer_uses_one_key_and_rolls_back()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let dir = tempfile::tempdir()?;
+        let path = dir.path().join("config.toml");
+        let run = |op, diff| transact(&path, op, 4, diff).map_err(|e| e.details);
+        let legacy = "version=1\n[a11y]\ncompact_rows=true\n";
+        fs::write(&path, legacy)?;
+        let export = PathBuf::from(run("export", "")?);
+        let projected = fs::read_to_string(&export)?;
+        assert!(
+            projected.contains("density = 1") && !projected.contains("compact_rows"),
+            "canonical export"
+        );
+        fs::write(&export, format!("{legacy}density=2\n"))?;
+        let diff = run("preview", "")?;
+        assert_eq!(fs::read_to_string(&path)?, legacy, "preview must not migrate on disk");
+        run("apply", &diff)?;
+        assert_eq!(policies(&decode(&fs::read(&path)?).map_err(|e| e.details)?).8, 2, "touch wins");
+        let undo = run("previewBackup", "")?;
+        run("rollback", &undo)?;
+        let restored = fs::read_to_string(&path)?;
+        assert!(
+            restored.contains("density = 1") && !restored.contains("compact_rows"),
+            "canonical rollback"
+        );
+        Ok(())
+    }
+
     #[test]
     fn protected_transfer_cycle() -> Result<(), Box<dyn std::error::Error>> {
         let dir = tempfile::tempdir()?;

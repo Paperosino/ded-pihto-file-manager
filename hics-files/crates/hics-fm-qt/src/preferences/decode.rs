@@ -140,6 +140,9 @@ pub(super) fn decode(bytes: &[u8]) -> Result<DocumentMut, Failure> {
                 "a11y.ui_scale must be a percentage from 100 to 200 in 25 % steps",
             ));
         }
+        if table.get("density").is_some_and(|v| !matches!(v.as_integer(), Some(0..=2))) {
+            return Err(Failure::new("invalid", "a11y.density must be 0..2"));
+        }
         if table.get("theme_mode").is_some_and(|v| !matches!(v.as_integer(), Some(0..=2))) {
             return Err(Failure::new("invalid", "a11y.theme_mode must be 0..2"));
         }
@@ -228,9 +231,16 @@ pub(super) fn policies(document: &DocumentMut) -> Policies {
         a11y.and_then(|table| table.get("high_contrast"))
             .and_then(toml_edit::Item::as_bool)
             .unwrap_or(false),
-        a11y.and_then(|table| table.get("compact_rows"))
-            .and_then(toml_edit::Item::as_bool)
-            .unwrap_or(false),
+        a11y.and_then(|table| table.get("density"))
+            .and_then(toml_edit::Item::as_integer)
+            .and_then(|v| i32::try_from(v).ok())
+            .unwrap_or_else(|| {
+                i32::from(
+                    a11y.and_then(|t| t.get("compact_rows"))
+                        .and_then(toml_edit::Item::as_bool)
+                        .unwrap_or(false),
+                )
+            }),
         a11y.and_then(|table| table.get("theme_mode"))
             .and_then(toml_edit::Item::as_integer)
             .and_then(|v| i32::try_from(v).ok())
@@ -242,10 +252,11 @@ pub(super) fn policies(document: &DocumentMut) -> Policies {
             .and_then(|n| i32::try_from(n).ok())
             .unwrap_or(700),
         DesktopPolicy {
-            explicit_view_policy: i32::from(a11y.is_some_and(|t| t.get("compact_rows").is_some()))
-                | (i32::from(
-                    document.get("view").is_some_and(|t| t.get("list_thumbnail_size").is_some()),
-                ) << 1),
+            explicit_view_policy: i32::from(
+                a11y.is_some_and(|t| t.get("density").is_some() || t.get("compact_rows").is_some()),
+            ) | (i32::from(
+                document.get("view").is_some_and(|t| t.get("list_thumbnail_size").is_some()),
+            ) << 1),
             list_thumbnail_size: document
                 .get("view")
                 .and_then(|v| v.get("list_thumbnail_size"))

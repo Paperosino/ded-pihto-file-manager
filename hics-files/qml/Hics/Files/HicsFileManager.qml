@@ -9,6 +9,9 @@ import Hics.Native
 
 ApplicationWindow {
     id: window
+    readonly property string densityActionText: Theme.density === 0 ? qsTr("Use compact density")
+                                                : Theme.density === 1 ? qsTr("Use touch density")
+                                                : qsTr("Use regular density")
     readonly property bool zipEditorAvailable: /^archive:\/\/[^!]+\.zip!\/[^!]*$/.test(activeFolder?.location || "") && !activeFolder?.archiveTruncated
     property string draggedFolderUri: ""
     property var storageDialogRef: storageLoader.item
@@ -1748,7 +1751,8 @@ ApplicationWindow {
             readonly property real singleRowMinimum: Theme.scaled((toolbarEditor.profile ? 870 : 815)
                                                         + (window.splitOpen ? 112 : 0))
                                                      / (1 - toolbarEditor.navigation.percent / 100)
-            columns: toolbarEditor.navigation.rows === 2 || width < (toolbarEditor.navigation.rows === 1
+            readonly property real availableWidth: window.width - 2 * Theme.medium
+            columns: toolbarEditor.navigation.rows === 2 || availableWidth < (toolbarEditor.navigation.rows === 1
                      ? Theme.scaled(1176) : singleRowMinimum) ? 1 : 2
             rowSpacing: Theme.small
             columnSpacing: Theme.small
@@ -1763,8 +1767,8 @@ ApplicationWindow {
                 readonly property var moved: toolbarEditor.navKeys.filter(k =>
                     !toolbarEditor.defaultNavigation.order.includes(k) && !k.startsWith(":") && !k.startsWith("|"))
                 readonly property int capacity: Math.max(0, Math.floor(
-                    (headerGrid.width * (headerGrid.columns === 2 ? 0.5 : 1) - Theme.scaled(620)) / Theme.scaled(64)))
-                readonly property var spill: moved.slice(capacity)
+                    (headerGrid.availableWidth * (headerGrid.columns === 2 ? 0.5 : 1) - Theme.scaled(620)) / Theme.scaled(64)))
+                readonly property var spill: moved.length ? moved.slice(capacity) : []
                 readonly property var slots: toolbarEditor.navKeys.filter(k =>
                     !spill.includes(k) && (k !== "firstLocationTab" || window.tabLocations.length === 1) &&
                     (window.width >= 900 || (!k.startsWith(":") && !k.startsWith("|"))))
@@ -1966,7 +1970,6 @@ ApplicationWindow {
                                 }
                                 ApplicationCommand {
                                     actionId: "toggleDensity"
-                                    checked: Theme.compactRows
                                 }
                                 ApplicationCommand {
                                     actionId: "fullscreen"
@@ -2150,7 +2153,7 @@ ApplicationWindow {
                     readonly property bool editing: address.activeFocus || address.text
                                                     !== folder.location
                     readonly property string location: activeFileView.activeLocation
-                    Layout.minimumWidth: headerGrid.columns === 2 ? Math.round(headerGrid.width * toolbarEditor.navigation.percent / 100) : Theme.scaled(140)
+                    Layout.minimumWidth: headerGrid.columns === 2 ? Math.round(headerGrid.availableWidth * toolbarEditor.navigation.percent / 100) : Theme.scaled(140)
                     Layout.fillWidth: true
                     implicitHeight: Math.max(address.implicitHeight, editPath.implicitHeight)
                     LayoutMirroring.enabled: false
@@ -2400,7 +2403,7 @@ ApplicationWindow {
             Item {
                 id: actionStrip
                 readonly property bool tight: headerGrid.columns === 2 && !toolbarEditor.profile
-                                              && headerGrid.width < Theme.scaled(1640)
+                                              && headerGrid.availableWidth < Theme.scaled(1640)
                 readonly property real spacing: tight ? Theme.spaceXS :
                                                 toolbarEditor.current.compact ? Theme.small : Theme.spaceM
                 readonly property bool iconOnly: !toolbarEditor.layout.labels || width < Theme.scaled(1320)
@@ -2457,7 +2460,7 @@ ApplicationWindow {
                 Layout.alignment: Qt.AlignRight
                 Layout.preferredWidth: fullRowWidth
                 visible: commands.length > 0
-                implicitHeight: Math.max(Theme.touchTargetSize, Theme.scaled(40))
+                implicitHeight: Theme.toolbarHeight
                 // Draw in existing gaps only. Keep the separators out of the
                 // command list, focus chain and overflow menu.
                 Item {
@@ -3263,14 +3266,9 @@ ApplicationWindow {
                                     }
                                 }
                                 HicsMenuItem {
-                                    onTriggered: {
-                                        registry.dispatch("toggleDensity");
-                                        checked = Qt.binding(() => Theme.compactRows);
-                                    }
+                                    onTriggered: registry.dispatch("toggleDensity")
                                     objectName: "compactRowsAction"
-                                    text: qsTr("Compact rows")
-                                    checkable: true
-                                    checked: Theme.compactRows
+                                    text: window.densityActionText
                                 }
                                 HicsMenuItem {
                                     onTriggered: {
@@ -3341,7 +3339,7 @@ ApplicationWindow {
                     x: inNavigation ? 0 : actionStrip.position(this)
                     visible: inNavigation ? true : actionStrip.commands.includes(this) && !actionStrip.overflow.includes(this)
                     implicitWidth: Math.max(Theme.touchTargetSize, Theme.scaled(48), sortButton.implicitWidth)
-                    implicitHeight: Math.max(Theme.touchTargetSize, Theme.scaled(40))
+                    implicitHeight: Theme.toolbarHeight
                     ToolbarButton {
                         id: sortButton
                         onClicked: window.openSortMenu()
@@ -6626,7 +6624,7 @@ ApplicationWindow {
                             horizontalAlignment: Text.AlignHCenter
                             elide: Text.ElideMiddle
                         }
-                        implicitHeight: Math.max(Theme.touchTargetSize, Theme.scaled(40))
+                        implicitHeight: Math.max(Theme.tabHeight, implicitContentHeight + Theme.spaceXS)
                         text: {
                             const policy = window.jumpLists[index]?.policy ?? 0;
                             const title = tabBar.labels[index]?.title ?? "";
@@ -6734,6 +6732,7 @@ ApplicationWindow {
             }
             NewHereButton {
                 objectName: "addLocationTab"
+                implicitHeight: Theme.tabHeight
             }
         }
         RowLayout {
@@ -7756,9 +7755,10 @@ ApplicationWindow {
             id: statusBar
             objectName: "statusBar"
             Layout.fillWidth: true
-            spacing: Theme.small
+            spacing: Theme.itemGap
             ToolbarButton {
                 onClicked: operations.present()
+                implicitHeight: Theme.statusHeight
                 objectName: "operationIndicator"
                 visible: operations.records.length > 0
                 enabled: !window.anyModalOpen
@@ -7822,6 +7822,7 @@ ApplicationWindow {
             }
             ToolbarButton {
                 onClicked: window.selectionStatusView.clearVisibleSelection()
+                implicitHeight: Theme.statusHeight
                 objectName: "clearAllSelectionButton"
                 visible: window.selectionStatusView.retainedSelectionCount > 0
                 text: qsTr("Clear all selection")
@@ -7833,6 +7834,7 @@ ApplicationWindow {
             }
             ToolbarButton {
                 onClicked: window.selectionStatusView.searchPrefix(false, true, true)
+                implicitHeight: Theme.statusHeight
                 objectName: "typeAheadPreviousMatch"
                 text: qsTr("Previous match")
                 toolTipText: text + "  " + Accessible.description
@@ -7849,6 +7851,7 @@ ApplicationWindow {
             }
             ToolbarButton {
                 onClicked: window.selectionStatusView.searchPrefix(false, true, false)
+                implicitHeight: Theme.statusHeight
                 objectName: "typeAheadNextMatch"
                 text: qsTr("Next match")
                 toolTipText: text + "  " + Accessible.description
@@ -7905,6 +7908,7 @@ ApplicationWindow {
             }
             ToolbarButton {
                 id: footerToggle
+                implicitHeight: Theme.statusHeight
                 objectName: "statusDetailsToggle"
                 checkable: true
                 compact: true
@@ -9312,8 +9316,8 @@ ApplicationWindow {
                                                                                                      ))), action(
                 "toggleTheme", qsTr("Color scheme"), "contrast", ["Ctrl+Alt+K"], preferencesReason, (
                     ) => hicsPreferences.requestThemeMode((Theme.themeMode + 1) % 3)), action(
-                "toggleDensity", qsTr("Compact rows"), "view_list", ["Ctrl+Alt+D"],
-                preferencesReason, () => hicsPreferences.requestCompactRows(!Theme.compactRows)),
+                "toggleDensity", window.densityActionText, "view_list", ["Ctrl+Alt+D"],
+                preferencesReason, () => hicsPreferences.requestDensity((Theme.density + 1) % 3)),
             action("exportShortcuts", qsTranslate("KeyEditor", "Export"), "upload",
                    ["Ctrl+Alt+Shift+E"], preferencesReason, () => keyEditor.exportProfile()), action(
                 "importShortcuts", qsTranslate("KeyEditor", "Import"), "download",

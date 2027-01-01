@@ -86,6 +86,15 @@ if (qgetenv("FOOTER_MODE").startsWith("center")) {
     require(w->grabWindow().save("/work/narrow.png"), "narrow frame");
     w->resize(1230, 880);
     frame();
+    searchFor("density");
+    auto *model = qmlEngine(v)->rootContext()->contextProperty("hicsPreferences").value<QObject *>();
+    require(model && QMetaObject::invokeMethod(model, "requestDensity", Q_ARG(int, 1)) &&
+            QTest::qWaitFor([&] { return !model->property("busy").toBool() &&
+                                        model->property("density").toInt() == 1; }), "compact setting");
+    frame();
+    click(findControl("reset_density"));
+    require(QTest::qWaitFor([&] { return !model->property("busy").toBool() &&
+                                        model->property("density").toInt() == 0; }), "density reset");
     searchFor("highContrast");
     require(!findControl("setting_highContrast")->property("checked").toBool(), "contrast off");
     searchFor("showHidden");

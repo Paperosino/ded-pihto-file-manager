@@ -2658,6 +2658,18 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
             <translation>Папки сначала</translation>
         </message>
         <message>
+            <source>Use compact density</source>
+            <translation>Включить компактный режим</translation>
+        </message>
+        <message>
+            <source>Use touch density</source>
+            <translation>Включить сенсорный режим</translation>
+        </message>
+        <message>
+            <source>Use regular density</source>
+            <translation>Включить обычный режим</translation>
+        </message>
+        <message>
             <source>From %1 · Items: %2 · %3</source>
             <extracomment>%1 source folder, %2 selected item count, %3 known size or estimate.</extracomment>
             <translation>Откуда: %1 · Объектов: %2 · %3</translation>
@@ -3140,10 +3152,6 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
         <message>
             <source>Dark</source>
             <translation>Тёмная</translation>
-        </message>
-        <message>
-            <source>Compact rows</source>
-            <translation>Компактные строки</translation>
         </message>
         <message>
             <source>Duplicate tab</source>
@@ -11544,12 +11552,24 @@ Existing   %2</source>
             <translation>Тёмная</translation>
         </message>
         <message>
-            <source>Compact rows</source>
-            <translation>Компактные строки</translation>
-        </message>
-        <message>
             <source>density</source>
             <translation>плотность</translation>
+        </message>
+        <message>
+            <source>Interface density</source>
+            <translation>Плотность интерфейса</translation>
+        </message>
+        <message>
+            <source>Compact</source>
+            <translation>Компактная</translation>
+        </message>
+        <message>
+            <source>Regular</source>
+            <translation>Обычная</translation>
+        </message>
+        <message>
+            <source>Touch</source>
+            <translation>Сенсорная</translation>
         </message>
         <message>
             <source>File size units</source>
