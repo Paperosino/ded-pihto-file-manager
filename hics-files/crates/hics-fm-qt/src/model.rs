@@ -384,6 +384,18 @@ pub(crate) mod qobject {
         #[cxx_name = "restoreDirectory"]
         fn restore_directory(self: Pin<&mut FolderModel>, uri: &QString);
         #[qinvokable]
+        #[cxx_name = "actionBuilder"]
+        fn action_builder(self: Pin<&mut FolderModel>, mode: i32, payload: &QString) -> bool;
+        #[qsignal]
+        #[cxx_name = "actionBuilderResult"]
+        fn action_builder_result(self: Pin<&mut FolderModel>, payload: &QString);
+        #[qinvokable]
+        #[cxx_name = "actionPresets"]
+        fn action_presets(self: &FolderModel) -> QString;
+        #[qinvokable]
+        #[cxx_name = "saveActionPresets"]
+        fn save_action_presets(self: &FolderModel, payload: &QString) -> bool;
+        #[qinvokable]
         #[cxx_name = "toolbarProfile"]
         fn toolbar_profile(self: &FolderModel) -> QString;
         #[qinvokable]
@@ -935,6 +947,7 @@ use destructive_sources::{
 };
 use support::local_path_of;
 
+pub(crate) mod action_builder;
 #[path = "model/listing.rs"]
 mod listing;
 mod listing_pace;
@@ -1047,6 +1060,7 @@ mod destructive_sources;
 
 #[derive(Default)]
 pub struct FolderModelRust {
+    action_builder: action_builder::State,
     /// Expansion state for tree mode; built on first use so browsing never pays for it.
     tree: std::sync::OnceLock<std::sync::Mutex<hics_fm_core::TreeState>>,
     tree_epoch: std::sync::atomic::AtomicU64,

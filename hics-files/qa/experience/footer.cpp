@@ -54,6 +54,7 @@ static void probe(QQuickWindow *w, QQmlEngine *) {
   }
 #include "pair-navigation.inc"
 #include "name-review.inc"
+#include "action-builder.inc"
 #include "context-editor.inc"
 #include "toolbar-editor.inc"
 #include "toolbar-overflow.inc"

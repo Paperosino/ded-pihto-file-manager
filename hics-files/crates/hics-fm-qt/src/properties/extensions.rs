@@ -60,7 +60,7 @@ impl qobject::PropertiesModel {
             return;
         };
         let folder = *self.kind() == 1;
-        let host = self.rust().extension_host.clone();
+        let host = crate::model::action_builder::host();
         let snapshot = self.rust().extension_session.clone();
         let token = self.rust().cancellation.child_token();
         self.as_mut().rust_mut().extension_token = token.clone();

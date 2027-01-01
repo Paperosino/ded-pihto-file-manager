@@ -1518,6 +1518,10 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
     <context>
         <name>HicsFileManager</name>
         <message>
+            <source>Custom actions</source>
+            <translation>Свои действия</translation>
+        </message>
+        <message>
             <source>Customize context menus</source>
             <translation>Настроить контекстные меню</translation>
         </message>
@@ -10278,6 +10282,140 @@ Changed: %2. Errors: %3.</source>
         <message>
             <source>Selection</source>
             <translation>Выделение</translation>
+        </message>
+    </context>
+    <context>
+        <name>ActionBuilder</name>
+        <message>
+            <source>Edit</source>
+            <translation>Изменить</translation>
+        </message>
+        <message>
+            <source>Action name</source>
+            <translation>Название действия</translation>
+        </message>
+        <message>
+            <source>Action unavailable for this selection.</source>
+            <translation>Действие недоступно для выбранных объектов.</translation>
+        </message>
+        <message>
+            <source>Allow and run once</source>
+            <translation>Разрешить и запустить один раз</translation>
+        </message>
+        <message>
+            <source>Any</source>
+            <translation>Любое</translation>
+        </message>
+        <message>
+            <source>Any supported MIME type</source>
+            <translation>Любой поддерживаемый тип MIME</translation>
+        </message>
+        <message>
+            <source>Application and action</source>
+            <translation>Приложение и действие</translation>
+        </message>
+        <message>
+            <source>Archive</source>
+            <translation>Архив</translation>
+        </message>
+        <message>
+            <source>Arguments · %1</source>
+            <extracomment>%1 is the number of separate arguments.</extracomment>
+            <translation>Аргументы · %1</translation>
+        </message>
+        <message>
+            <source>Check</source>
+            <translation>Проверить</translation>
+        </message>
+        <message>
+            <source>Check the name and preset limits.</source>
+            <translation>Проверьте имя и ограничения набора.</translation>
+        </message>
+        <message>
+            <source>Check the selection, filters, permissions and plugin.</source>
+            <translation>Проверьте выделение, фильтры, разрешения и плагин.</translation>
+        </message>
+        <message>
+            <source>Close</source>
+            <translation>Закрыть</translation>
+        </message>
+        <message>
+            <source>Completed without output.</source>
+            <translation>Выполнено без вывода.</translation>
+        </message>
+        <message>
+            <source>Custom actions · %1</source>
+            <extracomment>%1 is the number of selected objects.</extracomment>
+            <translation>Свои действия · %1</translation>
+        </message>
+        <message>
+            <source>Import JSON</source>
+            <translation>Импорт JSON</translation>
+        </message>
+        <message>
+            <source>Imported actions stay disabled until checked. Only references to installed actions are accepted.</source>
+            <translation>До проверки запуск запрещён. Принимаются только ссылки на установленные действия.</translation>
+        </message>
+        <message>
+            <source>Local</source>
+            <translation>Локально</translation>
+        </message>
+        <message>
+            <source>Location</source>
+            <translation>Расположение</translation>
+        </message>
+        <message>
+            <source>MIME filter and number of items</source>
+            <translation>Фильтр MIME и количество объектов</translation>
+        </message>
+        <message>
+            <source>Maximum</source>
+            <translation>Максимум</translation>
+        </message>
+        <message>
+            <source>Minimum</source>
+            <translation>Минимум</translation>
+        </message>
+        <message>
+            <source>Paste preset JSON</source>
+            <translation>Вставьте JSON набора</translation>
+        </message>
+        <message>
+            <source>Permissions · %1</source>
+            <extracomment>%1 is the list of required permission identifiers.</extracomment>
+            <translation>Права · %1</translation>
+        </message>
+        <message>
+            <source>Remove preset</source>
+            <translation>Удалить набор</translation>
+        </message>
+        <message>
+            <source>Save</source>
+            <translation>Сохранить</translation>
+        </message>
+        <message>
+            <source>Saved actions</source>
+            <translation>Сохранённые действия</translation>
+        </message>
+        <message>
+            <source>Saved actions updated.</source>
+            <translation>Список действий обновлён.</translation>
+        </message>
+        <message>
+            <source>Select 1–256 available items and reopen the editor.</source>
+            <translation>Выберите от 1 до 256 доступных объектов и снова откройте редактор.</translation>
+        </message>
+        <message>
+            <source>Select action</source>
+            <translation>Выбрать действие</translation>
+        </message>
+        <message>
+            <source>Some plugins failed verification.</source>
+            <translation>Некоторые плагины не прошли проверку.</translation>
+        </message>
+        <message>
+            <source>Working…</source>
+            <translation>Обработка…</translation>
         </message>
     </context>
 </TS>

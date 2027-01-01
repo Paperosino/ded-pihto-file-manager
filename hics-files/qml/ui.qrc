@@ -37,6 +37,7 @@
 <file alias="BatchRenameDialog.qml">Hics/Files/BatchRenameDialog.qml</file>
 <file alias="NameReview.qml">Hics/Files/NameReview.qml</file>
 <file alias="PairedNavigation.qml">Hics/Files/PairedNavigation.qml</file>
+<file alias="ActionBuilder.qml">Hics/Files/ActionBuilder.qml</file>
 <file alias="ContextEditor.qml">Hics/Files/ContextEditor.qml</file>
 <file alias="ContextProjection.qml">Hics/Files/ContextProjection.qml</file>
 <file alias="ContextLayout.js">Hics/Files/ContextLayout.js</file>

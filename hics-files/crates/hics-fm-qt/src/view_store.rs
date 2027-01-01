@@ -39,6 +39,7 @@ mod opaque;
 const TREE_NODES: usize = 256;
 const TREE_BYTES: usize = 128 * 1024;
 
+pub(crate) mod action_presets;
 pub(crate) mod context_menus;
 mod document;
 mod sidebar_width;
@@ -91,6 +92,8 @@ struct Session {
     toolbar: serde_json::Value,
     #[serde(skip_serializing_if = "serde_json::Value::is_null")]
     context_menus: serde_json::Value,
+    #[serde(skip_serializing_if = "serde_json::Value::is_null")]
+    action_presets: serde_json::Value,
     #[serde(skip_serializing_if = "Option::is_none")]
     places_width: Option<i32>,
     use_modes: bool,
@@ -123,6 +126,9 @@ impl Session {
         self.primary_percent = self.primary_percent.filter(|n| (20..=80).contains(n));
         if !self.toolbar.is_null() && !toolbar::valid(&self.toolbar) {
             self.toolbar = serde_json::Value::Null;
+        }
+        if !self.action_presets.is_null() && !action_presets::valid(&self.action_presets) {
+            self.action_presets = serde_json::Value::Null;
         }
         if !self.context_menus.is_null() && !context_menus::valid(&self.context_menus) {
             self.context_menus = serde_json::Value::Null;

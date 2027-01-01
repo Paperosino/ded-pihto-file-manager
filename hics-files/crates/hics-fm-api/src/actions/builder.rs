@@ -81,6 +81,17 @@ impl PreparedAction {
 }
 
 impl Catalog {
+    /// Display the reviewed helper identifier without exposing a command template.
+    #[must_use]
+    pub fn action_program(&self, plugin: &str, action: &str) -> Option<&str> {
+        self.plugins
+            .get(plugin)?
+            .action
+            .iter()
+            .find(|row| row.id == action && row.consent.is_some())
+            .map(|row| row.program.as_str())
+    }
+
     /// Expand the action template once per selected object in selection order.
     /// The fixed helper prefix is emitted once. A single mismatch rejects the
     /// entire selection before any process starts.

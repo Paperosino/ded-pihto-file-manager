@@ -116,7 +116,7 @@ ApplicationWindow {
                                               || moveDialogLoader.showing || pastePicker.visible
                                               || quickView.visible || widePlaces.editorOpen || (
                                                   narrowPlacesSidebar?.editorOpen ?? false)
-    readonly property bool otherModalOpen: contextEditor.visible || checksums.visible || diskUsage.visible || compareFolders.visible || unrelatedModalOpen || copyDialog.visible
+    readonly property bool otherModalOpen: actionBuilderDialog.visible || contextEditor.visible || checksums.visible || diskUsage.visible || compareFolders.visible || unrelatedModalOpen || copyDialog.visible
                                            || operations.visible || operations.extraModal
                                            || copyReportLoader.showing
                                            || batchRenameDialogLoader.showing
@@ -1811,6 +1811,9 @@ ApplicationWindow {
                                 }
                                 ApplicationCommand {
                                     actionId: "split"
+                                }
+                                ApplicationCommand {
+                                    actionId: "customActions"
                                 }
                                 ApplicationCommand {
                                     actionId: "editContextMenus"
@@ -5335,6 +5338,9 @@ ApplicationWindow {
         }
         target: window.selectionStatusModel
     }
+    ActionBuilder {
+        id: actionBuilderDialog
+    }
     ContextEditor {
         id: contextEditor
         store: primaryFolder
@@ -8651,6 +8657,7 @@ ApplicationWindow {
                 }), action(
                 "split", qsTr("Split view"), "view_column", ["Ctrl+Alt+E"], "", () => window.toggleSplit(
                                                                                           )), action(
+                "customActions", qsTr("Custom actions"), "edit", [], "", () => actionBuilderDialog.showEditor(window.activeFolder)), action(
                 "editContextMenus", qsTr("Customize context menus"), "edit", [], "", () => contextEditor.showEditor()), action(
                 "editToolbar", qsTr("Customize toolbar"), "edit", [], "", () => toolbarEditor.showEditor()), action(
                 "pairNavigation", pairedNavigation.commandText, "link", [],

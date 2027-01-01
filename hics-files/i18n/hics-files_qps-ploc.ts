@@ -1518,6 +1518,10 @@ Méŕĝé ĉómƀíńéš áĺĺ ƒóĺđéŕ ṕáíŕš áńđ áđđš óńĺ
     <context>
         <name>HicsFileManager</name>
         <message>
+            <source>Custom actions</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉúšţóm áĉţíóńš····</translation>
+        </message>
+        <message>
             <source>Customize context menus</source>
             <translation>Ĥíĉš Fíĺéš: Ĉúšţómížé ĉóńţéẋţ méńúš········</translation>
         </message>
@@ -10278,6 +10282,140 @@ Changed: %2. Errors: %3.</source>
         <message>
             <source>Selection</source>
             <translation>Ĥíĉš Fíĺéš: Šéĺéĉţíóń···</translation>
+        </message>
+    </context>
+    <context>
+        <name>ActionBuilder</name>
+        <message>
+            <source>Edit</source>
+            <translation>Ĥíĉš Fíĺéš: Éđíţ·</translation>
+        </message>
+        <message>
+            <source>Action name</source>
+            <translation>Ĥíĉš Fíĺéš: Áĉţíóń ńámé···</translation>
+        </message>
+        <message>
+            <source>Action unavailable for this selection.</source>
+            <translation>Ĥíĉš Fíĺéš: Áĉţíóń úńáṽáíĺáƀĺé ƒóŕ ţĥíš šéĺéĉţíóń.·············</translation>
+        </message>
+        <message>
+            <source>Allow and run once</source>
+            <translation>Ĥíĉš Fíĺéš: Áĺĺóŵ áńđ ŕúń óńĉé······</translation>
+        </message>
+        <message>
+            <source>Any</source>
+            <translation>Ĥíĉš Fíĺéš: Áńý·</translation>
+        </message>
+        <message>
+            <source>Any supported MIME type</source>
+            <translation>Ĥíĉš Fíĺéš: Áńý šúṕṕóŕţéđ MÍMÉ ţýṕé········</translation>
+        </message>
+        <message>
+            <source>Application and action</source>
+            <translation>Ĥíĉš Fíĺéš: Áṕṕĺíĉáţíóń áńđ áĉţíóń·······</translation>
+        </message>
+        <message>
+            <source>Archive</source>
+            <translation>Ĥíĉš Fíĺéš: Áŕĉĥíṽé··</translation>
+        </message>
+        <message>
+            <source>Arguments · %1</source>
+            <extracomment>%1 is the number of separate arguments.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Áŕĝúméńţš · %1····</translation>
+        </message>
+        <message>
+            <source>Check</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĥéĉķ·</translation>
+        </message>
+        <message>
+            <source>Check the name and preset limits.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĥéĉķ ţĥé ńámé áńđ ṕŕéšéţ ĺímíţš.···········</translation>
+        </message>
+        <message>
+            <source>Check the selection, filters, permissions and plugin.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĥéĉķ ţĥé šéĺéĉţíóń, ƒíĺţéŕš, ṕéŕmíššíóńš áńđ ṕĺúĝíń.··················</translation>
+        </message>
+        <message>
+            <source>Close</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĺóšé·</translation>
+        </message>
+        <message>
+            <source>Completed without output.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉómṕĺéţéđ ŵíţĥóúţ óúţṕúţ.········</translation>
+        </message>
+        <message>
+            <source>Custom actions · %1</source>
+            <extracomment>%1 is the number of selected objects.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Ĉúšţóm áĉţíóńš · %1······</translation>
+        </message>
+        <message>
+            <source>Import JSON</source>
+            <translation>Ĥíĉš Fíĺéš: Ímṕóŕţ ĴŠÓŃ···</translation>
+        </message>
+        <message>
+            <source>Imported actions stay disabled until checked. Only references to installed actions are accepted.</source>
+            <translation>Ĥíĉš Fíĺéš: Ímṕóŕţéđ áĉţíóńš šţáý đíšáƀĺéđ úńţíĺ ĉĥéĉķéđ. Óńĺý ŕéƒéŕéńĉéš ţó íńšţáĺĺéđ áĉţíóńš áŕé áĉĉéṕţéđ.·································</translation>
+        </message>
+        <message>
+            <source>Local</source>
+            <translation>Ĥíĉš Fíĺéš: Ĺóĉáĺ·</translation>
+        </message>
+        <message>
+            <source>Location</source>
+            <translation>Ĥíĉš Fíĺéš: Ĺóĉáţíóń··</translation>
+        </message>
+        <message>
+            <source>MIME filter and number of items</source>
+            <translation>Ĥíĉš Fíĺéš: MÍMÉ ƒíĺţéŕ áńđ ńúmƀéŕ óƒ íţémš··········</translation>
+        </message>
+        <message>
+            <source>Maximum</source>
+            <translation>Ĥíĉš Fíĺéš: Máẋímúm··</translation>
+        </message>
+        <message>
+            <source>Minimum</source>
+            <translation>Ĥíĉš Fíĺéš: Míńímúm··</translation>
+        </message>
+        <message>
+            <source>Paste preset JSON</source>
+            <translation>Ĥíĉš Fíĺéš: Ṕášţé ṕŕéšéţ ĴŠÓŃ·····</translation>
+        </message>
+        <message>
+            <source>Permissions · %1</source>
+            <extracomment>%1 is the list of required permission identifiers.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Ṕéŕmíššíóńš · %1·····</translation>
+        </message>
+        <message>
+            <source>Remove preset</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕémóṽé ṕŕéšéţ····</translation>
+        </message>
+        <message>
+            <source>Save</source>
+            <translation>Ĥíĉš Fíĺéš: Šáṽé·</translation>
+        </message>
+        <message>
+            <source>Saved actions</source>
+            <translation>Ĥíĉš Fíĺéš: Šáṽéđ áĉţíóńš····</translation>
+        </message>
+        <message>
+            <source>Saved actions updated.</source>
+            <translation>Ĥíĉš Fíĺéš: Šáṽéđ áĉţíóńš úṕđáţéđ.·······</translation>
+        </message>
+        <message>
+            <source>Select 1–256 available items and reopen the editor.</source>
+            <translation>Ĥíĉš Fíĺéš: Šéĺéĉţ 1–256 áṽáíĺáƀĺé íţémš áńđ ŕéóṕéń ţĥé éđíţóŕ.·················</translation>
+        </message>
+        <message>
+            <source>Select action</source>
+            <translation>Ĥíĉš Fíĺéš: Šéĺéĉţ áĉţíóń····</translation>
+        </message>
+        <message>
+            <source>Some plugins failed verification.</source>
+            <translation>Ĥíĉš Fíĺéš: Šómé ṕĺúĝíńš ƒáíĺéđ ṽéŕíƒíĉáţíóń.···········</translation>
+        </message>
+        <message>
+            <source>Working…</source>
+            <translation>Ĥíĉš Fíĺéš: Ŵóŕķíńĝ…··</translation>
         </message>
     </context>
 </TS>

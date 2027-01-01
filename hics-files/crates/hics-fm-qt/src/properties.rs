@@ -161,7 +161,6 @@ pub struct PropertiesModelRust {
     extension_result: QString,
     extension_busy: bool,
     extension_token: CancellationToken,
-    extension_host: hics_fm_api::unstable::actions::ActionHost,
     extension_session: Option<extensions::Session>,
     display_name: QString,
     requested_uri: QString,
