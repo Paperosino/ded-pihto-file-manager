@@ -34,7 +34,7 @@ struct Navigation {
 }
 
 impl Navigation {
-    fn valid(&self) -> bool {
+    fn valid(&self, actions: &[String]) -> bool {
         let keys: BTreeSet<_> = self.order.iter().map(String::as_str).collect();
         let base = [
             "placesButton",
@@ -48,15 +48,25 @@ impl Navigation {
         self.rows <= 2
             && matches!(self.percent, 35 | 39 | 45 | 50)
             && keys.len() == self.order.len()
-            && keys.len() <= base.len() + 4
-            && base.iter().all(|key| keys.contains(key))
+            && keys.contains("navigationPathBar")
+            && base.iter().all(|key| keys.contains(key) != actions.iter().any(|id| id == key))
+            && keys.len() <= 96
+            && keys.iter().filter(|key| key.starts_with(['|', ':'])).count() <= 4
             && keys.iter().all(|key| {
-                base.contains(key) || matches!(key.as_bytes(), [b'|' | b':', b'1'..=b'4'])
+                if matches!(key.as_bytes(), [b'|' | b':', b'1'..=b'4']) {
+                    return true;
+                }
+                let code = key.strip_prefix('@').unwrap_or(key);
+                !actions.iter().any(|id| id == key)
+                    && (1..=96).contains(&code.len())
+                    && code
+                        .bytes()
+                        .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'.' | b'-'))
             })
             && self
                 .hidden
                 .iter()
-                .all(|key| base.contains(&key.as_str()) && key != "navigationPathBar")
+                .all(|key| keys.contains(key.as_str()) && key != "navigationPathBar")
             && self.hidden.iter().collect::<BTreeSet<_>>().len() == self.hidden.len()
     }
 }
@@ -74,7 +84,7 @@ struct Layout {
 impl Layout {
     fn valid(&self) -> bool {
         let Self { labels: _, order, hidden, navigation } = self;
-        if !navigation.as_ref().is_none_or(Navigation::valid) {
+        if !navigation.as_ref().is_none_or(|nav| nav.valid(order)) {
             return false;
         }
         let keys: BTreeSet<_> = order.iter().collect();

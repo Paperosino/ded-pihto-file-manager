@@ -1695,8 +1695,14 @@ ApplicationWindow {
                 objectName: "navigationToolbar"
                 Layout.fillWidth: true
                 columnSpacing: window.narrowPlaces ? Theme.spaceXS : Theme.small
+                // Leave room for the address and send excess commands back to overflow.
+                readonly property var moved: toolbarEditor.navKeys.filter(k =>
+                    !toolbarEditor.defaultNavigation.order.includes(k) && !k.startsWith(":") && !k.startsWith("|"))
+                readonly property int capacity: Math.max(0, Math.floor(
+                    (headerGrid.width * (headerGrid.columns === 2 ? 0.5 : 1) - Theme.scaled(620)) / Theme.scaled(64)))
+                readonly property var spill: moved.slice(capacity)
                 readonly property var slots: toolbarEditor.navKeys.filter(k =>
-                    (k !== "firstLocationTab" || window.tabLocations.length === 1) &&
+                    !spill.includes(k) && (k !== "firstLocationTab" || window.tabLocations.length === 1) &&
                     (window.width >= 900 || (!k.startsWith(":") && !k.startsWith("|"))))
                 Repeater {
                     model: navigationStripItem.slots.filter(k => k.startsWith("|") || k.startsWith(":"))
@@ -1932,7 +1938,13 @@ ApplicationWindow {
                     objectName: "placesButton"
                     Layout.row: 0
                     Layout.column: 2 + navigationStripItem.slots.indexOf("placesButton")
-                    visible: navigationStripItem.slots.includes("placesButton")
+                    readonly property bool inActions: toolbarEditor.layout.order.includes(objectName)
+                    readonly property int collapseOrder: 6
+                    readonly property bool inContext: true
+                    parent: inActions ? actionStrip : navigationStripItem
+                    x: inActions ? actionStrip.position(this) : 0
+                    visible: inActions ? actionStrip.commands.includes(this) && !actionStrip.overflow.includes(this)
+                                       : navigationStripItem.slots.includes(objectName)
                     text: qsTr("Places")
                     symbol: "folder_special"
                     compact: true
@@ -1955,7 +1967,13 @@ ApplicationWindow {
                     objectName: "backButton"
                     Layout.row: 0
                     Layout.column: 2 + navigationStripItem.slots.indexOf("backButton")
-                    visible: navigationStripItem.slots.includes("backButton")
+                    readonly property bool inActions: toolbarEditor.layout.order.includes(objectName)
+                    readonly property int collapseOrder: 6
+                    readonly property bool inContext: true
+                    parent: inActions ? actionStrip : navigationStripItem
+                    x: inActions ? actionStrip.position(this) : 0
+                    visible: inActions ? actionStrip.commands.includes(this) && !actionStrip.overflow.includes(this)
+                                       : navigationStripItem.slots.includes(objectName)
                     text: qsTr("Back")
                     symbol: "arrow_back"
                     enabled: activeFileView.canNavigateBack
@@ -1965,7 +1983,13 @@ ApplicationWindow {
                     objectName: "forwardButton"
                     Layout.row: 0
                     Layout.column: 2 + navigationStripItem.slots.indexOf("forwardButton")
-                    visible: navigationStripItem.slots.includes("forwardButton")
+                    readonly property bool inActions: toolbarEditor.layout.order.includes(objectName)
+                    readonly property int collapseOrder: 6
+                    readonly property bool inContext: true
+                    parent: inActions ? actionStrip : navigationStripItem
+                    x: inActions ? actionStrip.position(this) : 0
+                    visible: inActions ? actionStrip.commands.includes(this) && !actionStrip.overflow.includes(this)
+                                       : navigationStripItem.slots.includes(objectName)
                     text: qsTr("Forward")
                     symbol: "arrow_forward"
                     enabled: activeFileView.canNavigateForward
@@ -1975,7 +1999,13 @@ ApplicationWindow {
                     objectName: "homeButton"
                     Layout.row: 0
                     Layout.column: 2 + navigationStripItem.slots.indexOf("homeButton")
-                    visible: navigationStripItem.slots.includes("homeButton")
+                    readonly property bool inActions: toolbarEditor.layout.order.includes(objectName)
+                    readonly property int collapseOrder: 6
+                    readonly property bool inContext: true
+                    parent: inActions ? actionStrip : navigationStripItem
+                    x: inActions ? actionStrip.position(this) : 0
+                    visible: inActions ? actionStrip.commands.includes(this) && !actionStrip.overflow.includes(this)
+                                       : navigationStripItem.slots.includes(objectName)
                     text: qsTr("Home")
                     symbol: "home"
                     compact: true
@@ -1985,7 +2015,13 @@ ApplicationWindow {
                     objectName: "upButton"
                     Layout.row: 0
                     Layout.column: 2 + navigationStripItem.slots.indexOf("upButton")
-                    visible: navigationStripItem.slots.includes("upButton")
+                    readonly property bool inActions: toolbarEditor.layout.order.includes(objectName)
+                    readonly property int collapseOrder: 6
+                    readonly property bool inContext: true
+                    parent: inActions ? actionStrip : navigationStripItem
+                    x: inActions ? actionStrip.position(this) : 0
+                    visible: inActions ? actionStrip.commands.includes(this) && !actionStrip.overflow.includes(this)
+                                       : navigationStripItem.slots.includes(objectName)
                     enabled: activeFileView.canNavigateUp
                     toolTipText: {
                         const parent = activeFileView.parentTarget;
@@ -2006,7 +2042,13 @@ ApplicationWindow {
                     objectName: "firstLocationTab"
                     Layout.row: 0
                     Layout.column: 2 + navigationStripItem.slots.indexOf("firstLocationTab")
-                    visible: navigationStripItem.slots.includes("firstLocationTab")
+                    readonly property bool inActions: toolbarEditor.layout.order.includes(objectName)
+                    readonly property int collapseOrder: 6
+                    readonly property bool inContext: window.tabLocations.length === 1
+                    parent: inActions ? actionStrip : navigationStripItem
+                    x: inActions ? actionStrip.position(this) : 0
+                    visible: inActions ? actionStrip.commands.includes(this) && !actionStrip.overflow.includes(this)
+                                       : navigationStripItem.slots.includes(objectName)
                 }
                 Item {
                     id: pathBar
@@ -2253,12 +2295,13 @@ ApplicationWindow {
                 id: actionStrip
                 readonly property real spacing: toolbarEditor.current.compact ? Theme.small : Theme.spaceM
                 readonly property bool iconOnly: !toolbarEditor.layout.labels || width < Theme.scaled(1320)
+                readonly property var shown: toolbarEditor.shown.concat(navigationStripItem.spill)
                 readonly property var commands: {
                     const byName = new Map()
                     for (const child of children)
                         if (child.objectName && child.inContext !== false)
                             byName.set(child.objectName, child)
-                    return toolbarEditor.shown.map(key => byName.get(key)).filter(Boolean)
+                    return shown.map(key => byName.get(key)).filter(Boolean)
                 }
                 readonly property real fullRowWidth: Math.max(0, commands.reduce((w,c) => w + c.implicitWidth + spacing, -spacing))
                 readonly property var overflow: {
@@ -2278,7 +2321,7 @@ ApplicationWindow {
                 }
                 readonly property var offsets: {
                     const offsets = new Map()
-                    const slots = toolbarEditor.shown
+                    const slots = shown
                     const gaps = slots.filter(key => key.startsWith("|")).length
                     const buttons = commands.filter(c => !overflow.includes(c))
                     if (overflow.length) buttons.push(moreActions)
@@ -2307,9 +2350,13 @@ ApplicationWindow {
                 visible: commands.length > 0
                 implicitHeight: Math.max(Theme.touchTargetSize, Theme.scaled(40))
                 component PinnedCommand: ToolbarButton {
-                    x: actionStrip.position(this)
-                    visible: actionStrip.commands.includes(this)
-                    compact: actionStrip.iconOnly
+                    readonly property bool inNavigation: navigationStripItem.slots.includes(objectName)
+                    parent: inNavigation ? navigationStripItem : actionStrip
+                    Layout.row: 0
+                    Layout.column: 2 + navigationStripItem.slots.indexOf(objectName)
+                    x: inNavigation ? 0 : actionStrip.position(this)
+                    visible: inNavigation ? true : actionStrip.commands.includes(this) && !actionStrip.overflow.includes(this)
+                    compact: inNavigation || actionStrip.iconOnly
                 }
                 PinnedCommand {
                     onClicked: selectionMenu.popup()
@@ -2483,7 +2530,7 @@ ApplicationWindow {
                                                            ? "gallery_thumbnail" :
                                                              activeFileView.treeActive
                                                              ? "account_tree" : "view_list"
-                    compact: !toolbarEditor.profile ? window.width < Theme.space4XL * 20 : actionStrip.iconOnly
+                    compact: inNavigation || (!toolbarEditor.profile ? window.width < Theme.space4XL * 20 : actionStrip.iconOnly)
                     checked: viewMenu.chainOpen
                     contentColor: checked ? Theme.onPrimaryContainer : Theme.onSurface
                     HicsMenu {
@@ -2964,8 +3011,12 @@ ApplicationWindow {
                 Item {
                     readonly property string text: sortButton.text
                     objectName: "sortSlot"
-                    x: actionStrip.position(this)
-                    visible: actionStrip.commands.includes(this)
+                    readonly property bool inNavigation: navigationStripItem.slots.includes(objectName)
+                    parent: inNavigation ? navigationStripItem : actionStrip
+                    Layout.row: 0
+                    Layout.column: 2 + navigationStripItem.slots.indexOf(objectName)
+                    x: inNavigation ? 0 : actionStrip.position(this)
+                    visible: inNavigation ? true : actionStrip.commands.includes(this) && !actionStrip.overflow.includes(this)
                     implicitWidth: Math.max(Theme.touchTargetSize, Theme.scaled(48), sortButton.implicitWidth)
                     implicitHeight: Math.max(Theme.touchTargetSize, Theme.scaled(40))
                     ToolbarButton {
@@ -2984,7 +3035,7 @@ ApplicationWindow {
                                                                                                 qsTr("name")).arg(
                                   folder.sortDescending ? qsTr("descending") : qsTr("ascending"))
                         symbol: folder.sortDescending ? "arrow_downward" : "arrow_upward"
-                        compact: actionStrip.iconOnly
+                        compact: parent.inNavigation || actionStrip.iconOnly
                         enabled: !folder.busy
                         Loader {
                             id: sortMenuLoader
@@ -3125,9 +3176,13 @@ ApplicationWindow {
                 component StripCommand: ToolbarButton {
                     required property int collapseOrder
                     property bool inContext: true
-                    x: actionStrip.position(this)
-                    visible: actionStrip.commands.includes(this) && !actionStrip.overflow.includes(this)
-                    compact: !toolbarEditor.layout.labels
+                    readonly property bool inNavigation: navigationStripItem.slots.includes(objectName)
+                    parent: inNavigation ? navigationStripItem : actionStrip
+                    Layout.row: 0
+                    Layout.column: 2 + navigationStripItem.slots.indexOf(objectName)
+                    x: inNavigation ? 0 : actionStrip.position(this)
+                    visible: inNavigation ? inContext : actionStrip.commands.includes(this) && !actionStrip.overflow.includes(this)
+                    compact: inNavigation || !toolbarEditor.layout.labels
                 }
                 StripCommand {
                     onClicked: registry.dispatch("copy")

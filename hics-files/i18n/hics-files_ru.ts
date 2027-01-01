@@ -10094,6 +10094,14 @@ Changed: %2. Errors: %3.</source>
     <context>
         <name>ToolbarEditor</name>
         <message>
+            <source>Move to actions</source>
+            <translation>Перенести в действия</translation>
+        </message>
+        <message>
+            <source>Move to navigation</source>
+            <translation>Перенести в навигацию</translation>
+        </message>
+        <message>
             <source>Saved layouts</source>
             <translation>Мои панели</translation>
         </message>

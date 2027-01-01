@@ -86,6 +86,56 @@ if (qgetenv("FOOTER_MODE").startsWith("toolbar-")) {
                 select->x() - view->x() - view->width() > 50,
             "real ordered buttons and flexible space");
   };
+  if (qgetenv("FOOTER_MODE").startsWith("toolbar-move")) {
+    const bool restart = qgetenv("FOOTER_MODE") == "toolbar-move-restart";
+    auto *places = item("placesButton");
+    auto *nav = item("navigationToolbar");
+    if (!restart) {
+      open();
+      click(find("toolbarTransfer-viewButton"));
+      click(find("toolbarTransfer-placesButton"));
+      apply();
+    }
+    auto verifyParents = [&] {
+      require(view->parentItem() == nav && places->parentItem() == strip &&
+              view->isVisible() && places->isVisible() &&
+              rect(nav).contains(rect(view)) && rect(strip).contains(rect(places)),
+              "move between toolbars");
+    };
+    verifyParents();
+    const auto checked = places->property("checked").toBool();
+    click(places);
+    require(places->property("checked").toBool() != checked, "places action");
+    click(places);
+    click(view);
+    require(view->property("checked").toBool(), "view menu");
+    auto *popup = w->findChild<QObject *>("viewMenu");
+    require(popup && QTest::qWaitFor([&] { return popup->property("opened").toBool(); }), "menu open");
+    QTest::keyClick(w, Qt::Key_Escape);
+    frame();
+    require(QTest::qWaitFor([&] { return !popup->property("visible").toBool(); }), "menu closes");
+    frame();
+    require(w->grabWindow().save("/work/moved.png"), "capture");
+    w->resize(640, 600);
+    frame();
+    require(view->parentItem() == strip && view->isVisible() &&
+            rect(strip).contains(rect(view)) && item("navigationPathBar")->width() > 200,
+            "narrow fallback");
+    w->resize(1366, 760);
+    frame();
+    verifyParents();
+    if (restart) {
+      open();
+      click(find("toolbarTransfer-placesButton"));
+      click(find("toolbarTransfer-viewButton"));
+      apply();
+      require(view->parentItem() == strip && places->parentItem() == nav,
+              "reverse transfer");
+    }
+    fprintf(stderr, "PASS footer transfer restart=%d\n", restart);
+    qApp->quit();
+    return;
+  }
   if (qgetenv("FOOTER_MODE").startsWith("toolbar-preset")) {
     const bool restart = qgetenv("FOOTER_MODE") == "toolbar-preset-restart";
     auto presetButton = [&](const QString &key) {

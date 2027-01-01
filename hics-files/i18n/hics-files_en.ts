@@ -10047,6 +10047,14 @@ Changed: %2. Errors: %3.</translation>
     <context>
         <name>ToolbarEditor</name>
         <message>
+            <source>Move to actions</source>
+            <translation>Move to actions</translation>
+        </message>
+        <message>
+            <source>Move to navigation</source>
+            <translation>Move to navigation</translation>
+        </message>
+        <message>
             <source>Saved layouts</source>
             <translation>Saved layouts</translation>
         </message>

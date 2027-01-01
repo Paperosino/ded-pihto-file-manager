@@ -56,9 +56,9 @@ Dialog {
     readonly property var current: profile || initial()
     readonly property var layout: current.compact ? current.small : current.full
     readonly property var editing: editingNavigation ? (draftLayout.navigation || defaultNavigation) : draftLayout
-    readonly property var extras: layout.order.filter(key => key.startsWith("@"))
+    readonly property var extras: layout.order.concat(navigation.order).filter(key => key.startsWith("@"))
     readonly property var available: catalog ? registryModel.actions.filter(a => a.code && /^[A-Za-z0-9._-]{1,96}$/.test(a.code)
-                                                && !editing.order.includes("@" + a.code)) : []
+                                                && !editing.order.includes("@" + a.code) && !(draftLayout.navigation || defaultNavigation).order.includes("@" + a.code)) : []
     readonly property var shown: {
         const keys = []
         let suppressed = false
@@ -105,8 +105,27 @@ Dialog {
         if (key.startsWith("#")) return groups[key] || key
         if (key.startsWith("|")) return qsTr("Flexible space")
         if (key.startsWith("@")) return registryModel.actions.find(a => a.code === key.slice(1))?.title || key.slice(1)
-        const button = Array.from((editingNavigation ? navigationStrip : strip).children).find(c => c.objectName === key)
+        const button = Array.from(navigationStrip.children).concat(Array.from(strip.children)).find(c => c.objectName === key)
         return button?.text || key
+    }
+    readonly property bool canSeparate: editing.order.length < 96 &&
+        editing.order.filter(k => k.startsWith("|") || k.startsWith(":")).length < 4
+    function transfer(key: string): void {
+        const nav = draftLayout.navigation || defaultNavigation
+        const destination = editingNavigation ? draftLayout : nav
+        if (destination.order.length >= 96 || destination.order.includes(key)) return
+        const update = (area, adding) => Object.assign({}, area, {
+            order: adding ? [key].concat(area.order) : area.order.filter(k => k !== key),
+            hidden: area.hidden.filter(k => k !== key)
+        })
+        const layout = update(draftLayout, editingNavigation)
+        layout.navigation = update(nav, !editingNavigation)
+        const next = Object.assign({}, draft)
+        next[next.compact ? "small" : "full"] = layout
+        draft = next
+        editingNavigation = !editingNavigation
+        list.currentIndex = 0
+        list.positionViewAtBeginning()
     }
     function toggleKey(key: string): void {
         const hidden = editing.hidden
@@ -340,7 +359,7 @@ Dialog {
             }
             ToolbarButton {
                 visible: editor.editingNavigation
-                enabled: editor.editing.order.length < 11
+                enabled: editor.canSeparate
                 objectName: "toolbarDivider"
                 text: qsTr("Fixed divider")
                 symbol: "vertical_align_center"
@@ -361,7 +380,7 @@ Dialog {
                 text: qsTr("Flexible space")
                 symbol: "add"
                 visible: !editor.catalog
-                enabled: editor.editing.order.length < (editor.editingNavigation ? 11 : 96)
+                enabled: editor.editingNavigation ? editor.canSeparate : editor.editing.order.length < 96
                 compact: editor.width < Theme.scaled(480)
             }
             Item { Layout.fillWidth: true }
@@ -432,6 +451,18 @@ Dialog {
                         font.bold: row.group
                         elide: Text.ElideRight
                         color: row.hidden ? Theme.onSurfaceVariant : Theme.onSurface
+                    }
+                    ToolbarButton {
+                        objectName: "toolbarTransfer-" + row.key
+                        visible: !editor.catalog && !row.group && row.key !== "navigationPathBar"
+                            && !row.key.startsWith("|") && !row.key.startsWith(":")
+                        enabled: (editor.editingNavigation ? editor.draftLayout :
+                            (editor.draftLayout.navigation || editor.defaultNavigation)).order.length < 96
+                        text: editor.editingNavigation ? qsTr("Move to actions") : qsTr("Move to navigation")
+                        Accessible.name: text + " " + editor.titleFor(row.key)
+                        symbol: editor.editingNavigation ? "arrow_forward" : "arrow_back"
+                        compact: true
+                        onClicked: editor.transfer(row.key)
                     }
                     ToolbarButton {
                         onClicked: editor.move(row.index, row.index - 1)
