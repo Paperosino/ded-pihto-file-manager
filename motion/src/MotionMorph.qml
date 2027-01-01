@@ -11,6 +11,15 @@ Item {
     property list<MotionAnchor> sourceAnchors
     property string sourceGeneration: ""
     property Item targetItem: null
+    // Opt-in scene graph endpoints. Never read pixels back to the CPU.
+    property Item sourceVisual: null
+    property Item targetVisual: null
+    function refreshTarget() {
+        if (expanded && targetTexture.sourceItem) targetTexture.scheduleUpdate();
+    }
+    readonly property bool liveTransfer: presentation === MotionMorph.Proxy && !fading
+        && !!sourceVisual && !!targetVisual && snapshotsAllowed
+    readonly property real blend: Math.max(0, Math.min(1, phase.value))
     property rect sourceRect: Qt.rect(0, 0, 0, 0)
     property rect targetRect: Qt.rect(0, 0, 0, 0)
     property bool expanded: false
@@ -279,6 +288,48 @@ Item {
         opacity: stateData.local ? Math.min(1, phase.value / stateData.fadeStart) : 1
         clip: true
         Accessible.ignored: true
+        // The same nodes own drawing and suppression, including reversals.
+        // Leave no offscreen producers behind after the handoff.
+        ShaderEffectSource {
+            objectName: "motionSourceVisual"
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: parent.width
+            height: sourceItem && sourceItem.width > 0 ? width * sourceItem.height / sourceItem.width : 0
+            anchors.verticalCenter: parent.verticalCenter
+            sourceItem: morph.liveTransfer ? morph.sourceVisual : null
+            hideSource: !!sourceItem
+            visible: !!sourceItem
+            opacity: 1 - Math.min(1, morph.blend * 2)
+            smooth: true
+        }
+        // A popup can leave its window synchronously on close. Release its
+        // scene reference before detachment and retain only the last texture
+        // for the return path. Neither layer samples the proxy itself.
+        Item {
+            id: endpoint
+            width: morph.targetRect.width
+            height: morph.targetRect.height
+            visible: false
+
+        }
+        ShaderEffectSource {
+            id: targetTexture
+            objectName: "motionTargetVisual"
+            // Keep the texture up to date even after the proxy leaves the
+            // scene. An invisible ancestor would freeze the previous file.
+            parent: morph.liveTransfer ? proxy : morph.host?.visualLayer ?? null
+            x: morph.liveTransfer ? 0 : -width - 1
+            width: morph.liveTransfer ? proxy.width : endpoint.width
+            height: endpoint.width > 0 ? width * endpoint.height / endpoint.width : 0
+            sourceItem: morph.targetVisual && morph.snapshotsAllowed && !morph.simpleSurface
+                        && morph.host.policy !== MotionPolicy.Off && (morph.expanded || morph.liveTransfer)
+                        ? (morph.expanded ? morph.targetVisual : endpoint) : null
+            live: morph.expanded
+            hideSource: morph.liveTransfer
+            visible: !!sourceItem
+            opacity: Math.min(1, Math.max(0, 2 * morph.blend - 0.6))
+            smooth: true
+        }
         MotionMorphImage {
             id: raster
             effects: morph.effects

@@ -12,31 +12,47 @@ Dialog {
     required property HM.MotionHost motionStage
     readonly property HM.MotionMorph flight: HM.MotionMorph {
         host: quickView.motionStage
-        motionKey: quickView.entryUri
+        fallback: HM.MotionMorph.Instant
+        // Keep the geometry transaction stable while the preview model changes.
+        // The row and preview content themselves always follow the current URI.
+        motionKey: running && expanded ? quickView.openingUri : quickView.entryUri
         surfaceColor: Theme.surfaceContainerHigh
-        placeholderTextColor: Theme.onSurface
-        placeholderType: quickView.entryName
-        placeholderIcon: MaterialIcon {
-            symbol: quickView.directory ? "folder" : "description"
-            color: Theme.onSurface
-            horizontalAlignment: Text.AlignHCenter
-            verticalAlignment: Text.AlignVCenter
-        }
+        sourceVisual: quickView.flightRow && quickView.flightRow.entryUri === quickView.entryUri
+                      ? quickView.flightRow : null
+        targetVisual: quickView.background?.parent ?? null
+        onRunningChanged: if (!running && !expanded) quickView.flightRow = null
         targetRect: Qt.rect((host.width - quickView.width) / 2, (host.height - quickView.height) / 2,
                             quickView.width, quickView.height)
         cornerProfile: Qt.point(0, Theme.blobLargeRadius)
     }
+    property Item flightRow: null
+    property string openingUri: ""
     function updateFlightSource() {
         const view = sourceView;
         const row = view ? view.currentIndex : -1;
         const item = view && row >= 0 && !view.treeActive && sourceModel.rowUri(row) === entryUri
                 && sourceModel.rowIdentity(row) === previewIdentity ? view.currentItem : null;
-        flight.sourceRect = item && item.visible && item.opacity > 0
+        flightRow = item && item.visible && item.opacity > 0 && item.entryUri === entryUri ? item : null;
+        flight.sourceRect = flightRow
                 ? item.mapToItem(null, Qt.rect(0, 0, item.width, item.height)) : Qt.rect(0, 0, 0, 0);
     }
     popupType: Popup.Item
-    opacity: flight.running && !flight.fading ? 0 : 1
+    Connections {
+        target: quickView.flight.running ? quickView.motionStage : null
+        function onBeforeMotionSample(): void {
+            const row = quickView.flightRow;
+            if (!quickView.flight.running || quickView.flight.fading) return;
+            if (!row || !row.visible || row.entryUri !== quickView.entryUri) {
+                quickView.flight.reset();
+                return;
+            }
+            const rect = row.mapToItem(null, Qt.rect(0, 0, row.width, row.height));
+            if (rect !== quickView.flight.sourceRect)
+                quickView.flight.sourceRect = rect;
+        }
+    }
     onAboutToShow: {
+        openingUri = entryUri;
         updateFlightSource();
         flight.expanded = true;
     }
@@ -116,6 +132,8 @@ Dialog {
         fullPreviewDelay.running || preview.busy || image.status === Image.Loading)
     readonly property bool skipFrame: !directory && (imageFailed || preview.kind === "error" ||
         preview.errorCode.length > 0 || (photosOnly && preview.kind !== "image"))
+    onWaitingForFrameChanged: if (!waitingForFrame) Qt.callLater(flight.refreshTarget)
+    onBodyTextChanged: if (visible) Qt.callLater(flight.refreshTarget)
     onPlayingChanged: {
         scanOffset = 0;
         remainingSlides = playing ? Math.max(0, browseCount - 1) : 0;
@@ -385,6 +403,7 @@ Dialog {
         canvas.reset();
         entryName = name;
         entryUri = uri;
+        if (flight.running && flight.expanded) updateFlightSource();
         directory = isDirectory;
         if (directory) {
             folderPreview = folderFactory.createObject(quickView);

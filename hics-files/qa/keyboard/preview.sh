@@ -45,6 +45,9 @@ elif [[ ${3:-} == folder-motion ]]; then
     options+=(HICS_FM_DISABLE_IO_URING=1 LD_PRELOAD=/work/hold.so:/probe.so QT_FORCE_STDERR_LOGGING=1)
 elif [[ ${3:-} == motion || ${3:-} == menu-motion ]]; then
     probe=qa/keyboard/preview-motion.cpp
+    if [[ $3 == motion && ${HICS_RECORD_MORPH:-0} == 1 ]]; then
+        options+=(HICS_RECORD_MORPH=1 QT_FORCE_STDERR_LOGGING=1)
+    fi
     if [[ $3 == menu-motion ]]; then
         probe=qa/keyboard/menu-motion.cpp
         options+=(QT_FORCE_STDERR_LOGGING=1)

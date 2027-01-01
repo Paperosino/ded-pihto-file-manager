@@ -4,7 +4,11 @@
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QTest>
+#include <QSignalSpy>
 #include <QTimer>
+#include <QElapsedTimer>
+#include <QImage>
+#include <limits>
 
 static void run(QQuickWindow *w, QAbstractItemModel *model) {
   auto *view = w->findChild<QQuickItem *>("folderView");
@@ -25,18 +29,39 @@ static void run(QQuickWindow *w, QAbstractItemModel *model) {
     qFatal("Missing motion proxy");
   auto moving = [&] { return flight->property("running").toBool(); };
   auto rect = [&] { return flight->property("windowRect").toRectF(); };
+  QList<QImage> frames;
+  QElapsedTimer clock;
+  QTimer recorder;
+  recorder.setTimerType(Qt::PreciseTimer);
+  auto capture = [&] {
+    if (frames.size() >= 90) return;
+    auto image = w->grabWindow();
+    if (image.isNull()) qFatal("Missing scene");
+    fprintf(stderr, "sample %lld %lld rect %.1f %.1f %.1f %.1f progress %.3f live %d\n",
+            static_cast<long long>(frames.size()), static_cast<long long>(clock.elapsed()),
+            rect().x(), rect().y(), rect().width(), rect().height(),
+            flight->property("blend").toDouble(), flight->property("liveTransfer").toBool());
+    frames.append(image);
+  };
+  QObject::connect(&recorder, &QTimer::timeout, &recorder, capture);
   auto frame = [&](const char *name) {
     auto pixels = w->grabWindow();
     if (pixels.isNull() || !pixels.save(QString("/work/%1.png").arg(name)))
       qFatal("Failed to capture preview");
     if (!moving())
       return;
+    auto *source = flight->property("sourceVisual").value<QQuickItem *>();
+    auto *target = flight->property("targetVisual").value<QQuickItem *>();
+    if (!source || !target || !flight->property("liveTransfer").toBool() ||
+        source->property("entryUri") != preview->property("entryUri") ||
+        flight->property("showingPlaceholder").toBool())
+      qFatal("Missing live endpoints");
     auto bounds = rect();
     auto color = flight->property("surfaceColor").value<QColor>();
     int matched = 0;
     for (int i = 1; i <= 9; ++i) {
       auto point =
-          QPointF(bounds.x() + bounds.width() * i / 10., bounds.center().y());
+          QPointF(bounds.x() + bounds.width() * i / 10., bounds.y() + 30);
       if (pixels.pixelColor((point * pixels.devicePixelRatio()).toPoint()) ==
           color)
         ++matched;
@@ -61,13 +86,18 @@ static void run(QQuickWindow *w, QAbstractItemModel *model) {
                view->property("currentIndex").toInt() == 0;
       },
       "two files");
+  if (qEnvironmentVariableIsSet("HICS_RECORD_MORPH")) {
+    clock.start();
+    capture();
+    recorder.start(16);
+  }
   key(Qt::Key_Space);
   auto source = flight->property("sourceRect").toRectF();
   auto target = flight->property("targetRect").toRectF();
   qInfo() << "flight" << source << target << uri() << moving()
           << flight->property("fading");
   if (source.isEmpty() || target.isEmpty() || !uri().endsWith("/a.txt") ||
-      !flight->property("showingPlaceholder").toBool())
+      flight->property("showingPlaceholder").toBool())
     qFatal("Missing card");
   expect(
       [&] {
@@ -85,7 +115,10 @@ static void run(QQuickWindow *w, QAbstractItemModel *model) {
   if (!preview->property("opened").toBool() ||
       !preview->property("waitingForFrame").toBool())
     qFatal("Third Space did not start a pending read");
+  const auto beforeChange = rect();
   key(Qt::Key_Right);
+  if (!moving() || qAbs(rect().height() - beforeChange.height()) > 60)
+    qFatal("Interrupted flight snapped to the destination");
   expect(
       [&] {
         return uri().endsWith("/b.txt") && body("Beta") && !moving() &&
@@ -93,14 +126,32 @@ static void run(QQuickWindow *w, QAbstractItemModel *model) {
       },
       "new result after pending read");
   frame("beta");
+  const auto beta = w->grabWindow();
   key(Qt::Key_Left);
   expect([&] { return uri().endsWith("/a.txt") && body("Alpha"); },
          "previous file");
+  QSignalSpy rendered(w, &QQuickWindow::frameSwapped);
+  w->update();
+  expect([&] { return !rendered.isEmpty(); }, "Alpha presented");
+  rendered.clear();
+  w->update();
+  expect([&] { return !rendered.isEmpty(); }, "Alpha texture presented");
+  auto *bg = preview->property("background").value<QQuickItem *>();
+  if (!bg || bg->window() != w || !preview->property("activeFocus").toBool() ||
+      flight->property("liveTransfer").toBool())
+    qFatal("Preview lost its window or did not finish handing off");
+  frame("alpha");
+  const auto alpha = w->grabWindow();
   key(Qt::Key_Escape);
+  const auto returning = w->grabWindow();
+  returning.save("/work/return.png");
+  const auto offset = (rect().center() - target.center()).toPoint();
+  // Compare only pixels distinguishing the two document headings and
+  // bodies. Ignore the rest of the chrome and the shifting dim layer.
   expect(
       [&] {
         return moving() && rect().height() > source.height() + 80 &&
-               rect().height() < target.height() - 2 &&
+               rect().height() < source.height() + 160 &&
                !flight->property("fading").toBool();
       },
       "inbound");
@@ -113,6 +164,34 @@ static void run(QQuickWindow *w, QAbstractItemModel *model) {
                flight->property("sourceVisible").toBool();
       },
       "restored card");
+  auto distance = [&](const QImage &reference, int top, int bottom) {
+    auto best = std::numeric_limits<qint64>::max();
+    const auto origin = target.topLeft().toPoint();
+    for (int dy = -12; dy <= 12; ++dy)
+      for (int dx = -12; dx <= 12; ++dx) {
+        qint64 error = 0;
+        for (int y = top; y < bottom; ++y)
+          for (int x = 20; x < 110; ++x) {
+            const auto pt = origin + QPoint(x, y);
+            if (alpha.pixel(pt) != beta.pixel(pt))
+              error += qAbs(qGray(reference.pixel(pt)) -
+                            qGray(returning.pixel(pt + offset + QPoint(dx, dy))));
+          }
+        best = qMin(best, error);
+      }
+    return best;
+  };
+  if (distance(alpha, 24, 80) >= distance(beta, 24, 80) ||
+      distance(alpha, 105, 145) >= distance(beta, 105, 145))
+    qFatal("Return texture did not follow the latest file");
+  if (recorder.isActive()) {
+    recorder.stop();
+    capture();
+    if (frames.size() < 5) qFatal("Too few frames");
+    for (int i = 0; i < frames.size(); ++i)
+      if (!frames[i].save(QString("/work/frame-%1.png").arg(i, 3, 10, QChar('0'))))
+        qFatal("Failed to save frame");
+  }
   fprintf(stderr,
           "PASS preview motion Space x3 Right pending Left Escape focus\n");
   qApp->quit();
