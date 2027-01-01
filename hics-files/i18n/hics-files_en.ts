@@ -2412,6 +2412,40 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
             <translation>The archive will be rewritten. Selected data: %1. Existing entries are kept.</translation>
         </message>
         <message>
+            <source>File contents are encrypted. File and folder names remain visible. Existing files are kept.</source>
+            <translation>File contents are encrypted. File and folder names remain visible. Existing files are kept.</translation>
+        </message>
+        <message>
+            <source>Counting files and folders…</source>
+            <translation>Counting files and folders…</translation>
+        </message>
+        <message>
+            <source>Cannot prepare the tree. Include at least one file and check access.</source>
+            <translation>Cannot prepare the tree. Include at least one file and check access.</translation>
+        </message>
+        <message>
+            <source>%1 entries · Before compression %2</source>
+            <extracomment>%1 is the total entry count and %2 the input size.</extracomment>
+            <translation>%1 entries · Before compression %2</translation>
+        </message>
+        <message>
+            <source>Less compression</source>
+            <translation>Less compression</translation>
+        </message>
+        <message>
+            <source>Store without compression</source>
+            <translation>Store without compression</translation>
+        </message>
+        <message>
+            <source>Deflate · Level %1</source>
+            <extracomment>%1 is a compression level from 1 to 9.</extracomment>
+            <translation>Deflate · Level %1</translation>
+        </message>
+        <message>
+            <source>More compression</source>
+            <translation>More compression</translation>
+        </message>
+        <message>
             <source>Add file</source>
             <translation>Add file</translation>
         </message>
@@ -2554,10 +2588,6 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
         <message>
             <source>Create ZIP with AES-256</source>
             <translation>Create ZIP with AES-256</translation>
-        </message>
-        <message>
-            <source>Regular files only. File names remain visible. Existing files are kept.</source>
-            <translation>Regular files only. File names remain visible. Existing files are kept.</translation>
         </message>
         <message>
             <source>Repeat password</source>

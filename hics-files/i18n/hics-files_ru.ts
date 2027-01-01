@@ -2425,6 +2425,40 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
             <translation>Архив будет перезаписан. Объём выбранных данных — %1. Существующие записи сохранятся.</translation>
         </message>
         <message>
+            <source>File contents are encrypted. File and folder names remain visible. Existing files are kept.</source>
+            <translation>Содержимое файлов шифруется. Имена файлов и папок остаются видимыми. Существующие файлы сохраняются.</translation>
+        </message>
+        <message>
+            <source>Counting files and folders…</source>
+            <translation>Подсчёт файлов и папок…</translation>
+        </message>
+        <message>
+            <source>Cannot prepare the tree. Include at least one file and check access.</source>
+            <translation>Не удалось подготовить дерево. Выберите хотя бы один файл и проверьте доступ.</translation>
+        </message>
+        <message>
+            <source>%1 entries · Before compression %2</source>
+            <extracomment>%1 is the total entry count and %2 the input size.</extracomment>
+            <translation>Объектов: %1 · До сжатия %2</translation>
+        </message>
+        <message>
+            <source>Less compression</source>
+            <translation>Уменьшить сжатие</translation>
+        </message>
+        <message>
+            <source>Store without compression</source>
+            <translation>Без сжатия</translation>
+        </message>
+        <message>
+            <source>Deflate · Level %1</source>
+            <extracomment>%1 is a compression level from 1 to 9.</extracomment>
+            <translation>Deflate · Уровень %1</translation>
+        </message>
+        <message>
+            <source>More compression</source>
+            <translation>Увеличить сжатие</translation>
+        </message>
+        <message>
             <source>Add file</source>
             <translation>Добавить файл</translation>
         </message>
@@ -2567,10 +2601,6 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
         <message>
             <source>Create ZIP with AES-256</source>
             <translation>Создать ZIP с AES-256</translation>
-        </message>
-        <message>
-            <source>Regular files only. File names remain visible. Existing files are kept.</source>
-            <translation>Только обычные файлы. Имена остаются видимыми. Существующие файлы не заменяются.</translation>
         </message>
         <message>
             <source>Repeat password</source>

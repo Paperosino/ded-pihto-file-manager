@@ -509,12 +509,26 @@ impl qobject::FolderModel {
     pub fn create_collection_tar(self: Pin<&mut Self>, snapshot: &QString) -> bool {
         self.create_archive(snapshot, None, None, true)
     }
-    pub fn create_aes_zip(self: Pin<&mut Self>, snapshot: &QString, password: &QString) -> bool {
+    pub fn create_aes_zip(
+        mut self: Pin<&mut Self>,
+        snapshot: &QString,
+        password: &QString,
+        level: i32,
+    ) -> bool {
         let secret = zeroize::Zeroizing::new(password.to_string());
         if secret.is_empty() || secret.len() > 64 * 1024 {
             return false;
         }
-        self.create_archive(snapshot, Some(secret), None, false)
+        let Ok(level @ 0..=9) = u8::try_from(level) else { return false };
+        let Some((approved, tree)) =
+            self.as_mut().rust_mut().aes_preview.as_mut().and_then(|preview| preview.tree.take())
+        else {
+            return false;
+        };
+        if approved != snapshot.to_string() {
+            return false;
+        }
+        self.create_archive(snapshot, Some((secret, tree, level)), None, false)
     }
     // Resolve the target from raw local paths, never from translated display names.
     pub fn archive_add_target(&self, snapshot: &QString) -> i32 {
@@ -567,7 +581,7 @@ impl qobject::FolderModel {
     fn create_archive(
         mut self: Pin<&mut Self>,
         snapshot: &QString,
-        secret: Option<zeroize::Zeroizing<String>>,
+        secret: Option<(zeroize::Zeroizing<String>, hics_fm_backend_archive::edit::AesPlan, u8)>,
         add_target: Option<usize>,
         collection: bool,
     ) -> bool {
@@ -607,14 +621,12 @@ impl qobject::FolderModel {
         runtime.spawn(async move {
             let status = tokio::task::spawn_blocking(move || {
                 let path = std::path::Path::new(&target);
-                let result = match secret.as_deref() {
+                let result = match secret.as_ref() {
                     None if collection => hics_fm_backend_archive::edit::create_collection_tar(
                         path, &sources, &expected, &ctx,
                     ),
                     None if add_target.is_some() => add_selected(path, &sources, &expected, &ctx),
-                    Some(password) => hics_fm_backend_archive::edit::create_aes_zip(
-                        path, &sources, &expected, password, &ctx,
-                    ),
+                    Some((password, tree, level)) => tree.create(path, password, *level, &ctx),
                     None => {
                         hics_fm_backend_archive::edit::create_tar(path, &sources, &expected, &ctx)
                     },

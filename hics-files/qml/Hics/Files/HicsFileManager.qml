@@ -5008,6 +5008,13 @@ ApplicationWindow {
         property bool adding: false
         property bool fromCollection: false
         property string estimate: ""
+        property bool encrypted: false
+        property int compression: 6
+        readonly property string summary: encrypted && owner ? owner.aesSummary : ""
+        readonly property bool validSecret: !encrypted || (summary.includes(":") && aesPassword.length > 0 && aesPassword.text
+                                                           === aesConfirm.text &&
+                                                           !aesPassword.blocked &&
+                                                           !aesConfirm.blocked)
         function dismissNotice() {
             notice = "";
             if (window.completionTarget?.tar) {
@@ -5015,11 +5022,6 @@ ApplicationWindow {
                 desktopProgress.invalidateCompletion();
             }
         }
-        property bool encrypted: false
-        readonly property bool validSecret: !encrypted || (aesPassword.length > 0 && aesPassword.text
-                                                           === aesConfirm.text &&
-                                                           !aesPassword.blocked &&
-                                                           !aesConfirm.blocked)
         function prepare(useAes = false, add = false, collected = "") {
             if (running || !window.folder)
                 return;
@@ -5039,6 +5041,9 @@ ApplicationWindow {
             owner = window.folder;
             sources = snapshot;
             encrypted = useAes;
+            compression = 6;
+            if (encrypted)
+                owner.previewAes(snapshot);
             adding = add;
             fromCollection = !!collected;
             estimate = add ? Format.dataSizeText(window.activeFileView.selectionSizeBytes || "0") :
@@ -5064,7 +5069,7 @@ ApplicationWindow {
                 accept();
                 return;
             }
-            running = !!owner && (encrypted ? owner.createAesZip(sources, aesPassword.text) :
+            running = !!owner && (encrypted ? owner.createAesZip(sources, aesPassword.text, compression) :
                                               fromCollection ? owner.createCollectionTar(sources) : owner.createTar(sources));
             notice = running ? (encrypted ? qsTr("Creating encrypted ZIP…") : qsTr(
                                                 "Creating TAR…")) : qsTr(
@@ -5072,6 +5077,8 @@ ApplicationWindow {
             accept();
         }
         onAboutToHide: {
+            if (encrypted && owner)
+                owner.previewAes("");
             aesPassword.resetSecret();
             aesConfirm.resetSecret();
         }
@@ -5113,7 +5120,7 @@ ApplicationWindow {
                 text: tarDialog.adding ? qsTr(
                                              "The archive will be rewritten. Selected data: %1. Existing entries are kept.").arg(
                                              tarDialog.estimate) : tarDialog.encrypted ? qsTr(
-                                                                                             "Regular files only. File names remain visible. Existing files are kept.") :
+                                                                                             "File contents are encrypted. File and folder names remain visible. Existing files are kept.") :
                                                                                          qsTr("Regular files and empty folders only. Existing files are kept.")
                 wrapMode: Text.Wrap
                 color: Theme.onSurfaceVariant
@@ -5122,6 +5129,48 @@ ApplicationWindow {
                 id: zipReview
                 Layout.fillWidth: true
                 visible: tarDialog.checkZip
+            }
+            Label {
+                objectName: "aesEstimate"
+                Layout.fillWidth: true
+                visible: tarDialog.encrypted
+                wrapMode: Text.Wrap
+                color: tarDialog.summary === "error" ? Theme.error : Theme.onSurfaceVariant
+                text: !tarDialog.summary ? qsTr("Counting files and folders…") :
+                      tarDialog.summary === "error" ? qsTr("Cannot prepare the tree. Include at least one file and check access.") :
+                      //: %1 is the total entry count and %2 the input size.
+                      qsTr("%1 entries · Before compression %2").arg(tarDialog.summary.split(":")[0]).arg(
+                          Format.dataSizeText(tarDialog.summary.split(":")[1]))
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                visible: tarDialog.encrypted
+                ToolbarButton {
+                    onClicked: --tarDialog.compression
+                    objectName: "aesLower"
+                    enabled: tarDialog.compression > 0
+                    symbol: "remove"
+                    compact: true
+                    text: qsTr("Less compression")
+                }
+                Label {
+                    objectName: "aesLevel"
+                    Layout.fillWidth: true
+                    color: Theme.onSurface
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.Wrap
+                    text: !tarDialog.compression ? qsTr("Store without compression") :
+                          //: %1 is a compression level from 1 to 9.
+                          qsTr("Deflate · Level %1").arg(tarDialog.compression)
+                }
+                ToolbarButton {
+                    onClicked: ++tarDialog.compression
+                    objectName: "aesHigher"
+                    enabled: tarDialog.compression < 9
+                    symbol: "add"
+                    compact: true
+                    text: qsTr("More compression")
+                }
             }
             ArchiveSecret {
                 id: aesPassword

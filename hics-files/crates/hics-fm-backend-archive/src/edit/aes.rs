@@ -1,7 +1,9 @@
 //! WinZip AE-2 creation, with encryption and authentication delegated to zip.
+mod tree;
 use super::*;
 use hics_fm_vfs::LocalIdentity;
 use std::{os::unix::fs::FileExt, path::PathBuf};
+pub use tree::AesPlan;
 
 /// Create an AES-256 ZIP from selected regular files. Member names remain public.
 pub fn create_aes_zip(
@@ -20,68 +22,64 @@ pub fn create_aes_zip(
     {
         return Err("invalid encrypted ZIP request".into());
     }
-    guarded(target, Edit::Create(sources), ctx, Some(identities), Some(password), protection)
+    AesPlan::scan(sources, identities, ctx)?.create(target, password, 0, ctx)
 }
 
 pub(super) fn write(
     file: &mut File,
-    edit: &Edit<'_>,
-    identities: &[LocalIdentity],
+    tree: &AesPlan,
     password: &str,
+    level: u8,
     ctx: &OpContext,
 ) -> Result<()> {
-    let output = Checked(&mut *file, ctx);
-    let mut out = ZipWriter::new(io::BufWriter::with_capacity(crate::DEFAULT_CHUNK, output));
-    let mut names = BTreeSet::new();
-    let mut budget = crate::MAX_STREAM_MEMBER_BYTES;
-    for (i, path) in additions(edit).enumerate() {
+    let mut store = BTreeSet::new();
+    for attempt in 0..2 {
+        file.rewind()?;
+        file.set_len(0)?;
+        let output = Checked(&mut *file, ctx);
+        let mut out = ZipWriter::new(io::BufWriter::with_capacity(crate::DEFAULT_CHUNK, output));
+        tree.write_entries(&mut out, password, level, &store, ctx)?;
+        out.finish()?.flush()?;
         ctx.check()?;
-        let name = add_name(path)?;
-        reserve(&mut names, name)?;
-        let mut src = Source::new(path, ctx)?;
-        if !src.initial.is_file() {
-            return Err("regular file required for encrypted ZIP".into());
+        file.rewind()?;
+        let mut archive = zip::ZipArchive::new(io::BufReader::new(&*file))?;
+        if archive.len() != tree.count() {
+            return Err("encrypted ZIP member count mismatch".into());
         }
-        verify_identity(
-            src.file.get_ref(),
-            &src.initial,
-            identities.get(i).ok_or("missing source identity")?,
-        )?;
-        let size = src.initial.len();
-        budget = budget.checked_sub(size).ok_or("encrypted ZIP snapshot exceeds budget")?;
-        // Stored keeps every file within the reader's expansion ratio limit.
-        // Include the salt, password verifier and authentication code in ZIP64 sizing.
-        let options = SimpleFileOptions::default()
-            .compression_method(zip::CompressionMethod::Stored)
-            .large_file(size + 28 >= u64::from(u32::MAX))
-            .with_aes_encryption(zip::AesMode::Aes256, password);
-        out.start_file(name, options)?;
-        io::copy(&mut src, &mut out)?;
-        src.verify()?;
-    }
-    out.finish()?.flush()?;
-    ctx.check()?;
-    file.rewind()?;
-    let mut archive = zip::ZipArchive::new(io::BufReader::new(&*file))?;
-    if archive.len() != identities.len() {
-        return Err("encrypted ZIP member count mismatch".into());
-    }
-    for i in 0..archive.len() {
-        ctx.check()?;
-        let item = archive.by_index_raw(i)?;
-        if item.compressed_size() != item.size().checked_add(28).ok_or("ZIP size overflow")? {
-            return Err("incorrect AES-256 payload length".into());
+        let mut retry = false;
+        for i in 0..archive.len() {
+            ctx.check()?;
+            let item = archive.by_index_raw(i)?;
+            if item.is_dir() {
+                continue;
+            }
+            let stored = item.compression() == zip::CompressionMethod::Stored;
+            let size = item.compressed_size().checked_sub(28).ok_or("short AES payload")?;
+            if stored && size != item.size() {
+                return Err("incorrect AES-256 payload length".into());
+            }
+            // A highly compressible member must still pass the ordinary reader's ratio gate.
+            if !stored && item.size() > 0 && item.size() >= size.saturating_mul(100) {
+                store.insert(i);
+                retry = true;
+            }
+            normalize(file, item.header_start(), false, stored)?;
+            normalize(file, item.central_header_start(), true, stored)?;
         }
-        normalize(file, item.header_start(), false)?;
-        normalize(file, item.central_header_start(), true)?;
+        if !retry {
+            return tree.verify(ctx);
+        }
+        if attempt != 0 {
+            return Err("excessive expansion ratio".into());
+        }
     }
-    Ok(())
+    Err("encrypted ZIP not completed".into())
 }
 
 // zip 9 chooses AE-1 from 20 bytes onward. AE-2 uses the same authenticated
 // payload but suppresses the plaintext CRC in BOTH headers. Refuse an unfamiliar
 // writer layout instead of publishing mixed metadata or touching member data.
-fn normalize(file: &File, offset: u64, central: bool) -> Result<()> {
+fn normalize(file: &File, offset: u64, central: bool, stored: bool) -> Result<()> {
     use index::word;
     let (signature, fixed, flags) =
         if central { (b"PK\x01\x02", 46, 8) } else { (b"PK\x03\x04", 30, 6) };
@@ -107,7 +105,7 @@ fn normalize(file: &File, offset: u64, central: bool) -> Result<()> {
         if kind == 0x9901 {
             if version.is_some()
                 || !matches!(word(field, 0)?, 1 | 2)
-                || field.get(2..) != Some(b"AE\x03\0\0".as_slice())
+                || field.get(2..) != Some([b'A', b'E', 3, if stored { 0 } else { 8 }, 0].as_slice())
             {
                 return Err("unexpected AES metadata".into());
             }
@@ -126,7 +124,7 @@ mod tests {
     use hics_fm_core::DirGeneration;
     use std::fs as disk;
 
-    fn identity(path: &Path) -> Result<LocalIdentity> {
+    pub(super) fn identity(path: &Path) -> Result<LocalIdentity> {
         let m = disk::metadata(path)?;
         Ok(LocalIdentity {
             device_major: fs::major(m.dev()),

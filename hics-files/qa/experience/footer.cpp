@@ -76,6 +76,7 @@ static void probe(QQuickWindow *w, QQmlEngine *) {
 #include "project-files.inc"
 #include "archive-work.inc"
 #include "batch-extract.inc"
+#include "aes-tree.inc"
 #include "settings-transfer.inc"
 #include "settings-center.inc"
 #include "sort-keys.inc"

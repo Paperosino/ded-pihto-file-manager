@@ -132,6 +132,7 @@ pub(crate) mod qobject {
         /// Available bytes on the current volume as a decimal u128 string; empty when the
         /// backend cannot report it (REQ-VIEW-114: shown only when available).
         #[qproperty(i32, archive_encoding, cxx_name = "archiveEncoding")]
+        #[qproperty(QString, aes_summary, cxx_name = "aesSummary")]
         #[qproperty(bool, fuse_unavailable, cxx_name = "fuseUnavailable")]
         #[qproperty(bool, archive_ambiguous, cxx_name = "archiveAmbiguous")]
         #[qproperty(bool, archive_truncated, cxx_name = "archiveTruncated")]
@@ -215,11 +216,15 @@ pub(crate) mod qobject {
         #[cxx_name = "createFromTemplate"]
         fn create_from_template(self: Pin<&mut FolderModel>, key: &QString, name: &QString);
         #[qinvokable]
+        #[cxx_name = "previewAes"]
+        fn preview_aes(self: Pin<&mut FolderModel>, snapshot: &QString);
+        #[qinvokable]
         #[cxx_name = "createAesZip"]
         fn create_aes_zip(
             self: Pin<&mut FolderModel>,
             snapshot: &QString,
             password: &QString,
+            level: i32,
         ) -> bool;
         #[qinvokable]
         #[cxx_name = "createCollectionTar"]
@@ -1194,6 +1199,8 @@ pub struct FolderModelRust {
     selected_size_bytes: QString,
     tree_selected_size_bytes: QString,
     archive_encoding: i32,
+    aes_summary: QString,
+    aes_preview: Option<aes_preview::Preview>,
     fuse_unavailable: bool,
     archive_ambiguous: bool,
     archive_truncated: bool,
@@ -1294,6 +1301,7 @@ fn describe_move_error(error: &VfsError) -> QString {
         other => describe_trash_error(other),
     }
 }
+mod aes_preview;
 mod batch_extract;
 mod extraction;
 

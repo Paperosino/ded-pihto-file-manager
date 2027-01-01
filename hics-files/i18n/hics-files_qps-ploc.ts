@@ -2425,6 +2425,40 @@ Méŕĝé ĉómƀíńéš áĺĺ ƒóĺđéŕ ṕáíŕš áńđ áđđš óńĺ
             <translation>Ĥíĉš Fíĺéš: Ţĥé áŕĉĥíṽé ŵíĺĺ ƀé ŕéŵŕíţţéń. Šéĺéĉţéđ đáţá: %1. Éẋíšţíńĝ éńţŕíéš áŕé ķéṕţ.··························</translation>
         </message>
         <message>
+            <source>File contents are encrypted. File and folder names remain visible. Existing files are kept.</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒíĺé ĉóńţéńţš áŕé éńĉŕýṕţéđ. Ƒíĺé áńđ ƒóĺđéŕ ńáméš ŕémáíń ṽíšíƀĺé. Éẋíšţíńĝ ƒíĺéš áŕé ķéṕţ.·······························</translation>
+        </message>
+        <message>
+            <source>Counting files and folders…</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóúńţíńĝ ƒíĺéš áńđ ƒóĺđéŕš…·········</translation>
+        </message>
+        <message>
+            <source>Cannot prepare the tree. Include at least one file and check access.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉáńńóţ ṕŕéṕáŕé ţĥé ţŕéé. Íńĉĺúđé áţ ĺéášţ óńé ƒíĺé áńđ ĉĥéĉķ áĉĉéšš.·······················</translation>
+        </message>
+        <message>
+            <source>%1 entries · Before compression %2</source>
+            <extracomment>%1 is the total entry count and %2 the input size.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: %1 éńţŕíéš · Ɓéƒóŕé ĉómṕŕéššíóń %2···········</translation>
+        </message>
+        <message>
+            <source>Less compression</source>
+            <translation>Ĥíĉš Fíĺéš: Ĺéšš ĉómṕŕéššíóń·····</translation>
+        </message>
+        <message>
+            <source>Store without compression</source>
+            <translation>Ĥíĉš Fíĺéš: Šţóŕé ŵíţĥóúţ ĉómṕŕéššíóń········</translation>
+        </message>
+        <message>
+            <source>Deflate · Level %1</source>
+            <extracomment>%1 is a compression level from 1 to 9.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Đéƒĺáţé · Ĺéṽéĺ %1······</translation>
+        </message>
+        <message>
+            <source>More compression</source>
+            <translation>Ĥíĉš Fíĺéš: Móŕé ĉómṕŕéššíóń·····</translation>
+        </message>
+        <message>
             <source>Add file</source>
             <translation>Ĥíĉš Fíĺéš: Áđđ ƒíĺé··</translation>
         </message>
@@ -2567,10 +2601,6 @@ Méŕĝé ĉómƀíńéš áĺĺ ƒóĺđéŕ ṕáíŕš áńđ áđđš óńĺ
         <message>
             <source>Create ZIP with AES-256</source>
             <translation>Ĥíĉš Fíĺéš: Ĉŕéáţé ŽÍṔ ŵíţĥ ÁÉŠ-256········</translation>
-        </message>
-        <message>
-            <source>Regular files only. File names remain visible. Existing files are kept.</source>
-            <translation>Ĥíĉš Fíĺéš: Ŕéĝúĺáŕ ƒíĺéš óńĺý. Ƒíĺé ńáméš ŕémáíń ṽíšíƀĺé. Éẋíšţíńĝ ƒíĺéš áŕé ķéṕţ.························</translation>
         </message>
         <message>
             <source>Repeat password</source>

@@ -7,7 +7,7 @@ pub mod external;
 mod parallel;
 use crate::Result;
 use crate::{index, stamp, tar_index};
-pub use aes::create_aes_zip;
+pub use aes::{AesPlan, create_aes_zip};
 use hics_fm_vfs::OpContext;
 use rustix::fs::{self, AtFlags, Mode, OFlags, RenameFlags, ResolveFlags};
 use std::{
@@ -347,7 +347,7 @@ fn guarded(
     edit: Edit<'_>,
     ctx: &OpContext,
     expected: Option<&[hics_fm_vfs::LocalIdentity]>,
-    password: Option<&str>,
+    password: Option<(&str, &AesPlan, u8)>,
     check: impl FnMut(&File, &hics_fm_core::Uri) -> Result<()>,
 ) -> Result<()> {
     publish_archive(target, edit, ctx, expected, password, check, false)
@@ -358,7 +358,7 @@ fn publish_archive(
     edit: Edit<'_>,
     ctx: &OpContext,
     expected: Option<&[hics_fm_vfs::LocalIdentity]>,
-    password: Option<&str>,
+    password: Option<(&str, &AesPlan, u8)>,
     mut check: impl FnMut(&File, &hics_fm_core::Uri) -> Result<()>,
     numbered: bool,
 ) -> Result<()> {
@@ -426,8 +426,8 @@ fn publish_archive(
         }
     }
     let previous = old.as_mut().map(|(f, _)| f);
-    if let Some(password) = password {
-        aes::write(&mut file, &edit, expected.ok_or("missing source identities")?, password, ctx)?;
+    if let Some((password, tree, level)) = password {
+        aes::write(&mut file, tree, password, level, ctx)?;
     } else if zip {
         zip_edit(Checked(&mut file, ctx), previous, &edit, ctx)?;
     } else {
