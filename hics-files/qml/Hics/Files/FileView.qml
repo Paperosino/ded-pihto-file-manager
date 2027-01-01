@@ -704,7 +704,7 @@ FocusScope {
     readonly property real cellWidth: compactGrid ? Math.max(1, Math.min(width, Theme.scaled(238))) :
                                                    Math.floor(width / columns)
     readonly property real cellHeight: compactGrid ? Math.max(Theme.touchRowMinimum + 2,
-        Theme.scaled(32), Theme.fontBodyLarge + Theme.scaled(14), iconSize + 4) : iconSize + Math.max(72, Theme.scaled(72))
+        Theme.scaled(32), Theme.fontBodyLarge + Theme.scaled(14), iconSize + 4) : iconSize + Math.max(72, Theme.scaled(72)) + Theme.fontBodyLarge + Theme.spaceXS
     readonly property int pageStep: compactGrid ? compactRowsPerColumn * Math.max(1, Math.floor(width / cellWidth)) :
                                     Math.max(1, Math.floor((loader.item ? loader.item.height : height)
                                                            / (icons ? cellHeight : rowHeight + 2)))

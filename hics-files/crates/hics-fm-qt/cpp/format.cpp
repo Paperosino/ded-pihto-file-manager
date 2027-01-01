@@ -1,3 +1,4 @@
+#include <QAbstractItemModel>
 #include <QKeySequence>
 #include "format.h"
 #include "filename_clipboard_reader.h"
@@ -400,6 +401,67 @@ QString FormatHelper::elideToWidth(const QString& text, QVariantList prefixWidth
     // taken from the same UTF-8 bytes to keep the boundary exact.
     const QByteArray utf8 = text.toUtf8();
     return QString::fromUtf8(utf8.constData(), cut) + QStringLiteral("\u2026");
+}
+
+// Limit name comparisons to the local model neighbourhood. Never look up
+// paths or modify the display role used for accessibility and file operations.
+QString FormatHelper::gridCaption(const QString& name, const QFont& font, qreal width,
+                                  QObject* model, int row, int count) const
+{
+    if (!(width > 0)) return {};
+    const QFontMetricsF metrics(font);
+    const auto fits = [&](const QString& text) { return metrics.horizontalAdvance(text) <= width - 1; };
+    if (fits(name)) return name;
+    const auto bodyOf = [](const QString& text) {
+        return text.startsWith(QChar(0x2068)) && text.endsWith(QChar(0x2069))
+            ? text.mid(1, text.size()-2) : text;
+    };
+    const auto body = bodyOf(name);
+    const auto lines = [&](QString first, QString last) {
+        if (body != name) {
+            first = QChar(0x2068) + first + QChar(0x2069);
+            last = QChar(0x2068) + last + QChar(0x2069);
+        }
+        return first + QChar(u'\n') + last;
+    };
+    QTextBoundaryFinder finder(QTextBoundaryFinder::Grapheme, body);
+    QList<qsizetype> cuts{0};
+    while (finder.toNextBoundary() >= 0) cuts.append(finder.position());
+    qsizetype split = 0;
+    while (split+1 < cuts.size() && fits(body.left(cuts[split+1]))) ++split;
+    if (!split) return elideName(name, font, width);
+    if (fits(body.mid(cuts[split]))) return lines(body.left(cuts[split]), body.mid(cuts[split]));
+
+    auto dot = body.lastIndexOf(u'.');
+    if (dot > 4 && body.mid(dot-4, 4).compare(QStringLiteral(".tar"), Qt::CaseInsensitive) == 0)
+        dot -= 4;
+    if (dot <= 0 || !cuts.contains(dot) || !fits(QStringLiteral("…") + body.mid(dot)))
+        dot = body.size();
+    const auto suffix = body.mid(dot);
+    qsizetype common = 0;
+    if (auto* list = qobject_cast<QAbstractItemModel*>(model)) {
+        for (int i = qMax(0, row-4); i < qMin(count, row+5); ++i) {
+            if (i == row) continue;
+            const auto other = bodyOf(list->index(i, 0).data(Qt::DisplayRole).toString());
+            qsizetype n = 0;
+            while (n < dot && n < other.size() && other[n] == body[n]) ++n;
+            if (n < dot) common = qMax(common, n);
+        }
+    }
+    const auto end = cuts.indexOf(dot);
+    if (end <= 0) return elideName(name, font, width);
+    qsizetype first = end - 1;
+    if (common >= cuts[split])
+        while (first && cuts[first] > common) --first;
+    qsizetype last = first + 1;
+    const auto fragment = [&](qsizetype a, qsizetype b) {
+        return QStringLiteral("…") + body.mid(cuts[a], cuts[b]-cuts[a])
+            + (b < end ? QStringLiteral("…") : QString()) + suffix;
+    };
+    if (!fits(fragment(first,last))) return lines(body.left(cuts[split]), elideName(body.mid(cuts[split]), font, width));
+    while (first > 0 && fits(fragment(first-1,last))) --first;
+    while (last < end && fits(fragment(first,last+1))) ++last;
+    return lines(body.left(qMin(cuts[split], cuts[first])), fragment(first,last));
 }
 
 QString FormatHelper::elideName(const QString& name, const QFont& font, qreal width) const

@@ -104,6 +104,7 @@ public:
                                      qreal availableWidth) const;
 
     /// Fit the full shaped caption, preserving grapheme boundaries and the suffix.
+    Q_INVOKABLE QString gridCaption(const QString& name, const QFont& font, qreal width, QObject* model, int row, int count) const;
     Q_INVOKABLE QString elideName(const QString& name, const QFont& font, qreal availableWidth) const;
 
     /// Shared lazy clock: one 30-second single-shot while views consume it.

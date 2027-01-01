@@ -61,6 +61,7 @@ static void probe(QQuickWindow *w, QQmlEngine *) {
     frame();
     check(label->property("contentHeight").toDouble() > 17, "large text");
   }
+#include "ux-grid.inc"
 #include "pair-navigation.inc"
 #include "name-review.inc"
 #include "action-builder.inc"
