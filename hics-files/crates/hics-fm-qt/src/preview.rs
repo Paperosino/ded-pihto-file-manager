@@ -938,3 +938,41 @@ fn base64(bytes: &[u8]) -> String {
 #[cfg(test)]
 #[path = "preview_tests.rs"]
 mod tests;
+
+pub(crate) fn render_images(
+    frames: Vec<u8>,
+    cancel: CancellationToken,
+    deadline: Instant,
+    format: &str,
+    degrees: i32,
+    edge: i32,
+) -> Result<Vec<u8>, &'static str> {
+    if !bwrap_available(&cancel, deadline)? {
+        return Err("sandbox_unavailable");
+    }
+    let input = hics_fm_backend_local::sealed::sealed_input(&frames).map_err(|_| "read_failed")?;
+    drop(frames);
+    let reply = run_helper_observed(
+        &input,
+        &helper_path()?,
+        &cancel,
+        deadline,
+        true,
+        &["--image-action", format, &degrees.to_string(), &edge.to_string()],
+        |_| {},
+    )?;
+    let ("bwrap+seccomp+landlock", body) = isolation_header(&reply)? else {
+        return Err("sandbox_failed");
+    };
+    let data = body.strip_prefix(b"A\n").ok_or("invalid_image")?;
+    let magic: &[u8] = match format {
+        "pdf" => b"%PDF-",
+        "png" => b"\x89PNG\r\n\x1a\n",
+        "jpeg" => b"\xff\xd8\xff",
+        _ => return Err("unsupported"),
+    };
+    if !data.starts_with(magic) {
+        return Err("invalid_reply");
+    }
+    Ok(data.to_vec())
+}

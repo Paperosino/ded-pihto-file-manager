@@ -1,0 +1,81 @@
+if (qgetenv("FOOTER_MODE").startsWith("image")) {
+  const bool pdf = qgetenv("FOOTER_MODE") == "images";
+  auto *dialog = w->findChild<QObject *>("imageActionDialog");
+  auto *registry = w->findChild<QObject *>("actionRegistry");
+  auto *folder = w->findChild<QObject *>("folderModel");
+  auto require = [&](bool ok, const char *why) {
+    if (!ok) {
+      fprintf(stderr, "error=%s\n", qPrintable(folder->property("creationError").toString()));
+      w->grabWindow().save("/work/failure.png");
+    }
+    check(ok, why);
+  };
+  const int expected = pdf ? 2 : 1;
+  require(QTest::qWaitFor([&] { return folder->property("count").toInt() == expected &&
+      !folder->property("busy").toBool() && w->isActive(); }), "folder ready");
+  QTest::keyClick(w, Qt::Key_A, Qt::ControlModifier);
+  require(QTest::qWaitFor([&] { return folder->property("selectedCount").toInt() == expected; }), "select images");
+  frame();
+  QVariant ok;
+  require(dialog && registry && QMetaObject::invokeMethod(registry, "dispatch",
+      Q_RETURN_ARG(QVariant, ok), Q_ARG(QVariant, QVariant("imageActions"))) && ok.toBool(),
+      "image actions dispatch");
+  auto *save = item("imageActionSave");
+  auto *name = item("imageActionName");
+  require(QTest::qWaitFor([&] { return dialog->property("opened").toBool() && save->isEnabled(); }),
+          "image dialog");
+  frame();
+  require(item("imagePages")->property("count").toInt() == (pdf ? 2 : 1), "source count");
+  if (pdf) {
+    auto *page = item("imagePages")->property("currentItem").value<QQuickItem *>();
+    auto *down = page ? page->findChild<QQuickItem *>("moveImageDown0") : nullptr;
+    require(down && down->isEnabled(), "page move button");
+    click(down);
+  } else {
+    click(item("imageRotate"));
+    for (int i = 0; i < 6; ++i) click(item("imageResize"));
+  }
+  name->setProperty("text", "result");
+  frame();
+  w->grabWindow().save("/work/image.png");
+  auto done = [&] { return !folder->property("creatingDirectory").toBool(); };
+  const QString path = pdf ? "/work/home/result.pdf" : "/work/home/result.png";
+  auto press = [&](QQuickItem *button) {
+    QTest::mouseClick(w, Qt::LeftButton, Qt::NoModifier, rect(button).center().toPoint());
+  };
+  press(save);
+  require(!done(), "started");
+  press(item("imageActionCancel"));
+  require(QTest::qWaitFor(done, 10000) && !QFile::exists(path), "cancel before publication");
+  if (!dialog->property("visible").toBool()) {
+    require(QMetaObject::invokeMethod(registry, "dispatch", Q_RETURN_ARG(QVariant, ok),
+              Q_ARG(QVariant, QVariant("imageActions"))) && ok.toBool(), "reopen");
+    frame();
+    name->setProperty("text", "result");
+    if (pdf) {
+      auto *page = item("imagePages")->property("currentItem").value<QQuickItem *>();
+      click(page->findChild<QQuickItem *>("moveImageDown0"));
+    } else {
+      click(item("imageRotate"));
+      for (int i = 0; i < 6; ++i) click(item("imageResize"));
+    }
+  }
+  QFile file(path);
+  require(file.open(QIODevice::NewOnly | QIODevice::WriteOnly) && file.write("keep") == 4, "fixture");
+  file.close();
+  frame();
+  click(save);
+  require(QTest::qWaitFor(done, 10000) && dialog->property("visible").toBool() &&
+          !folder->property("creationError").toString().isEmpty() &&
+          file.open(QIODevice::ReadOnly) && file.readAll() == "keep", "collision");
+  file.close();
+  require(file.remove(), "remove collision fixture");
+  frame();
+  click(save);
+  require(QTest::qWaitFor([&] { return done() && !dialog->property("visible").toBool(); }, 12000)
+          && file.size() > 128, "save image");
+  if (!pdf) require(QImage(path).size() == QSize(160, 320), "rotation and resize");
+  fprintf(stderr,"PASS footer images cancel collision export\n");
+  qApp->quit();
+  return;
+}

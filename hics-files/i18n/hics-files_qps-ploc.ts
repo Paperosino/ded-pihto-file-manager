@@ -3116,6 +3116,10 @@ Méŕĝé ĉómƀíńéš áĺĺ ƒóĺđéŕ ṕáíŕš áńđ áđđš óńĺ
             <translation>Ĥíĉš Fíĺéš: Ŕéĝéńéŕáţé ṽíšíƀĺé ţĥúmƀńáíĺš··········</translation>
         </message>
         <message>
+            <source>Image actions…</source>
+            <translation>Ĥíĉš Fíĺéš: Ímáĝé áĉţíóńš…····</translation>
+        </message>
+        <message>
             <source>Save clipboard as file…</source>
             <translation>Ĥíĉš Fíĺéš: Šáṽé ĉĺíṕƀóáŕđ áš ƒíĺé…········</translation>
         </message>
@@ -11240,6 +11244,68 @@ Changed: %2. Errors: %3.</source>
         <message>
             <source>Read again</source>
             <translation>Ĥíĉš Fíĺéš: Ŕéáđ áĝáíń···</translation>
+        </message>
+        <message>
+            <source>Save</source>
+            <translation>Ĥíĉš Fíĺéš: Šáṽé·</translation>
+        </message>
+    </context>
+    <context>
+        <name>ImageActionDialog</name>
+        <message>
+            <source>Image copy</source>
+            <translation>Ĥíĉš Fíĺéš: Ímáĝé ĉóṕý···</translation>
+        </message>
+        <message>
+            <source>Image actions</source>
+            <translation>Ĥíĉš Fíĺéš: Ímáĝé áĉţíóńš····</translation>
+        </message>
+        <message>
+            <source>Originals stay unchanged. PDF pages follow the order below.</source>
+            <translation>Ĥíĉš Fíĺéš: Óŕíĝíńáĺš šţáý úńĉĥáńĝéđ. ṔĐƑ ṕáĝéš ƒóĺĺóŵ ţĥé óŕđéŕ ƀéĺóŵ.····················</translation>
+        </message>
+        <message>
+            <source>Select 1–64 local PNG or JPEG files.</source>
+            <translation>Ĥíĉš Fíĺéš: Šéĺéĉţ 1–64 ĺóĉáĺ ṔŃĜ óŕ ĴṔÉĜ ƒíĺéš.············</translation>
+        </message>
+        <message>
+            <source>Move page up</source>
+            <translation>Ĥíĉš Fíĺéš: Móṽé ṕáĝé úṕ····</translation>
+        </message>
+        <message>
+            <source>Move page down</source>
+            <translation>Ĥíĉš Fíĺéš: Móṽé ṕáĝé đóŵń····</translation>
+        </message>
+        <message>
+            <source>Rotate %1°</source>
+            <extracomment>%1 is the clockwise angle in degrees.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Ŕóţáţé %1°···</translation>
+        </message>
+        <message>
+            <source>Max. %1 px</source>
+            <extracomment>%1 is the maximum length of the longer edge in pixels.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Máẋ. %1 ṕẋ···</translation>
+        </message>
+        <message>
+            <source>Original size</source>
+            <translation>Ĥíĉš Fíĺéš: Óŕíĝíńáĺ šížé····</translation>
+        </message>
+        <message>
+            <source>Transparent areas will become white.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţŕáńšṕáŕéńţ áŕéáš ŵíĺĺ ƀéĉómé ŵĥíţé.············</translation>
+        </message>
+        <message>
+            <source>Output file: %1</source>
+            <extracomment>%1 is the full output filename including the extension.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Óúţṕúţ ƒíĺé: %1·····</translation>
+        </message>
+        <message>
+            <source>File name</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒíĺé ńámé···</translation>
+        </message>
+        <message>
+            <source>Cancel</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉáńĉéĺ··</translation>
         </message>
         <message>
             <source>Save</source>

@@ -189,6 +189,16 @@ pub(crate) mod qobject {
         #[cxx_name = "createFile"]
         fn create_file(self: Pin<&mut FolderModel>, name: &QString);
         #[qinvokable]
+        #[cxx_name = "createImageDocument"]
+        fn create_image_document(
+            self: Pin<&mut FolderModel>,
+            name: &QString,
+            sources: &QString,
+            format: &QString,
+            degrees: i32,
+            edge: i32,
+        );
+        #[qinvokable]
         #[cxx_name = "createClipboardDocument"]
         fn create_clipboard_document(
             self: Pin<&mut FolderModel>,
@@ -975,6 +985,8 @@ use support::local_path_of;
 pub(crate) mod action_builder;
 #[path = "model/clipboard_document.rs"]
 mod clipboard_document;
+#[path = "model/image_action.rs"]
+mod image_action;
 #[path = "model/listing.rs"]
 mod listing;
 mod listing_pace;

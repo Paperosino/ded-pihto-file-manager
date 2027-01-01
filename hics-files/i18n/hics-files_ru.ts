@@ -3116,6 +3116,10 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
             <translation>Пересчитать видимые миниатюры</translation>
         </message>
         <message>
+            <source>Image actions…</source>
+            <translation>Действия с изображениями…</translation>
+        </message>
+        <message>
             <source>Save clipboard as file…</source>
             <translation>Сохранить буфер обмена как файл…</translation>
         </message>
@@ -11240,6 +11244,68 @@ Changed: %2. Errors: %3.</source>
         <message>
             <source>Read again</source>
             <translation>Прочитать снова</translation>
+        </message>
+        <message>
+            <source>Save</source>
+            <translation>Сохранить</translation>
+        </message>
+    </context>
+    <context>
+        <name>ImageActionDialog</name>
+        <message>
+            <source>Image copy</source>
+            <translation>Копия изображения</translation>
+        </message>
+        <message>
+            <source>Image actions</source>
+            <translation>Действия с изображениями</translation>
+        </message>
+        <message>
+            <source>Originals stay unchanged. PDF pages follow the order below.</source>
+            <translation>Оригиналы сохранятся. Порядок страниц PDF можно изменить ниже.</translation>
+        </message>
+        <message>
+            <source>Select 1–64 local PNG or JPEG files.</source>
+            <translation>Выберите от 1 до 64 локальных файлов PNG или JPEG.</translation>
+        </message>
+        <message>
+            <source>Move page up</source>
+            <translation>Поднять страницу</translation>
+        </message>
+        <message>
+            <source>Move page down</source>
+            <translation>Опустить страницу</translation>
+        </message>
+        <message>
+            <source>Rotate %1°</source>
+            <extracomment>%1 is the clockwise angle in degrees.</extracomment>
+            <translation>Поворот %1°</translation>
+        </message>
+        <message>
+            <source>Max. %1 px</source>
+            <extracomment>%1 is the maximum length of the longer edge in pixels.</extracomment>
+            <translation>До %1 пкс</translation>
+        </message>
+        <message>
+            <source>Original size</source>
+            <translation>Исходный размер</translation>
+        </message>
+        <message>
+            <source>Transparent areas will become white.</source>
+            <translation>Прозрачные области станут белыми.</translation>
+        </message>
+        <message>
+            <source>Output file: %1</source>
+            <extracomment>%1 is the full output filename including the extension.</extracomment>
+            <translation>Итоговый файл: %1</translation>
+        </message>
+        <message>
+            <source>File name</source>
+            <translation>Имя файла</translation>
+        </message>
+        <message>
+            <source>Cancel</source>
+            <translation>Отмена</translation>
         </message>
         <message>
             <source>Save</source>

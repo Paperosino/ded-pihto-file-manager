@@ -68,6 +68,7 @@ static void probe(QQuickWindow *w, QQmlEngine *) {
 #include "footer-sizes.inc"
 #include "qt-appearance.inc"
 #include "clipboard-document.inc"
+#include "image-action.inc"
 #include "settings-transfer.inc"
 #include "settings-center.inc"
 #include "sort-keys.inc"

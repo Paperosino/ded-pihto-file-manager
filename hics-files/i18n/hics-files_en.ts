@@ -3091,6 +3091,10 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
             <translation>Regenerate visible thumbnails</translation>
         </message>
         <message>
+            <source>Image actions…</source>
+            <translation>Image actions…</translation>
+        </message>
+        <message>
             <source>Save clipboard as file…</source>
             <translation>Save clipboard as file…</translation>
         </message>
@@ -11193,6 +11197,68 @@ Changed: %2. Errors: %3.</translation>
         <message>
             <source>Read again</source>
             <translation>Read again</translation>
+        </message>
+        <message>
+            <source>Save</source>
+            <translation>Save</translation>
+        </message>
+    </context>
+    <context>
+        <name>ImageActionDialog</name>
+        <message>
+            <source>Image copy</source>
+            <translation>Image copy</translation>
+        </message>
+        <message>
+            <source>Image actions</source>
+            <translation>Image actions</translation>
+        </message>
+        <message>
+            <source>Originals stay unchanged. PDF pages follow the order below.</source>
+            <translation>Originals stay unchanged. PDF pages follow the order below.</translation>
+        </message>
+        <message>
+            <source>Select 1–64 local PNG or JPEG files.</source>
+            <translation>Select 1–64 local PNG or JPEG files.</translation>
+        </message>
+        <message>
+            <source>Move page up</source>
+            <translation>Move page up</translation>
+        </message>
+        <message>
+            <source>Move page down</source>
+            <translation>Move page down</translation>
+        </message>
+        <message>
+            <source>Rotate %1°</source>
+            <extracomment>%1 is the clockwise angle in degrees.</extracomment>
+            <translation>Rotate %1°</translation>
+        </message>
+        <message>
+            <source>Max. %1 px</source>
+            <extracomment>%1 is the maximum length of the longer edge in pixels.</extracomment>
+            <translation>Max. %1 px</translation>
+        </message>
+        <message>
+            <source>Original size</source>
+            <translation>Original size</translation>
+        </message>
+        <message>
+            <source>Transparent areas will become white.</source>
+            <translation>Transparent areas will become white.</translation>
+        </message>
+        <message>
+            <source>Output file: %1</source>
+            <extracomment>%1 is the full output filename including the extension.</extracomment>
+            <translation>Output file: %1</translation>
+        </message>
+        <message>
+            <source>File name</source>
+            <translation>File name</translation>
+        </message>
+        <message>
+            <source>Cancel</source>
+            <translation>Cancel</translation>
         </message>
         <message>
             <source>Save</source>

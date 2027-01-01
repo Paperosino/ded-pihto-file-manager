@@ -95,6 +95,10 @@ elif [[ $3 == caption ]]; then
     magick -size 731x219 gradient:orange-purple "$base/home/very-long-name-$(printf "a%.0s" {1..120}).png"
     printf unreadable > "$base/home/broken.png"
     printf text > "$base/home/note.txt"
+elif [[ $3 == images || $3 == image-one ]]; then
+    magick -size 640x320 xc:red "$base/home/a.png"
+    if [[ $3 == images ]]; then magick -size 320x640 xc:blue "$base/home/b.jpg"; fi
+    sha256sum "$base"/home/* >"$base/originals.sha"
 elif [[ $3 == art ]]; then
     mkdir "$base/home/album"
     magick -size 160x90 gradient:orange-purple "$base/home/album/image.png"
@@ -163,3 +167,26 @@ if grep -E 'hics-fm-qml:|Ambiguous shortcut' "$log" >&2; then
 fi
 grep "^PASS footer" "$log"
 done
+if [[ $3 == images || $3 == image-one ]]; then
+    sha256sum -c "$base/originals.sha"
+    if [[ $3 == images ]]; then
+        pdftoppm -scale-to 128 "$base/home/result.pdf" "$base/page"
+        python3 -B - "$base" <<'PY'
+from pathlib import Path
+import sys
+from PIL import Image
+
+pages = sorted(Path(sys.argv[1]).glob("page-*.ppm"))
+if len(pages) != 2:
+    raise SystemExit("Expected two PDF pages")
+for index, page in enumerate(pages):
+    with Image.open(page) as image:
+        red, _, blue = image.getpixel((image.width // 2, image.height // 2))
+        if (image.width < image.height) != (index == 0):
+            raise SystemExit("Wrong page orientation")
+        if not (blue > 240 and red < 10 if index == 0 else red > 240 and blue < 10):
+            raise SystemExit("Wrong page order")
+print("PASS PDF blue portrait before red landscape")
+PY
+    fi
+fi

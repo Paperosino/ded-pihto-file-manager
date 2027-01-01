@@ -9,6 +9,7 @@ const LIMIT: usize = 32 * 1024 * 1024;
 pub(super) enum Input {
     Template(templates::Source),
     Clipboard(Vec<u8>),
+    Image(image_action::Job),
 }
 
 impl qobject::FolderModel {
@@ -62,9 +63,14 @@ impl Input {
         target: Uri,
         context: OpContext,
     ) -> Result<Receipt, OperationError> {
-        let bytes = match self {
+        enum Document {
+            Image(image_action::Job),
+            Bytes(Vec<u8>),
+        }
+        let document = match self {
             Self::Template(t) => return t.create(target, context).await,
-            Self::Clipboard(bytes) => bytes,
+            Self::Image(job) => Document::Image(job),
+            Self::Clipboard(bytes) => Document::Bytes(bytes),
         };
         context.check()?;
         let parent = crate::operations::destination_parent(&target)?;
@@ -74,9 +80,14 @@ impl Input {
             .await?
             .local_identity
             .ok_or_else(|| VfsError::DestinationChanged { uri: parent })?;
+        let bytes = match document {
+            Document::Image(job) => job.render(&context).await?,
+            Document::Bytes(bytes) => bytes,
+        };
+        context.check()?;
         let (file, source, dev, ino) = tokio::task::spawn_blocking(move || stage(bytes))
             .await
-            .map_err(|_| OperationError::Worker("clipboard staging".into()))?
+            .map_err(|_| OperationError::Worker("document staging".into()))?
             .map_err(|source| VfsError::Io { source, uri: Some(target.clone()) })?;
         let identity = backend
             .stat(&source, Follow::Follow, StatSync::Refresh, context.child())
