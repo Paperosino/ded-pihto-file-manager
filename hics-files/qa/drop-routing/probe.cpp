@@ -97,6 +97,7 @@ static void capture() {
         if (!trash && area->property("pending").toBool())
           return;
         if (stale) {
+          w->grabWindow().save(qEnvironmentVariable("D") + "/target.png");
           if (!area->property("destination").toString().endsWith("/aaa") ||
               !QDir().rmdir(QDir::homePath() + "/aaa"))
             std::exit(11);

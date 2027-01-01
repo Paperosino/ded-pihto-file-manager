@@ -2542,9 +2542,22 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
             <translation>Could not confirm the addition. Check the archive, file name and permissions.</translation>
         </message>
         <message>
+            <source>Last group details</source>
+            <translation>Last group details</translation>
+        </message>
+        <message>
             <source>Left to right · Groups %1/%2 · Copied %3</source>
             <extracomment>%1 completed groups, %2 planned groups, %3 copied objects.</extracomment>
             <translation>Left to right · Groups %1/%2 · Copied %3</translation>
+        </message>
+        <message>
+            <source>Not started</source>
+            <translation>Not started</translation>
+        </message>
+        <message>
+            <source>%1 · Copied %2 · Skipped %3 · Errors %4 · Warnings %5</source>
+            <extracomment>%1 operation status, %2 copies, %3 skips, %4 errors, %5 warnings.</extracomment>
+            <translation>%1 · Copied %2 · Skipped %3 · Errors %4 · Warnings %5</translation>
         </message>
         <message>
             <source>Group by</source>

@@ -936,6 +936,7 @@ Dialog {
                     onTextChanged: revalidateDestination()
                     onClicked: copyChooser.choose(text, path)
                     objectName: "copyDestinationPath"
+                    labelText: text.startsWith("file:") ? Format.displayPath(text) : text
                     Layout.fillWidth: true
                     Layout.minimumWidth: 0
                     textAlignment: Text.AlignLeft
@@ -943,7 +944,7 @@ Dialog {
                     trailingSymbol: "expand_more"
                     enabled: dialog.canBrowse && !destination.busy
                     Accessible.name: qsTr("Choose destination")
-                    Accessible.description: text
+                    Accessible.description: labelText
                 }
                 ToolbarButton {
                     onClicked: {
@@ -1637,7 +1638,7 @@ Dialog {
                 onClicked: dialog.reportRequested()
                 objectName: "copyCompletedReport"
                 Layout.fillWidth: true
-                visible: !job.busy && job.hasReport
+                visible: !job.busy && (dialog.updateFinished || (job.hasReport && !dialog.updateSummaryText))
                 text: qsTr("Show report")
                 wrapText: true
             }

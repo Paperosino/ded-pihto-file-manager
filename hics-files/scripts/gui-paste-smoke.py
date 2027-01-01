@@ -87,7 +87,7 @@ environment["HICS_FM_NATIVE_PEER_LD_LIBRARY_PATH"] = environment["LD_LIBRARY_PAT
 if qt_runtime:
     environment["LD_LIBRARY_PATH"] += ":" + validated_qt.library_path
     environment["QT_QPA_PLATFORM_PLUGIN_PATH"] = str(validated_qt.qpa_platform_plugin_path)
-modules = list((prefix / "lib/libweston-15").glob("*.so")) + list((prefix / "lib/weston").glob("*.so"))
+modules = list((prefix / "lib").glob("libweston-[0-9]*/*.so")) + list((prefix / "lib/weston").glob("*.so"))
 environment["WESTON_MODULE_MAP"] = ";".join(path.name + "=" + str(path) for path in modules)
 if args.protocol_log:
     environment["WAYLAND_DEBUG"] = "1"

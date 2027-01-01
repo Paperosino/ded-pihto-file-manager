@@ -262,82 +262,98 @@ Dialog {
             policy: searchPaste
             Layout.fillWidth: true
         }
-        ColumnLayout {
+        Flickable {
+            id: simpleViewport
             Layout.fillWidth: true
             Layout.fillHeight: true
+            Layout.minimumHeight: 0
             visible: table.simple && !table.review
-            RowLayout {
-                Layout.fillWidth: true
-                Repeater {
-                    model: table.simple && table.pair ? [table.pair.left, table.pair.right] : []
-                    delegate: ColumnLayout {
-                        id: side
-                        required property int index
-                        required property var modelData
-                        Layout.fillWidth: true
-                        Layout.preferredWidth: 1
-                        PreviewModel {
-                            id: thumb
-                            function requestPreview() {
-                                if (side.modelData.kind === "file")
-                                    inspectThumbnail(side.modelData.uri);
+            clip: true
+            contentWidth: width
+            contentHeight: simpleBody.implicitHeight
+            boundsBehavior: Flickable.StopAtBounds
+            ScrollBar.vertical: ScrollBar {}
+            ColumnLayout {
+                id: simpleBody
+                width: simpleViewport.width - Theme.spaceM
+                RowLayout {
+                    Layout.fillWidth: true
+                    Repeater {
+                        model: table.simple && table.pair ? [table.pair.left, table.pair.right] : []
+                        delegate: ColumnLayout {
+                            id: side
+                            Layout.alignment: Qt.AlignTop
+                            required property int index
+                            required property var modelData
+                            Layout.fillWidth: true
+                            Layout.preferredWidth: 1
+                            PreviewModel {
+                                id: thumb
+                                function requestPreview() {
+                                    if (side.modelData.kind === "file")
+                                        inspectThumbnail(side.modelData.uri);
+                                }
+                                Component.onCompleted: Qt.callLater(requestPreview)
+                                Component.onDestruction: cancel()
                             }
-                            Component.onCompleted: Qt.callLater(requestPreview)
-                            Component.onDestruction: cancel()
-                        }
-                        Image {
-                            visible: !!source.toString()
-                            source: thumb.imageSource
-                            Layout.preferredHeight: Theme.scaled(56)
-                            Layout.preferredWidth: Theme.scaled(56)
-                            cache: false
-                            asynchronous: true
-                            fillMode: Image.PreserveAspectFit
-                        }
-                        Label {
-                            text: side.index ? qsTranslate("CopyDialog", "Existing item") : qsTranslate("CopyDialog", "Source")
-                            color: Theme.onSurface
-                            font.bold: true
-                        }
-                        Label {
-                            Layout.fillWidth: true
-                            textFormat: Text.PlainText
-                            maximumLineCount: 2
-                            elide: Text.ElideMiddle
-                            wrapMode: Text.WrapAnywhere
-                            text: Format.displayPath(side.modelData.uri)
-                            color: Theme.onSurface
-                        }
-                        Label {
-                            Layout.fillWidth: true
-                            text: Format.dataSizeText(side.modelData.size || "") + " · " +
-                                (side.modelData.seconds ? Format.exactTimeText(side.modelData.seconds, side.modelData.nanos) : "—")
-                            wrapMode: Text.Wrap
-                            color: Theme.onSurfaceVariant
+                            Image {
+                                visible: !!source.toString()
+                                source: thumb.imageSource
+                                Layout.preferredHeight: Theme.scaled(56)
+                                Layout.preferredWidth: Theme.scaled(56)
+                                cache: false
+                                asynchronous: true
+                                fillMode: Image.PreserveAspectFit
+                            }
+                            Label {
+                                text: side.index ? qsTranslate("CopyDialog", "Existing item") : qsTranslate("CopyDialog", "Source")
+                                color: Theme.onSurface
+                                font.bold: true
+                            }
+                            Label {
+                                Layout.fillWidth: true
+                                textFormat: Text.PlainText
+                                maximumLineCount: 2
+                                elide: Text.ElideMiddle
+                                wrapMode: Text.WrapAnywhere
+                                text: Format.displayPath(side.modelData.uri)
+                                color: Theme.onSurface
+                            }
+                            Label {
+                                Layout.fillWidth: true
+                                text: Format.dataSizeText(side.modelData.size || "") + " · " +
+                                    (side.modelData.seconds ? Format.exactTimeText(side.modelData.seconds, side.modelData.nanos) : "—")
+                                wrapMode: Text.Wrap
+                                color: Theme.onSurfaceVariant
+                            }
                         }
                     }
                 }
-            }
-            Decision {
-                action: table.choices[table.currentSource] || "skip"
-                Layout.fillWidth: true
-            }
-            ToolbarButton {
-                id: similar
-                objectName: "applySimilar"
-                checkable: true
-                visible: table.matching.length > 1
-                //: %1 counts visible, verified conflicts of exactly the same type.
-                text: qsTr("Apply to %1 similar conflicts").arg(table.matching.length)
-            }
-            ToolbarButton {
-                visible: table.pair?.left.kind === "file" && table.pair?.right.kind === "file"
-                text: qsTranslate("CopyDialog", "View differences")
-                onClicked: differences.open()
-            }
-            ConflictPreview {
-                id: differences
-                pair: table.simple ? table.pair : null
+                Decision {
+                    action: table.choices[table.currentSource] || "skip"
+                    Layout.fillWidth: true
+                }
+                Flow {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: implicitHeight
+                    ToolbarButton {
+                        id: similar
+                        objectName: "applySimilar"
+                        checkable: true
+                        visible: table.matching.length > 1
+                        //: %1 counts visible, verified conflicts of exactly the same type.
+                        text: qsTr("Apply to %1 similar conflicts").arg(table.matching.length)
+                    }
+                    ToolbarButton {
+                        visible: table.pair?.left.kind === "file" && table.pair?.right.kind === "file"
+                        text: qsTranslate("CopyDialog", "View differences")
+                        onClicked: differences.open()
+                    }
+                }
+                ConflictPreview {
+                    id: differences
+                    pair: table.simple ? table.pair : null
+                }
             }
         }
         Flow {
@@ -458,7 +474,7 @@ Dialog {
         }
         Label {
             Layout.fillWidth: true
-            visible: !!table.rows
+            visible: !!table.rows && (!table.simple || table.review)
             text: table.review && !table.assigned && table.rows?.length === table.sourceCount ? qsTr("Nothing will be copied.")
                 : table.review ? qsTr("Permissions, ownership, ACLs or attributes may not transfer. Check the report.")
                 : qsTr("Select rows, then choose an action. New conflicts are skipped. Suggested names are checked again before writing.")

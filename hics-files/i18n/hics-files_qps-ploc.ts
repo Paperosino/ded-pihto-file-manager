@@ -2555,9 +2555,22 @@ Méŕĝé ĉómƀíńéš áĺĺ ƒóĺđéŕ ṕáíŕš áńđ áđđš óńĺ
             <translation>Ĥíĉš Fíĺéš: Ĉóúĺđ ńóţ ĉóńƒíŕm ţĥé áđđíţíóń. Ĉĥéĉķ ţĥé áŕĉĥíṽé, ƒíĺé ńámé áńđ ṕéŕmíššíóńš.··························</translation>
         </message>
         <message>
+            <source>Last group details</source>
+            <translation>Ĥíĉš Fíĺéš: Ĺášţ ĝŕóúṕ đéţáíĺš······</translation>
+        </message>
+        <message>
             <source>Left to right · Groups %1/%2 · Copied %3</source>
             <extracomment>%1 completed groups, %2 planned groups, %3 copied objects.</extracomment>
             <translation>Ĥíĉš Fíĺéš: Ĺéƒţ ţó ŕíĝĥţ · Ĝŕóúṕš %1/%2 · Ĉóṕíéđ %3··············</translation>
+        </message>
+        <message>
+            <source>Not started</source>
+            <translation>Ĥíĉš Fíĺéš: Ńóţ šţáŕţéđ···</translation>
+        </message>
+        <message>
+            <source>%1 · Copied %2 · Skipped %3 · Errors %4 · Warnings %5</source>
+            <extracomment>%1 operation status, %2 copies, %3 skips, %4 errors, %5 warnings.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: %1 · Ĉóṕíéđ %2 · Šķíṕṕéđ %3 · Éŕŕóŕš %4 · Ŵáŕńíńĝš %5··················</translation>
         </message>
         <message>
             <source>Group by</source>

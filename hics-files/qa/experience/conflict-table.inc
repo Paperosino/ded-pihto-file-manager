@@ -75,6 +75,8 @@ if (qgetenv("CHECK_MODE").startsWith("table")) {
       auto *button = visibleItem(w->contentItem(), "assign_both");
       return button && button->isEnabled();
     }, "simple decision");
+    w->resize(640, 480);
+    frame();
     const int current = table->property("currentSource").toInt();
     require(prop("matching").property("length").toInt() == 2 &&
             !visibleItem(w->contentItem(), "assign_merge")->isEnabled(), "only similar files");
@@ -82,7 +84,20 @@ if (qgetenv("CHECK_MODE").startsWith("table")) {
     click("assign_both");
     frame();
     require(w->grabWindow().save("/work/simple.png"), "simple screenshot");
+    const QRectF screen(0, 0, w->width(), w->height());
+    for (QString id : {"toggleConflictMode", "applySimilar", "assign_skip", "assign_both",
+                       "assign_replace", "cancelTable", "reviewTable"}) {
+      auto *button = visibleItem(w->contentItem(), id);
+      require(button && screen.contains(button->mapRectToScene(button->boundingRect())),
+              qPrintable("narrow button: " + id));
+      for (auto *parent = button->parentItem(); parent; parent = parent->parentItem())
+        if (parent->clip())
+          require(parent->boundingRect().contains(button->mapRectToItem(parent, button->boundingRect())),
+                  qPrintable("clipped: " + id));
+    }
     click("toggleConflictMode");
+    w->resize(1160, 960);
+    frame();
     require(table->property("assigned").toInt() == 2 &&
             table->property("currentSource").toInt() == current, "retain assignments and row");
     click("filterConflictKind");

@@ -8,7 +8,8 @@ Button {
     id: control
     property string symbol: ""
     property string trailingSymbol: ""
-    property string toolTipText: text
+    property string labelText: ""
+    property string toolTipText: labelText || text
     property bool destructive: false
     property bool compact: false
     property bool wrapText: false
@@ -51,7 +52,7 @@ Button {
             }
             Text {
                 visible: !control.compact || !control.symbol.length
-                text: control.text
+                text: control.labelText || control.text
                 font: control.font
                 color: control.contentColor
                 opacity: control.enabled ? 1 : 0.72

@@ -1,6 +1,6 @@
 // Included inside SmokeProbe::check. Only private driver-created fixtures are used.
 if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_PASTE") == 1) {
-    struct PasteSmoke { int decision = 0; bool clearSynced = false; bool retainedOfferRead = false; QPointer<hics::WaylandClipboardReader> retainedReader; QPointer<hics::ClipboardBarrier> clearBarrier; int stage = 0; QElapsedTimer elapsed; QSharedPointer<QQuickItemGrabResult> grab; };
+    struct PasteSmoke { int decision = 0; int renderedDecision = -1; bool awaitingLayout = false; QRectF actionRect; bool clearSynced = false; bool retainedOfferRead = false; QPointer<hics::WaylandClipboardReader> retainedReader; QPointer<hics::ClipboardBarrier> clearBarrier; int stage = 0; QElapsedTimer elapsed; QSharedPointer<QQuickItemGrabResult> grab; };
     static PasteSmoke paste;
     if (!paste.elapsed.isValid()) paste.elapsed.start();
     if (qEnvironmentVariableIsSet("HICS_FM_TEST_AS") && !qEnvironmentVariable("HICS_FM_TEST_AS").isEmpty() && paste.elapsed.elapsed()>8000) {
@@ -146,6 +146,9 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_PASTE") == 1) {
             const auto decisions = copy->property("conflictExceptions").toString();
             const bool keep = paste.decision == 2 || paste.decision == 4;
             if (decisions != (keep ? "[0]" : "[]") || dialog->property("defaultSkip").toBool() == keep) {
+                qWarning() << "decision step" << paste.decision << "exceptions" << decisions
+                           << "defaultSkip" << dialog->property("defaultSkip") << "last action" << paste.actionRect;
+                window->grabWindow().save(m_output + ".decision.png");
                 fail("wrong decision or unsafe default"); return;
             }
             if (paste.decision == 1 && dialog->property("currentSource").toInt() != 0) { tick(); return; }
@@ -160,7 +163,24 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_PASTE") == 1) {
             }
             const char* actions[] = {"copyCompare", "copyPairDecision", "copyClearDecisions",
                                      "copyPairDecision", "copyStart"};
-            if (!click(actions[paste.decision])) { tick(); return; }
+            // The comparison and reset buttons reflow when a decision changes.
+            // Sample the rendered geometry before delivering exactly one click.
+            auto* action = findVisual(window->contentItem(), actions[paste.decision]);
+            if (paste.awaitingLayout || !action || !action->isVisible() || !action->isEnabled()) {
+                tick(); return;
+            }
+            const auto rect = action->mapRectToScene(action->boundingRect());
+            if (paste.renderedDecision != paste.decision || paste.actionRect != rect) {
+                paste.actionRect = rect;
+                paste.awaitingLayout = true;
+                connect(window, &QQuickWindow::frameSwapped, this, [] {
+                    paste.renderedDecision = paste.decision;
+                    paste.awaitingLayout = false;
+                }, static_cast<Qt::ConnectionType>(Qt::QueuedConnection | Qt::SingleShotConnection));
+                window->update();
+                tick(); return;
+            }
+            if (!clickItem(action)) { tick(); return; }
             ++paste.decision;
             tick(); return;
         }

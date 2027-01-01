@@ -8,7 +8,7 @@ check_paste() {
     local name="$1"
     shift
     python3 -B scripts/gui-paste-smoke.py --binary "$binary" --output "$base/$name" \
-        --weston-prefix /var/tmp/dpfm/native-clipboard-v2-deps/weston/usr \
+        --weston-prefix "${HICS_TEST_WESTON_PREFIX:-/var/tmp/dpfm/native-clipboard-v2-deps/weston/usr}" \
         --qt-wayland-runtime /var/tmp/dpfm/hics-qt-wayland-v2-6.12.1/runtime "$@"
     echo "PASS fixed paste $name"
 }

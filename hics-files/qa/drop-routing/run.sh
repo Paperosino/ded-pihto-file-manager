@@ -11,7 +11,7 @@ test "$(stat -c %d "$second")" != "$(stat -c %d "$base")"
 for mode in http https mixed credentials stale trash ctrl shift link same cross; do
     profile="$base/$mode"
     mkdir -p "$profile"/{home,run,config,data,src}
-    python3 -B scripts/view_profile.py "$profile/config"
+    python3 -B scripts/view_profile.py "$profile/config" --name-order
     src="$profile/src/payload.txt"
     if [[ $mode == cross ]]; then src="$second/payload.txt"; fi
     printf 'drop-test-%s' "$mode" >"$src"

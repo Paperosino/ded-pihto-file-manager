@@ -5363,14 +5363,91 @@ ApplicationWindow {
         locations: window.tabLocations
         places: placesModel.entries
     }
+    Dialog {
+        id: updateReport
+        objectName: "folderUpdateReport"
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+        width: Math.min(Theme.scaled(740), (parent?.width || 0) - Theme.spaceL)
+        height: Math.min(Theme.scaled(580), (parent?.height || 0) - Theme.spaceL)
+        padding: Theme.spaceL
+        modal: true
+        focus: true
+        onOpened: {
+            groups.currentIndex = 0;
+            groups.forceActiveFocus();
+        }
+        background: Rectangle {
+            color: Theme.surfaceContainerHigh
+            radius: Theme.radiusLarge
+            border.width: 1
+            border.color: Theme.outline
+        }
+        contentItem: ColumnLayout {
+            Label {
+                Layout.fillWidth: true
+                color: Theme.onSurface
+                text: copyDialog.updateSummaryText
+                font.bold: true
+                wrapMode: Text.Wrap
+            }
+            ListView {
+                id: groups
+                objectName: "folderUpdateGroups"
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                clip: true
+                model: updateReport.visible ? copyDialog.updateHistory : null
+                ScrollBar.vertical: ScrollBar {}
+                delegate: ItemDelegate {
+                    required property var modelData
+                    required property int index
+                    width: groups.width - Theme.spaceL
+                    highlighted: groups.currentIndex === index
+                    onClicked: groups.currentIndex = index
+                    text: Format.displayPath(modelData.path) + "\n" + modelData.result
+                    Accessible.name: text
+                    background: Rectangle {
+                        radius: Theme.radiusSmall
+                        color: parent.highlighted ? Theme.primaryContainer : Theme.surfaceContainerHigh
+                    }
+                    contentItem: Label {
+                        text: parent.text
+                        color: parent.highlighted ? Theme.onPrimaryContainer : Theme.onSurface
+                        textFormat: Text.PlainText
+                        wrapMode: Text.WrapAnywhere
+                    }
+                }
+            }
+            Flow {
+                Layout.fillWidth: true
+                Layout.preferredHeight: implicitHeight
+                ToolbarButton {
+                    text: qsTr("Last group details")
+                    visible: copyDialog.reportJob.hasReport
+                    onClicked: {
+                        updateReport.close();
+                        window.pendingCopyReport = true;
+                        copyDialog.close();
+                    }
+                }
+                ToolbarButton {
+                    text: qsTr("Close")
+                    onClicked: updateReport.close()
+                }
+            }
+        }
+    }
     CopyDialog {
         id: copyDialog
         property var updateQueue: []
+        property var updateHistory: []
         property int updateGroups: 0
         property int updateDone: 0
         property int updateCopied: 0
         property bool updateStopped: false
         property int updateEpoch: 0
+        property bool updateReady: false
         updateSummaryText: {
             if (!updateGroups)
                 return "";
@@ -5384,6 +5461,7 @@ ApplicationWindow {
             if (!requests.length || visible || minimized || !window.transferJobsIdle)
                 return;
             updateEpoch++;
+            updateHistory = requests.map(part => ({path: part.target, result: qsTr("Not started")}));
             updateGroups = requests.length;
             updateDone = 0;
             updateCopied = 0;
@@ -5392,6 +5470,7 @@ ApplicationWindow {
             nextUpdate();
         }
         function nextUpdate() {
+            updateReady = false;
             const part = updateQueue[updateDone];
             if (!part || !window.transferJobsIdle || pasteJob.prepared || minimized ||
                     !startPaste(part.sources, part.target, part.frozen, false)) {
@@ -5405,6 +5484,10 @@ ApplicationWindow {
             if (!updateQueue.length || reportJob.busy || report.phase === 6)
                 return;
             updateCopied += report.copied || 0;
+            //: %1 operation status, %2 copies, %3 skips, %4 errors, %5 warnings.
+            updateHistory[updateDone].result = qsTr("%1 · Copied %2 · Skipped %3 · Errors %4 · Warnings %5")
+                .arg(phaseText).arg(report.copied || 0).arg(report.skipped || 0)
+                .arg(report.errors ?? report.failed ?? 0).arg(report.warnings || 0);
             if (report.phase !== 3 || report.failed || report.skipped || report.warnings ||
                     report.processed !== report.total || report.unprocessed || cancelling) {
                 updateStopped = true;
@@ -5417,9 +5500,10 @@ ApplicationWindow {
                 return;
             }
             // Let the engine publish the current entries before resetting its report.
+            updateReady = true;
             const epoch = updateEpoch;
             Qt.callLater(() => {
-                if (epoch === updateEpoch && visible && updateQueue.length)
+                if (epoch === updateEpoch && visible && updateReady && updateQueue.length)
                     nextUpdate();
             });
         }
@@ -5430,7 +5514,15 @@ ApplicationWindow {
                     copyDialog.finishUpdateGroup();
             }
         }
+        onOpened: {
+            if (updateReady && updateQueue.length && !reportJob.busy)
+                nextUpdate();
+        }
         onAboutToHide: {
+            if (reportJob.busy)
+                return;
+            updateHistory = [];
+            updateReady = false;
             updateEpoch++;
             updateQueue = [];
             updateGroups = 0;
@@ -5468,6 +5560,10 @@ ApplicationWindow {
         }
         onDirectoryChanged: directory => window.refreshPublishedFolder(directory)
         onReportRequested: {
+            if (updateFinished) {
+                updateReport.open();
+                return;
+            }
             window.pendingCopyReport = true;
             copyDialog.close();
         }

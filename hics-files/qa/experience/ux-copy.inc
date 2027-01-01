@@ -50,6 +50,14 @@ if (qgetenv("FOOTER_MODE").startsWith("ux-copy")) {
              item("copyStart")->isEnabled();
     }), "explicit keep both");
     frame();
+    click(item("copyKeepBoth"));
+    const auto warning = QCoreApplication::translate("ConflictTable", "Nothing will be copied.");
+    check(dialog->property("defaultSkip").toBool() && item("copyConflictCount")->isVisible() &&
+          item("copyConflictCount")->property("text").toString() == warning &&
+          QDir("/work/home").entryList(QDir::Files).size() == 11, "explicit warning before skipping all");
+    check(w->grabWindow().save("/work/skip-all.png"), "capture skip warning");
+    click(item("copyKeepBoth"));
+    check(!dialog->property("defaultSkip").toBool(), "restore keep both");
     check(w->grabWindow().save("/work/same.png"), "capture same");
     click(item("copyStart"));
     check(QTest::qWaitFor([&] { return QDir("/work/home").entryList(QDir::Files).size() == 22; }), "copies");

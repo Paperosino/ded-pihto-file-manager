@@ -83,6 +83,30 @@ if (qgetenv("CHECK_MODE").startsWith("update")) {
   wait([&] { return copy->property("opened").toBool(); }, "report finished opening");
   require(closures.isValid() && closures.isEmpty() && copy->property("opened").toBool(),
           "single report without closing");
+  if (ten) {
+    auto history = copy->property("updateHistory").value<QJSValue>();
+    require(history.property("length").toInt() == 10, "ten results");
+    QSet<QString> paths;
+    const auto notStarted = QCoreApplication::translate("HicsFileManager", "Not started");
+    for (int n = 0; n < 10; ++n) {
+      auto row = history.property(n);
+      paths.insert(row.property("path").toString());
+      auto result = row.property("result").toString();
+      require(!result.isEmpty() && (result == notStarted) == (interrupted && n > 5),
+              "group execution status");
+    }
+    require(paths.size() == 10, "all target paths");
+    click("copyCompletedReport");
+    auto *details = w->findChild<QObject *>("folderUpdateReport");
+    wait([&] { return details && details->property("opened").toBool(); }, "open group summary");
+    auto *groups = item("folderUpdateGroups");
+    require(groups && groups->property("count").toInt() == 10, "details for each group");
+    frame();
+    require(w->grabWindow().save("/work/groups.png"), "group report");
+    QTest::keyClick(w, Qt::Key_Escape);
+    wait([&] { return !details->property("visible").toBool(); }, "dismiss details");
+    require(closures.isEmpty() && copy->property("opened").toBool(), "preserve parent report");
+  }
   if (interrupted) {
     require(copy->property("updateStopped").toBool() && copy->property("updateDone").toInt() == 5 &&
             data("z3/item") == "x" && !QFile::exists("/work/right/z4/item") &&

@@ -2555,9 +2555,22 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
             <translation>Не удалось подтвердить добавление. Проверьте архив, имя файла и права доступа.</translation>
         </message>
         <message>
+            <source>Last group details</source>
+            <translation>Подробности последней группы</translation>
+        </message>
+        <message>
             <source>Left to right · Groups %1/%2 · Copied %3</source>
             <extracomment>%1 completed groups, %2 planned groups, %3 copied objects.</extracomment>
             <translation>Слева направо · Группы: %1/%2 · Скопировано: %3</translation>
+        </message>
+        <message>
+            <source>Not started</source>
+            <translation>Не начато</translation>
+        </message>
+        <message>
+            <source>%1 · Copied %2 · Skipped %3 · Errors %4 · Warnings %5</source>
+            <extracomment>%1 operation status, %2 copies, %3 skips, %4 errors, %5 warnings.</extracomment>
+            <translation>%1 · Скопировано: %2 · Пропущено: %3 · Ошибок: %4 · Предупреждений: %5</translation>
         </message>
         <message>
             <source>Group by</source>
