@@ -2834,6 +2834,27 @@ ApplicationWindow {
                                 symbol: "view_list"
                             }
                             HicsMenu {
+                                objectName: "iconCaptionMenu"
+                                title: qsTr("Second line under icons")
+                                enabled: hicsPreferences.ready && !hicsPreferences.busy
+                                Repeater {
+                                    model: [qsTr("File or folder"), qsTr("File size"), qsTr("Modified"),
+                                            qsTr("File type"), qsTr("Image dimensions"), qsTr("No second line")]
+                                    delegate: MenuOption {
+                                        required property int index
+                                        required property string modelData
+                                        objectName: "iconCaption" + index
+                                        text: modelData
+                                        checkable: true
+                                        checked: hicsPreferences.iconCaption === index
+                                        onTriggered: {
+                                            hicsPreferences.requestIconCaption(index);
+                                            checked = Qt.binding(() => hicsPreferences.iconCaption === index);
+                                        }
+                                    }
+                                }
+                            }
+                            HicsMenu {
                                 objectName: "folderArtMenu"
                                 title: qsTr("Appearance of this folder")
                                 enabled: window.activeFileView.zoomFolder.startsWith("file:///") && !folder.busy

@@ -100,6 +100,7 @@ pub(super) fn preserve_unknown(
                 "selection_boxes",
                 "list_thumbnail_size",
                 "row_rules",
+                "icon_caption",
             ],
         ),
         (

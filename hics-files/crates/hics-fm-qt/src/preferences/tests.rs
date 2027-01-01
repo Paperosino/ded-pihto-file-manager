@@ -802,3 +802,21 @@ fn row_rule_choices_survive_reload_and_reject_unknown_bits() -> TestResult {
     }
     Ok(())
 }
+
+#[test]
+fn icon_caption_roundtrip_and_bounds() -> TestResult {
+    let dir = tempfile::tempdir()?;
+    let path = dir.path().join("config.toml");
+    fs::write(&path, "version=1\n[view]\nselection_boxes=true\n")?;
+    for choice in [1, 2, 3, 4, 5, 0] {
+        save_setting(&path, Change::IconCaption(choice)).map_err(|e| e.details)?;
+        let policy = load_policies(&path).map_err(|e| e.details)?;
+        assert_eq!(policy.11.icon_caption, choice);
+        assert!(policy.11.selection_boxes);
+    }
+    for value in ["true", "-1", "6", "1.5"] {
+        fs::write(&path, format!("version=1\n[view]\nicon_caption={value}\n"))?;
+        assert!(load_policies(&path).is_err());
+    }
+    Ok(())
+}

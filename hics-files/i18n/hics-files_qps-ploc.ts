@@ -2198,6 +2198,30 @@ Méŕĝé ĉómƀíńéš áĺĺ ƒóĺđéŕ ṕáíŕš áńđ áđđš óńĺ
             <translation>Ĥíĉš Fíĺéš: Ţéĺéméţŕý…···</translation>
         </message>
         <message>
+            <source>Second line under icons</source>
+            <translation>Ĥíĉš Fíĺéš: Šéĉóńđ ĺíńé úńđéŕ íĉóńš········</translation>
+        </message>
+        <message>
+            <source>File or folder</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒíĺé óŕ ƒóĺđéŕ····</translation>
+        </message>
+        <message>
+            <source>File size</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒíĺé šížé···</translation>
+        </message>
+        <message>
+            <source>File type</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒíĺé ţýṕé···</translation>
+        </message>
+        <message>
+            <source>Image dimensions</source>
+            <translation>Ĥíĉš Fíĺéš: Ímáĝé đíméńšíóńš·····</translation>
+        </message>
+        <message>
+            <source>No second line</source>
+            <translation>Ĥíĉš Fíĺéš: Ńó šéĉóńđ ĺíńé····</translation>
+        </message>
+        <message>
             <source>Appearance of this folder</source>
             <translation>Ĥíĉš Fíĺéš: Áṕṕéáŕáńĉé óƒ ţĥíš ƒóĺđéŕ········</translation>
         </message>

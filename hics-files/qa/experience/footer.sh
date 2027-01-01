@@ -75,6 +75,11 @@ ZIP
     cp "$base/home/archive.zip" "$base/archive-before"
 elif [[ $3 == names ]]; then
     for name in Readme README "a:b" NUL.txt plain; do printf "%s" "$name" >"$base/home/$name"; done
+elif [[ $3 == caption ]]; then
+    mkdir "$base/home/folder"
+    magick -size 731x219 gradient:orange-purple "$base/home/very-long-name-$(printf "a%.0s" {1..120}).png"
+    printf unreadable > "$base/home/broken.png"
+    printf text > "$base/home/note.txt"
 elif [[ $3 == art ]]; then
     mkdir "$base/home/album"
     magick -size 160x90 gradient:orange-purple "$base/home/album/image.png"
@@ -97,6 +102,7 @@ for n in {001..080}; do echo abc >"$base/home/file$n"; done
 fi
 g++ -shared -fPIC -o "$base/probe.so" "$probe" $(pkg-config --cflags --libs Qt6Quick Qt6Test)
 modes=("$3")
+if [[ $3 == caption ]]; then modes+=(caption-restart); fi
 mounts=()
 if [[ $3 == art ]]; then
     modes+=(art-restart art-reset)

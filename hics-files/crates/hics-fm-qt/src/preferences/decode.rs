@@ -86,6 +86,12 @@ pub(super) fn decode(bytes: &[u8]) -> Result<DocumentMut, Failure> {
         if table.get("row_rules").is_some_and(|item| !matches!(item.as_integer(), Some(0..=31))) {
             return Err(Failure::new("invalid", "view.row_rules expects an integer from 0 to 31"));
         }
+        if table.get("icon_caption").is_some_and(|item| !matches!(item.as_integer(), Some(0..=5))) {
+            return Err(Failure::new(
+                "invalid",
+                "view.icon_caption expects an integer from 0 to 5",
+            ));
+        }
         if table.get("selection_boxes").is_some_and(|item| item.as_bool().is_none()) {
             return Err(Failure::new("invalid", "view.selection_boxes must be a boolean"));
         }
@@ -246,6 +252,12 @@ pub(super) fn policies(document: &DocumentMut) -> Policies {
             row_rules: document
                 .get("view")
                 .and_then(|v| v.get("row_rules"))
+                .and_then(toml_edit::Item::as_integer)
+                .and_then(|n| i32::try_from(n).ok())
+                .unwrap_or(0),
+            icon_caption: document
+                .get("view")
+                .and_then(|v| v.get("icon_caption"))
                 .and_then(toml_edit::Item::as_integer)
                 .and_then(|n| i32::try_from(n).ok())
                 .unwrap_or(0),

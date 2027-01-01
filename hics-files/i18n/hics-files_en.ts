@@ -2185,6 +2185,30 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
             <translation>Telemetry…</translation>
         </message>
         <message>
+            <source>Second line under icons</source>
+            <translation>Second line under icons</translation>
+        </message>
+        <message>
+            <source>File or folder</source>
+            <translation>File or folder</translation>
+        </message>
+        <message>
+            <source>File size</source>
+            <translation>File size</translation>
+        </message>
+        <message>
+            <source>File type</source>
+            <translation>File type</translation>
+        </message>
+        <message>
+            <source>Image dimensions</source>
+            <translation>Image dimensions</translation>
+        </message>
+        <message>
+            <source>No second line</source>
+            <translation>No second line</translation>
+        </message>
+        <message>
             <source>Appearance of this folder</source>
             <translation>Appearance of this folder</translation>
         </message>

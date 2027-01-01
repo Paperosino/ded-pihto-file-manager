@@ -87,6 +87,9 @@ Rectangle {
     }
     readonly property string accessibilityItemDescription: {
         const parts = [itemKindText];
+        if (controller.icons && hicsPreferences.iconCaption === 4 && !cutPending
+                && iconCaption.text !== "—")
+            parts.push(iconCaption.text);
         if (ruleLabel.text.length)
             parts.push(ruleLabel.text);
         //: %1 is a localized storage amount including the unit.
@@ -445,14 +448,15 @@ Rectangle {
         }
         Loader {
             id: detailsLoader
-            readonly property ListView viewport: row.ListView.view
+            readonly property Flickable viewport: row.controller.icons ? row.GridView.view : row.ListView.view
+            readonly property bool pixels: row.controller.icons && hicsPreferences.iconCaption === 4
+                                           && row.kindId === "file" && row.entryUri.startsWith("file:///")
+                                           && (row.mime.startsWith("image/") || /[.](png|jpe?g|gif|bmp|webp)$/i.test(row.entryUri))
             asynchronous: true
-            active: !row.disposing && !row.controller.icons && (row.controller.showOwners
-                                                                || row.controller.showTargets
-                                                                || row.controller.propertyWidth
-                                                                > 0) && !!viewport && row.visible
-                    && row.y + row.height > viewport.contentY && row.y < viewport.contentY
-                    + viewport.height
+            active: !row.disposing && !!viewport && row.visible
+                    && (row.controller.icons ? pixels : row.controller.showOwners
+                        || row.controller.showTargets || row.controller.propertyWidth > 0)
+                    && row.y + row.height > viewport.contentY && row.y < viewport.contentY + viewport.height
             sourceComponent: Component {
                 DetailColumns {
                     id: details
@@ -460,11 +464,16 @@ Rectangle {
                                                                          row.controller.showOwners,
                                                                          row.controller.showTargets,
                                                                          row.controller.propertyId,
-                                                                         row.controller.detailRevision])
+                                                                         row.controller.detailRevision,
+                                                                         detailsLoader.pixels,
+                                                                         row.sizeBytes, row.modified, row.modifiedNsec])
                     function request() {
-                        loadDetails(row.entryUri, row.controller.showOwners,
-                                    row.controller.showTargets && row.kindId === "symlink",
-                                    row.controller.propertyId);
+                        if (!detailsLoader.active)
+                            return;
+                        const pixels = detailsLoader.pixels;
+                        loadDetails(row.entryUri, !pixels && row.controller.showOwners,
+                                    !pixels && row.controller.showTargets && row.kindId === "symlink",
+                                    pixels ? "resolution" : row.controller.propertyId);
                     }
                     onRequestKeyChanged: Qt.callLater(request)
                     Component.onCompleted: Qt.callLater(request)
@@ -671,10 +680,32 @@ Rectangle {
         }
         Label {
             objectName: "cutVisualBadge"
-            // REQ-A11Y-012: a kind badge under the icon, already in the row description.
+            id: iconCaption
             Accessible.ignored: true
-            text: row.cutPending ? qsTr("Cut", "state") : row.isDirectory ? qsTr("Folder") : qsTr(
-                                                                                "File")
+            Layout.minimumWidth: 0
+            Layout.preferredWidth: 0
+            Layout.minimumHeight: captionLabel.implicitHeight
+            textFormat: Text.PlainText
+            elide: Text.ElideRight
+            maximumLineCount: 1
+            text: {
+                if (row.cutPending)
+                    return qsTr("Cut", "state");
+                switch (hicsPreferences.iconCaption) {
+                case 1:
+                    return row.sizeBytes.length ? Format.dataSizeText(row.sizeBytes) : "—";
+                case 2:
+                    return timeCell.text;
+                case 3:
+                    return row.itemKindText;
+                case 4:
+                    return detailsLoader.pixels && detailsLoader.item?.propertyValue || "—";
+                case 5:
+                    return "";
+                default:
+                    return row.isDirectory ? qsTr("Folder") : qsTr("File");
+                }
+            }
             color: Theme.mOnSurfaceVariant
             horizontalAlignment: Text.AlignHCenter
             Layout.fillWidth: true

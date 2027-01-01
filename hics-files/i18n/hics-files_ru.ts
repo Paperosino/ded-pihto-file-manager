@@ -2198,6 +2198,30 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
             <translation>Телеметрия…</translation>
         </message>
         <message>
+            <source>Second line under icons</source>
+            <translation>Вторая строка под значками</translation>
+        </message>
+        <message>
+            <source>File or folder</source>
+            <translation>Файл или папка</translation>
+        </message>
+        <message>
+            <source>File size</source>
+            <translation>Размер файла</translation>
+        </message>
+        <message>
+            <source>File type</source>
+            <translation>Тип файла</translation>
+        </message>
+        <message>
+            <source>Image dimensions</source>
+            <translation>Разрешение изображения</translation>
+        </message>
+        <message>
+            <source>No second line</source>
+            <translation>Без второй строки</translation>
+        </message>
+        <message>
             <source>Appearance of this folder</source>
             <translation>Оформление этой папки</translation>
         </message>
