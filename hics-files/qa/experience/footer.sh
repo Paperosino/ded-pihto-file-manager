@@ -81,6 +81,8 @@ elif [[ $3 == sortkeys ]]; then
     touch -d @100 "$base/home/image.png"
     touch -d @200 "$base/home/"{a,b}.txt
     touch -d @300 "$base/home/z.txt"
+elif [[ $3 == ux-full ]]; then
+    touch "$base/home/$(printf "Очень-длинное-имя-%.0s" {1..6})конец.tar.gz"
 elif [[ $3 == ux-address ]]; then
     printf sentinel >"$base/home/Музыка 100% #1.txt"
 elif [[ $3 == ux-path ]]; then

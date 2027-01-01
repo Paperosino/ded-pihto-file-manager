@@ -117,8 +117,13 @@ impl qobject::FolderModel {
             let mut stream = match result {
                 Ok(stream) => stream,
                 Err(error) => {
-                    let message = crate::model::message("watch_unavailable", &[&error.to_string()])
-                        .to_string();
+                    // Keep the failure non-empty for refresh retry. Never interpolate
+                    // a provider URI or a native diagnostic into a visible alert.
+                    let message = match error {
+                        VfsError::NotFound { .. } => crate::model::message("watch_gone", &[]),
+                        _ => crate::model::message("watch_unavailable", &[error.code()]),
+                    }
+                    .to_string();
                     crate::delivery(qt.queue(move |mut model| {
                         crate::require_gui_thread();
                         if current(token.is_cancelled(), model.rust().watch_serial, serial) {
@@ -194,7 +199,7 @@ impl qobject::FolderModel {
                     Ok(Some(event)) => Ok(event),
                     Ok(None) => return,
                     Err(VfsError::Cancelled) => return,
-                    Err(error) => Err(error.to_string()),
+                    Err(error) => Err(error.code()),
                 };
                 // Every overflow has a mandatory follow-up rescan or terminal
                 // invalidation. Consume it once, including the new mechanism.
@@ -238,11 +243,10 @@ impl qobject::FolderModel {
                                 model.as_mut().set_watching(false);
                                 model.as_mut().set_watch_mechanism(QString::default());
                                 let message = match event {
-                                    Err(detail) => crate::model::message(
-                                        "watch_stopped",
-                                        &[&detail.to_string()],
-                                    )
-                                    .to_string(),
+                                    Err(detail) => {
+                                        crate::model::message("watch_stopped", &[detail])
+                                            .to_string()
+                                    },
                                     _ => crate::model::message("watch_gone", &[]).to_string(),
                                 };
                                 model.as_mut().set_watch_error(QString::from(&message));

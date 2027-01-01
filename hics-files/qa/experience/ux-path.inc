@@ -89,3 +89,85 @@ if (qgetenv("FOOTER_MODE") == "ux-address") {
   qApp->quit();
   return;
 }
+if (qgetenv("FOOTER_MODE") == "ux-full") {
+  auto *model = w->findChild<QAbstractItemModel *>("folderModel");
+  check(model && QTest::qWaitFor([&] {
+    return model->rowCount() == 1 && !model->property("busy").toBool();
+  }), "loaded long name");
+  const auto name = QString("Очень-длинное-имя-").repeated(6) + "конец.tar.gz";
+  auto *popup = w->findChild<QObject *>("propertiesDialog");
+  auto *device = QTest::createTouchDevice();
+  for (int method = 0; method < 3; ++method) {
+    w->resize(method == 0 ? 760 : 1100, method == 0 ? 520 : 760);
+    frame();
+    QQuickItem *row = nullptr;
+    for (auto *child : v->property("contentItem").value<QQuickItem *>()->childItems())
+      if (child->property("name").toString().contains(name)) row = child;
+    check(row && popup, "row and properties");
+    auto *accessible = QAccessible::queryAccessibleInterface(row);
+    check(accessible && accessible->text(QAccessible::Name).contains(name), "full accessible name");
+    if (method == 0) {
+      QTest::keyClick(w, Qt::Key_A, Qt::ControlModifier);
+      frame();
+      QTest::keyClick(w, Qt::Key_Return, Qt::AltModifier);
+    } else {
+      auto *button = item("propertiesButton");
+      check(button->isVisible() && button->isEnabled(), "properties button");
+      if (method == 1) click(button);
+      else {
+        const auto point = rect(button).center().toPoint();
+        QTest::touchEvent(w, device).press(0, point, w);
+        QTest::touchEvent(w, device).release(0, point, w);
+      }
+    }
+    check(QTest::qWaitFor([&] { return popup->property("opened").toBool(); }), "open properties");
+    frame();
+    auto *label = item("propertiesDisplayName");
+    check(w->grabWindow().save(QString("/work/name-%1.png").arg(method)), "full frame");
+    check(label->isVisible() && label->property("text").toString().contains(name) &&
+          !label->property("truncated").toBool() &&
+          label->property("contentHeight").toReal() <= label->height()+1 &&
+          rect(popup->property("contentItem").value<QQuickItem *>()).contains(rect(label)),
+          "full wrapped name");
+    QTest::keyClick(w, Qt::Key_Escape);
+    check(QTest::qWaitFor([&] { return !popup->property("visible").toBool(); }), "close properties");
+    frame();
+    check(model->index(0,0).data().toString().contains(name) &&
+          model->property("selectedCount").toInt() == 1, "selection retained");
+    fprintf(stderr, "PASS full name method=%d\n", method);
+  }
+  const QString gone = QUrl::fromLocalFile("/work/home/Музыка 100%").toString(QUrl::FullyEncoded);
+  check(QMetaObject::invokeMethod(model, "openDirectory", Q_ARG(QString, gone)),
+        "open unavailable address");
+  auto *view = item("folderView");
+  check(QTest::qWaitFor([&] {
+    auto *empty = view->findChild<QQuickItem *>("emptyState");
+    auto *reason = empty ? empty->findChild<QQuickItem *>("emptyStateReason") : nullptr;
+    return !model->property("busy").toBool() &&
+           model->property("listingFailure").toString() == "missing" &&
+           empty && empty->property("action").toString() == "up" &&
+           reason && reason->isVisible() && !reason->property("text").toString().isEmpty();
+  }), "missing location with recovery");
+  check(QTest::qWaitFor([&] { return !model->property("watchError").toString().isEmpty(); }),
+        "watch failure retained for retry");
+  const auto watch = model->property("watchError").toString();
+  check(!watch.contains("file:") && !watch.contains("%D0") &&
+        !item("folderErrorBanner")->isVisible(), "no duplicate technical alert");
+  frame();
+  check(w->grabWindow().save("/work/missing.png"), "missing location frame");
+  auto readable = [&](auto &&self, QQuickItem *i) -> bool {
+    if (!i->isVisible()) return false;
+    if (i->property("text").toString().contains("Музыка 100%")) return true;
+    for (auto *child : i->childItems()) if (self(self, child)) return true;
+    return false;
+  };
+  check(readable(readable, item("navigationPathBar")), "missing directory breadcrumb");
+  QTest::keyClick(w, Qt::Key_Left, Qt::AltModifier);
+  check(QTest::qWaitFor([&] {
+    return model->rowCount() == 1 && model->index(0,0).data().toString().contains(name) &&
+           !model->property("busy").toBool() && model->property("listingFailure").toString().isEmpty();
+  }), "return to original folder");
+  fprintf(stderr, "PASS footer ux-full\n");
+  qApp->quit();
+  return;
+}

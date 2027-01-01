@@ -1,6 +1,7 @@
 #include <QJsonArray>
 #include <unistd.h>
 #include <QClipboard>
+#include <QAccessible>
 #include <QProcess>
 #include <QMimeData>
 #include <QIcon>

@@ -6219,7 +6219,8 @@ ApplicationWindow {
             Layout.fillWidth: true
             objectName: "folderErrorBanner"
             visible: text.length > 0
-            text: (!explained && folder.error) || folder.clipboardError || folder.watchError
+            text: (!explained && folder.error) || folder.clipboardError ||
+                  (explained && folder.listingFailure === "missing" ? "" : folder.watchError)
             textFormat: Text.PlainText
             color: Theme.error
             wrapMode: Text.Wrap
