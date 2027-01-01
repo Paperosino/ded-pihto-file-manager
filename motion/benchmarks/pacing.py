@@ -34,13 +34,15 @@ def stats(deltas, hz):
     ordered = sorted(deltas)
     slow = sum(ns * hz > 1_500_000_000 for ns in ordered)
     n = len(ordered)
-    return dict(n=n, slow=slow, percent=100*slow/n, within_budget=100*slow <= n,
+    periods = {f"p{p}": ordered[(p*n+99)//100-1] * hz / 1e9 for p in (50, 95, 99)}
+    return dict(periods=periods, n=n, slow=slow, percent=100*slow/n, within_budget=100*slow <= n,
                 max_ns=ordered[-1], **{f"p{p}_ns": ordered[(p*n+99)//100-1] for p in (50,95,99)})
 
 
-def report(root, rehearsal):
+def report(root, rehearsal, high_refresh=False):
     # Reuse the full input audit, independently of the latency verdict.
-    profile = response(root, rehearsal)["profile"]
+    latency = response(root, rehearsal, high_refresh)
+    profile = latency["profile"]
     hz = float(profile[2])
     series = {key: [] for key in ("Full", "Off", "Reduced", "Full_morph")}
     for path in [*sorted((root/"pairs").glob("pair-*.csv")),
@@ -52,8 +54,8 @@ def report(root, rehearsal):
         if mode == "Full":
             series["Full_morph"].extend(intervals(rows, True))
     results = {key: stats(values, hz) for key, values in series.items()}
-    return dict(profile=profile, diagnostic=rehearsal, threshold_ns=1.5e9/hz,
-                intervals=results, reference_pass=not rehearsal
+    return dict(profile=profile, response=latency["summary"], diagnostic=rehearsal, threshold_ns=1.5e9/hz,
+                intervals=results, reference_pass=not high_refresh and not rehearsal
                 and all(group["within_budget"] for group in results.values()))
 
 

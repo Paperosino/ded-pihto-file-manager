@@ -37,8 +37,8 @@ def summary(values):
                                   for p in (50, 95, 99)})
 
 
-def report(directory, rehearsal):
-    series = audit(directory, rehearsal)
+def report(directory, rehearsal, high_refresh=False):
+    series = audit(directory, rehearsal, high_refresh)
     scopes = set()
     updates, baseline = [], []
     for path in directory.glob("*.csv"):
@@ -56,7 +56,7 @@ def report(directory, rehearsal):
     full = summary(updates)
     within = full["p95_ns"] <= 1_000_000 and full["p99_ns"] <= 2_000_000
     return dict(series=series, scope=scopes.pop(), full=full, off=summary(baseline),
-                within_budget=within, reference_pass=not rehearsal and within)
+                within_budget=within, reference_pass=not high_refresh and not rehearsal and within)
 
 
 if __name__ == "__main__":

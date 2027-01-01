@@ -38,9 +38,9 @@ def summarize(results, hz):
     return dict(p95_ns=p95, periods=periods, within_budget=periods <= 2)
 
 
-def report(root, rehearsal):
+def report(root, rehearsal, high_refresh=False):
     pairs, reduced = root / "pairs", root / "reduced"
-    audit(pairs, rehearsal)
+    audit(pairs, rehearsal, high_refresh)
     meta = json.loads((pairs / "environment.json").read_text())
     extra = json.loads((reduced / "environment.json").read_text())
     if meta.get("reduced") or extra != dict(meta, reduced=True) or meta["platform"] != "wayland":
@@ -63,7 +63,7 @@ def report(root, rehearsal):
         if mode == "Reduced":
             if int(rows[0]["start"]) <= end:
                 raise ValueError("Reduced overlaps a previous launch")
-            active = inspect(rows, mode, rehearsal)
+            active = inspect(rows, mode, rehearsal, high_refresh)
             if path.name.startswith("control-"):
                 count += active
         end = max(end, int(rows[-1]["submitted"]))
@@ -74,7 +74,7 @@ def report(root, rehearsal):
     profile = profiles.pop()
     summaries = {key: summarize(values, float(profile[2])) for key, values in groups.items()}
     return dict(profile=profile, diagnostic=rehearsal, summary=summaries, launches_ns=groups,
-                reference_pass=not rehearsal and all(r["within_budget"] for r in summaries.values()))
+                reference_pass=not high_refresh and not rehearsal and all(r["within_budget"] for r in summaries.values()))
 
 
 if __name__ == "__main__":

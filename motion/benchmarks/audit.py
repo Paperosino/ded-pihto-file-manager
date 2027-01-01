@@ -6,17 +6,25 @@ from pathlib import Path
 from run import inspect
 
 
-def audit(root, rehearsal=False):
+def audit(root, rehearsal=False, high_refresh=False):
     info = json.loads((root / "environment.json").read_text())
+    if info.get("high_refresh", False) is not high_refresh:
+        raise ValueError("unexpected display profile")
+    if high_refresh and (rehearsal or info.get("platform") != "wayland"):
+        raise ValueError("high refresh requires Wayland")
     if info["cold"] or info["diagnostic"] != rehearsal or info["rehearsal"] != rehearsal:
         raise ValueError("unexpected series type")
     paths = sorted(root.glob("*.csv"))
     launches = []
+    screens = set()
     for path in paths:
         with path.open() as stream:
             rows = list(csv.DictReader(stream))
         if not rows:
             raise ValueError(f"empty trace {path}")
+        screens.add(tuple(rows[0][key] for key in ("width", "height", "hz", "dpr")))
+        if len(screens) != 1:
+            raise ValueError("mixed screens")
         launches.append((int(rows[0]["start"]), path, rows))
     if len(launches) < 65 or len(launches) > 125 or len(launches) % 2 == 0:
         raise ValueError("incomplete series")
@@ -39,7 +47,7 @@ def audit(root, rehearsal=False):
         log = path.with_suffix(".log").read_text().splitlines()
         if not rehearsal and "platform=wayland" not in log:
             raise ValueError("missing Wayland evidence")
-        active = inspect(rows, mode, rehearsal)
+        active = inspect(rows, mode, rehearsal, high_refresh)
         if i >= 5:
             counts[mode] += active
     if counts != json.loads((root / "counts.json").read_text()) or min(counts.values()) < 1000:

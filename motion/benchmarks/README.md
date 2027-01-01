@@ -100,3 +100,29 @@ including unchanged frames in flight. No cross-process intervals.
 The dot moves through tick 80 even after the transition. Full_morph is the
 overlapping prefix through the first settled frame, never pooled with Full.
 Report the fraction strictly over 1.5 periods and compare to 1% inclusive.
+
+### HM-PRF-007 — physical high refresh and fractional scale
+
+Use a real 1920×1080 display at 120 or 144 Hz with a fractional compositor
+scale, for example 125%. Confirm the physical mode and scale before and
+after the run and retain the compositor output with the raw series. Qt alone
+cannot prove physical presentation. Do not set Qt scale overrides. Use a
+fresh directory and the same release executable for both series.
+
+```sh
+export QT_QPA_PLATFORM=wayland
+mkdir high
+python3 -B benchmarks/run.py build/sample high/pairs --high-refresh
+python3 -B benchmarks/run.py build/sample high/reduced --high-refresh --reduced
+python3 -B benchmarks/refresh.py high > high/refresh.json
+```
+
+The two runners apply the same warmups and sample minimums as the 60 Hz
+protocol. The audit checks the actual Hz reported by Qt within 0.1 Hz of
+either nominal frequency and rejects mixed displays or integer DPR.
+Interval percentiles in periods and command latency in periods use the
+measured refresh rate, including values such as 119.930 Hz. CPU times stay
+in nanoseconds. Inspect each within_budget value separately. A successful
+command validates the dataset, not the physical setup or the 60 Hz budgets.
+reference_pass is always false for this report. For regression checks run
+`python3 -B -m unittest discover -s benchmarks -p 'test_*.py'`.

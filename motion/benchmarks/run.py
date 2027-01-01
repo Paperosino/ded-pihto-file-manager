@@ -9,9 +9,22 @@ from pathlib import Path
 import subprocess
 
 
-def inspect(rows, mode, diagnostic):
+def check_display(identity, high_refresh):
+    hz, scale = float(identity["hz"]), float(identity["dpr"])
+    if (int(identity["width"]), int(identity["height"])) != (1920, 1080):
+        raise ValueError("expected 1920x1080")
+    if high_refresh:
+        if not any(abs(hz - rate) <= 0.1 for rate in (120, 144)) or scale <= 0 or scale.is_integer():
+            raise ValueError("expected 120 or 144 Hz with fractional DPR")
+    elif abs(hz - 60) > 0.1 or scale != 1:
+        raise ValueError("expected 1920x1080 at 60 Hz and DPR 1")
+
+
+def inspect(rows, mode, diagnostic, high_refresh=False):
     if not rows or int(rows[0]["tick"]) != 0 or int(rows[-1]["tick"]) != 80:
         raise ValueError("incomplete frame sequence")
+    if diagnostic and high_refresh:
+        raise ValueError("high refresh requires a native series")
     previous = 0
     previous_tick = 0
     last_width = 92
@@ -20,14 +33,13 @@ def inspect(rows, mode, diagnostic):
         raise ValueError("invalid startup timestamps")
     moving = 0
     done = False
-    for row in rows:
+    for index, row in enumerate(rows):
         if any(row[key] != identity[key] for key in ("width", "height", "hz", "dpr", "start", "input", "model")):
             raise ValueError("mixed runs")
         if not all(math.isfinite(float(row[k])) for k in ("hz", "dpr", "extent")):
             raise ValueError("nonfinite data")
-        if not diagnostic and (int(row["width"]) != 1920 or int(row["height"]) != 1080
-                               or abs(float(row["hz"]) - 60) > 0.1 or float(row["dpr"]) != 1):
-            raise ValueError("expected 1920x1080 at 60 Hz and DPR 1")
+        if not diagnostic and index == 0:
+            check_display(identity, high_refresh)
         timestamp = int(row["submitted"])
         if timestamp <= previous:
             raise ValueError("non-monotone frame trace")
@@ -63,6 +75,7 @@ def main():
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--diagnostic", action="store_true")
     group.add_argument("--rehearse", action="store_true")
+    group.add_argument("--high-refresh", action="store_true")
     parser.add_argument("--reduced", action="store_true")
     parser.add_argument("--cold", choices=["Full", "Off"])
     args = parser.parse_args()
@@ -71,10 +84,17 @@ def main():
     if args.rehearse and args.cold:
         parser.error("cold launch must be separate")
     args.diagnostic |= args.rehearse
+    if args.high_refresh and (os.getenv("QT_QPA_PLATFORM") != "wayland" or any(
+        os.getenv(key) for key in ("QT_SCALE_FACTOR", "QT_SCREEN_SCALE_FACTORS", "QT_DEVICE_PIXEL_RATIO")
+    )):
+        parser.error("use native Wayland and compositor scale without Qt overrides")
     args.out.mkdir(exist_ok=False)
     exe = args.sample.resolve()
     digest = hashlib.sha256(exe.read_bytes()).hexdigest()
     info = {"reduced": args.reduced, "rehearsal": args.rehearse, "cold": args.cold, "diagnostic": args.diagnostic, "sha256": digest, "platform": os.getenv("QT_QPA_PLATFORM")}
+    if args.high_refresh:
+        info["high_refresh"] = True
+    screens = set()
     (args.out / "environment.json").write_text(json.dumps(info))
 
     def capture(name, mode):
@@ -85,7 +105,12 @@ def main():
         if not args.diagnostic and b"platform=wayland\n" not in result.stderr.splitlines(keepends=True):
             raise ValueError("native Wayland required")
         with path.open() as stream:
-            return inspect(list(csv.DictReader(stream)), mode, args.diagnostic)
+            rows = list(csv.DictReader(stream))
+        active = inspect(rows, mode, args.diagnostic, args.high_refresh)
+        screens.add(tuple(rows[0][key] for key in ("width", "height", "hz", "dpr")))
+        if len(screens) != 1:
+            raise ValueError("display changed during series")
+        return active
 
     if args.cold:
         capture("cold", args.cold)
