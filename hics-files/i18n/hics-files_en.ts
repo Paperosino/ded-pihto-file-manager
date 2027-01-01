@@ -10585,6 +10585,18 @@ Existing   %2</translation>
     <context>
         <name>ConflictTable</name>
         <message>
+            <source>Permissions, ownership, ACLs or attributes may not transfer. Check the report.</source>
+            <translation>Permissions, ownership, ACLs or attributes may not transfer. Check the report.</translation>
+        </message>
+        <message>
+            <source>Merge skips occupied files.</source>
+            <translation>Merge skips occupied files.</translation>
+        </message>
+        <message>
+            <source>Replace exchanges the entire item, including folder contents. The existing metadata moves to a backup.</source>
+            <translation>Replace exchanges the entire item, including folder contents. The existing metadata moves to a backup.</translation>
+        </message>
+        <message>
             <source>Conflicts · %1    Actions · %2</source>
             <extracomment>%1 counts conflicts and %2 counts assigned actions.</extracomment>
             <translation>Conflicts · %1    Actions · %2</translation>
@@ -10633,10 +10645,6 @@ Existing   %2</translation>
         <message>
             <source>Clear selection</source>
             <translation>Clear selection</translation>
-        </message>
-        <message>
-            <source>Replace exchanges the entire item, including folder contents. The existing metadata moves to a backup. Merge skips occupied files. Permissions, ownership, ACLs or attributes may not transfer. Check the report.</source>
-            <translation>Replace exchanges the entire item, including folder contents. The existing metadata moves to a backup. Merge skips occupied files. Permissions, ownership, ACLs or attributes may not transfer. Check the report.</translation>
         </message>
         <message>
             <source>Select rows, then choose an action. New conflicts are skipped. Suggested names are checked again before writing.</source>

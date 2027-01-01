@@ -10632,6 +10632,18 @@ Existing   %2</source>
     <context>
         <name>ConflictTable</name>
         <message>
+            <source>Permissions, ownership, ACLs or attributes may not transfer. Check the report.</source>
+            <translation>Ĥíĉš Fíĺéš: Ṕéŕmíššíóńš, óŵńéŕšĥíṕ, ÁĈĹš óŕ áţţŕíƀúţéš máý ńóţ ţŕáńšƒéŕ. Ĉĥéĉķ ţĥé ŕéṕóŕţ.···························</translation>
+        </message>
+        <message>
+            <source>Merge skips occupied files.</source>
+            <translation>Ĥíĉš Fíĺéš: Méŕĝé šķíṕš óĉĉúṕíéđ ƒíĺéš.·········</translation>
+        </message>
+        <message>
+            <source>Replace exchanges the entire item, including folder contents. The existing metadata moves to a backup.</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéṕĺáĉé éẋĉĥáńĝéš ţĥé éńţíŕé íţém, íńĉĺúđíńĝ ƒóĺđéŕ ĉóńţéńţš. Ţĥé éẋíšţíńĝ méţáđáţá móṽéš ţó á ƀáĉķúṕ.···································</translation>
+        </message>
+        <message>
             <source>Conflicts · %1    Actions · %2</source>
             <extracomment>%1 counts conflicts and %2 counts assigned actions.</extracomment>
             <translation>Ĥíĉš Fíĺéš: Ĉóńƒĺíĉţš · %1    Áĉţíóńš · %2··········</translation>
@@ -10680,10 +10692,6 @@ Existing   %2</source>
         <message>
             <source>Clear selection</source>
             <translation>Ĥíĉš Fíĺéš: Ĉĺéáŕ šéĺéĉţíóń·····</translation>
-        </message>
-        <message>
-            <source>Replace exchanges the entire item, including folder contents. The existing metadata moves to a backup. Merge skips occupied files. Permissions, ownership, ACLs or attributes may not transfer. Check the report.</source>
-            <translation>Ĥíĉš Fíĺéš: Ŕéṕĺáĉé éẋĉĥáńĝéš ţĥé éńţíŕé íţém, íńĉĺúđíńĝ ƒóĺđéŕ ĉóńţéńţš. Ţĥé éẋíšţíńĝ méţáđáţá móṽéš ţó á ƀáĉķúṕ. Méŕĝé šķíṕš óĉĉúṕíéđ ƒíĺéš. Ṕéŕmíššíóńš, óŵńéŕšĥíṕ, ÁĈĹš óŕ áţţŕíƀúţéš máý ńóţ ţŕáńšƒéŕ. Ĉĥéĉķ ţĥé ŕéṕóŕţ.·········································································</translation>
         </message>
         <message>
             <source>Select rows, then choose an action. New conflicts are skipped. Suggested names are checked again before writing.</source>

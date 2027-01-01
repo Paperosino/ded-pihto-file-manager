@@ -10632,6 +10632,18 @@ Existing   %2</source>
     <context>
         <name>ConflictTable</name>
         <message>
+            <source>Permissions, ownership, ACLs or attributes may not transfer. Check the report.</source>
+            <translation>Права, владелец, ACL и атрибуты могут не перенестись. Проверьте отчёт.</translation>
+        </message>
+        <message>
+            <source>Merge skips occupied files.</source>
+            <translation>При объединении занятые файлы пропускаются.</translation>
+        </message>
+        <message>
+            <source>Replace exchanges the entire item, including folder contents. The existing metadata moves to a backup.</source>
+            <translation>Замена затрагивает весь объект, включая содержимое папки. Прежние метаданные сохраняются в резервной копии.</translation>
+        </message>
+        <message>
             <source>Conflicts · %1    Actions · %2</source>
             <extracomment>%1 counts conflicts and %2 counts assigned actions.</extracomment>
             <translation>Конфликты · %1    Решения · %2</translation>
@@ -10680,10 +10692,6 @@ Existing   %2</source>
         <message>
             <source>Clear selection</source>
             <translation>Снять выделение</translation>
-        </message>
-        <message>
-            <source>Replace exchanges the entire item, including folder contents. The existing metadata moves to a backup. Merge skips occupied files. Permissions, ownership, ACLs or attributes may not transfer. Check the report.</source>
-            <translation>Замена затрагивает весь объект, включая содержимое папки. Прежние метаданные сохраняются в резервной копии. При объединении занятые файлы пропускаются. Права, владелец, ACL и атрибуты могут не перенестись. Проверьте отчёт.</translation>
         </message>
         <message>
             <source>Select rows, then choose an action. New conflicts are skipped. Suggested names are checked again before writing.</source>

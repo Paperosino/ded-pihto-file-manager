@@ -74,6 +74,26 @@ if (qgetenv("CHECK_MODE").startsWith("table")) {
   click("reviewTable");
   w->resize(640, 480);
   frame();
+  auto cell = [&](QString prefix, int i) {
+    auto part = visibleItem(w->contentItem(), prefix + QString::number(i));
+    require(part, qPrintable(prefix));
+    return part;
+  };
+  QSet<QString> fills;
+  for (int i : {a, b, d}) {
+    auto source = cell("conflictSource", i)->property("text").toString();
+    source.remove(QChar(0x2066)).remove(QChar(0x2068)).remove(QChar(0x2069));
+    const auto name = i == a ? "alpha.txt" : i == b ? "beta.txt" : "group";
+    require(source == QStringLiteral("/work/home/") + name,
+            "readable source path");
+    fills.insert(cell("decision", i)->property("color").toString());
+  }
+  require(fills.size() == 3 && visibleItem(w->contentItem(), "replacementWarning") &&
+              visibleItem(w->contentItem(), "submitTable")->property("highlighted").toBool(),
+          "distinct decisions, warning and primary action");
+  auto candidate = cell("conflictTarget", b)->property("text").toString();
+  require(candidate.contains("beta<b><u>&nbsp;(2)</u></b>.txt"),
+          "only inserted name fragment emphasized");
   require(w->grabWindow().save("/work/plan.png") && clean(),
           "read only review");
   bool late = qgetenv("CHECK_MODE") == "table-late";

@@ -51,6 +51,60 @@ Dialog {
         choices = next;
         marked = {};
     }
+    readonly property bool replacing: Object.values(choices).includes("replace")
+    readonly property bool merging: Object.values(choices).includes("merge")
+    function icon(action) {
+        return action === "replace" ? "swap_horiz" : action === "merge" ? "folder_open"
+             : action === "both" ? "file_copy" : "arrow_forward";
+    }
+    function escapeName(value) {
+        return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+                    .replace(/ /g, "&nbsp;");
+    }
+    function changedName(before, after) {
+        const a = Array.from(Format.displayName(before).slice(1, -1));
+        const b = Array.from(Format.displayName(after).slice(1, -1));
+        const limit = Math.min(a.length, b.length);
+        let start = 0;
+        let end = 0;
+        while (start < limit && a[start] === b[start])
+            ++start;
+        while (end < limit - start && a[a.length - 1 - end] === b[b.length - 1 - end])
+            ++end;
+        const stop = b.length - end;
+        return "\u2068" + escapeName(b.slice(0, start).join("")) + "<b><u>"
+                + escapeName(b.slice(start, stop).join("")) + "</u></b>"
+                + escapeName(b.slice(stop).join("")) + "\u2069";
+    }
+    component Decision: Rectangle {
+        required property string action
+        readonly property color ink: action === "replace" ? Theme.onErrorContainer
+            : action === "both" ? Theme.onSuccessContainer
+            : action === "merge" ? Theme.onTertiaryContainer : Theme.onSurfaceVariant
+        color: action === "replace" ? Theme.errorContainer : action === "both"
+            ? Theme.successContainer : action === "merge" ? Theme.tertiaryContainer : Theme.surfaceContainerHigh
+        radius: Theme.radiusSmall
+        implicitHeight: Math.max(label.implicitHeight, glyph.implicitHeight) + Theme.spaceM
+        MaterialIcon {
+            id: glyph
+            anchors.left: parent.left
+            anchors.leftMargin: Theme.spaceS
+            anchors.verticalCenter: parent.verticalCenter
+            symbol: table.icon(parent.action)
+            color: parent.ink
+            Accessible.ignored: true
+        }
+        Label {
+            id: label
+            anchors.left: glyph.right
+            anchors.right: parent.right
+            anchors.margins: Theme.spaceS
+            anchors.verticalCenter: parent.verticalCenter
+            text: table.describe(parent.action)
+            color: parent.ink
+            wrapMode: Text.Wrap
+        }
+    }
     function describe(action: string): string {
         if (action === "replace")
             return qsTr("Replace");
@@ -86,6 +140,7 @@ Dialog {
     anchors.centerIn: parent
     width: Math.min(Theme.scaled(940), (parent?.width || 0) - Theme.spaceL)
     height: Math.min(Theme.scaled(670), (parent?.height || 0) - Theme.spaceL)
+    font.pixelSize: Theme.fontNormal
     padding: Theme.spaceL
     modal: true
     focus: true
@@ -136,6 +191,7 @@ Dialog {
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
+            spacing: Theme.spaceXS
             model: table.rows || []
             currentIndex: -1
             ScrollBar.vertical: ScrollBar {}
@@ -149,7 +205,7 @@ Dialog {
                 width: list.width - Theme.spaceL
                 padding: Theme.spaceS
                 highlighted: !!table.marked[modelData.index]
-                Accessible.name: modelData.source + " " + table.describe(choice) + " " + target
+                Accessible.name: Format.displayPath(modelData.source) + " " + table.describe(choice) + " " + Format.displayLiteralPath(target)
                 Accessible.selected: highlighted
                 background: Rectangle {
                     color: entry.highlighted ? Theme.primaryContainer : Theme.surfaceContainerLow
@@ -160,15 +216,23 @@ Dialog {
                 contentItem: RowLayout {
                     Label {
                         Layout.fillWidth: true
-                        text: (entry.highlighted ? "✓  " : "") + entry.modelData.source
+                        objectName: "conflictSource" + entry.modelData.index
+                        text: (entry.highlighted ? "✓  " : "") + Format.displayPath(entry.modelData.source)
                         textFormat: Text.PlainText
                         wrapMode: Text.WrapAnywhere
                         color: entry.highlighted ? Theme.onPrimaryContainer : Theme.onSurface
                     }
+                    Decision {
+                        objectName: "decision" + entry.modelData.index
+                        Layout.preferredWidth: Math.min(entry.width * 0.36, Theme.scaled(205))
+                        action: entry.choice
+                    }
                     Label {
-                        Layout.preferredWidth: entry.width * 0.43
-                        text: table.describe(entry.choice) + " → " + entry.target
-                        textFormat: Text.PlainText
+                        objectName: "conflictTarget" + entry.modelData.index
+                        Layout.preferredWidth: entry.width * 0.28
+                        text: entry.choice === "both" ? table.changedName(entry.modelData.name, entry.target)
+                                                     : Format.displayLiteralPath(entry.target)
+                        textFormat: entry.choice === "both" ? Text.StyledText : Text.PlainText
                         wrapMode: Text.WrapAnywhere
                         color: entry.highlighted ? Theme.onPrimaryContainer : Theme.onSurface
                     }
@@ -192,15 +256,36 @@ Dialog {
         }
         Label {
             Layout.fillWidth: true
+            objectName: "replacementWarning"
+            visible: table.review && table.replacing
+            padding: Theme.spaceS
+            text: qsTr("Replace exchanges the entire item, including folder contents. The existing metadata moves to a backup.")
+            color: Theme.onErrorContainer
+            background: Rectangle {
+                color: Theme.errorContainer
+                radius: Theme.radiusSmall
+            }
+            wrapMode: Text.Wrap
+        }
+        Label {
+            Layout.fillWidth: true
+            visible: table.review && table.merging
+            text: qsTr("Merge skips occupied files.")
+            color: Theme.tertiary
+            wrapMode: Text.Wrap
+        }
+        Label {
+            Layout.fillWidth: true
             visible: !!table.rows
-            text: table.review ? qsTr("Replace exchanges the entire item, including folder contents. The existing metadata moves to a backup. Merge skips occupied files. Permissions, ownership, ACLs or attributes may not transfer. Check the report.")
+            text: table.review ? qsTr("Permissions, ownership, ACLs or attributes may not transfer. Check the report.")
                 : qsTr("Select rows, then choose an action. New conflicts are skipped. Suggested names are checked again before writing.")
-            color: table.review ? Theme.primary : Theme.onSurfaceVariant
+            color: Theme.onSurfaceVariant
             wrapMode: Text.Wrap
         }
         Flow {
             Layout.fillWidth: true
             Layout.preferredHeight: implicitHeight
+            spacing: Theme.spaceS
             ToolbarButton {
                 id: cancelButton
                 onClicked: table.close()
@@ -210,12 +295,14 @@ Dialog {
             ToolbarButton {
                 onClicked: table.review = !table.review
                 objectName: "reviewTable"
+                highlighted: !table.review && enabled
                 enabled: !!table.rows && !table.count
                 text: table.review ? qsTr("Edit") : qsTr("Review plan")
             }
             ToolbarButton {
                 onClicked: table.submit()
                 objectName: "submitTable"
+                highlighted: true
                 visible: table.review
                 text: qsTr("Apply and copy")
             }
