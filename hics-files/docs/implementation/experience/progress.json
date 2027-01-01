@@ -74,7 +74,7 @@
   {"id": "B10", "priority": "P1", "status": "met", "sha": "ae304a7d1c32aa576771db674839be59a62db894", "evidence": "rename-table.md"},
   {"id": "B11", "priority": "P2", "status": "met", "sha": "398bef16b7137e8ca9fbb654fe78193fcb4a9fc7", "evidence": "portable-names.md"},
   {"id": "B12", "priority": "P2", "status": "met", "sha": "ea5e26619f964df40d2afef258d866be1b8c672d", "evidence": "paired-navigation.md"},
-  {"id": "C01", "priority": "P0", "status": "unassessed"},
+  {"id": "C01", "priority": "P0", "status": "met", "sha": "29ad1abce144db5c7ef251520fe566371cf45ed7", "evidence": "toolbar-editor.md"},
   {"id": "C02", "priority": "P0", "status": "unassessed"},
   {"id": "C03", "priority": "P0", "status": "unassessed"},
   {"id": "C04", "priority": "P1", "status": "unassessed"},
