@@ -709,6 +709,9 @@ pub(crate) mod qobject {
         #[cxx_name = "rememberPickerFolder"]
         fn remember_picker_folder(self: &FolderModel, category: &QString);
         #[qinvokable]
+        #[cxx_name = "imageCandidate"]
+        fn image_candidate(self: &FolderModel, start: i32) -> i32;
+        #[qinvokable]
         #[cxx_name = "isFileRow"]
         fn is_file_row(self: &FolderModel, row: i32) -> bool;
         #[qinvokable]

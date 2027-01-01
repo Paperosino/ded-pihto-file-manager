@@ -67,6 +67,14 @@
             <translation>Show preview</translation>
         </message>
         <message>
+            <source>Select a folder to see the next column or a file to preview it.</source>
+            <translation>Select a folder to see the next column or a file to preview it.</translation>
+        </message>
+        <message>
+            <source>Select a folder to see the next column.</source>
+            <translation>Select a folder to see the next column.</translation>
+        </message>
+        <message>
             <source>Preparing preview</source>
             <translation>Preparing preview</translation>
         </message>
@@ -1469,6 +1477,14 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
         <message>
             <source>Preparing preview</source>
             <translation>Preparing preview</translation>
+        </message>
+        <message>
+            <source>No images in the current view.</source>
+            <translation>No images in the current view.</translation>
+        </message>
+        <message>
+            <source>Go to first image</source>
+            <translation>Go to first image</translation>
         </message>
         <message>
             <source>Retry</source>

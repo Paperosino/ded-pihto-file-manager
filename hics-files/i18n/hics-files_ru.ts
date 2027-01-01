@@ -67,6 +67,14 @@
             <translation>Показать предпросмотр</translation>
         </message>
         <message>
+            <source>Select a folder to see the next column or a file to preview it.</source>
+            <translation>Выберите папку, чтобы увидеть её содержимое в следующем столбце, или файл для предпросмотра.</translation>
+        </message>
+        <message>
+            <source>Select a folder to see the next column.</source>
+            <translation>Выберите папку, чтобы увидеть её содержимое в следующем столбце.</translation>
+        </message>
+        <message>
             <source>Preparing preview</source>
             <translation>Подготовка просмотра</translation>
         </message>
@@ -1481,6 +1489,14 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
         <message>
             <source>Preparing preview</source>
             <translation>Подготовка просмотра</translation>
+        </message>
+        <message>
+            <source>No images in the current view.</source>
+            <translation>В текущем списке нет изображений.</translation>
+        </message>
+        <message>
+            <source>Go to first image</source>
+            <translation>К первому изображению</translation>
         </message>
         <message>
             <source>Retry</source>

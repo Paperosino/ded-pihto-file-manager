@@ -49,6 +49,40 @@ impl qobject::FolderModel {
         }
     }
 
+    // One bounded pass over the current projection. Never read a file to find a candidate.
+    pub fn image_candidate(&self, start: i32) -> i32 {
+        let state = self.rust();
+        let cache = state.mime_rows.try_read().ok().filter(|rows| !rows.is_empty());
+        for row in start..start.saturating_add(128) {
+            let Some(entry) = self.entry_at_row(row) else { break };
+            if entry.kind != EntryKind::File {
+                continue;
+            }
+            let mime = cache.as_ref().and_then(|rows| {
+                let uri = entry.resolve_uri(state.uri.as_ref()?).ok()?;
+                crate::row::cached_mime_at(uri.as_str(), entry, rows)
+            });
+            let candidate = match mime {
+                None | Some("" | "application/octet-stream") => entry
+                    .name
+                    .as_bytes()
+                    .rsplitn(2, |byte| *byte == b'.')
+                    .next()
+                    .filter(|_| entry.name.as_bytes().contains(&b'.'))
+                    .is_some_and(|ext| {
+                        ["png", "jpg", "jpeg", "webp", "gif", "bmp", "tiff", "tif", "avif", "heic"]
+                            .iter()
+                            .any(|suffix| ext.eq_ignore_ascii_case(suffix.as_bytes()))
+                    }),
+                Some(name) => name.starts_with("image/"),
+            };
+            if candidate {
+                return row;
+            }
+        }
+        -1
+    }
+
     pub fn is_file_row(&self, row: i32) -> bool {
         self.entry_at_row(row).is_some_and(|entry| {
             entry.kind == EntryKind::File

@@ -96,6 +96,16 @@ elif [[ $3 == ux-address ]]; then
     printf sentinel >"$base/home/Музыка 100% #1.txt"
 elif [[ $3 == ux-path ]]; then
     mkdir "$base/home/Музыка"
+elif [[ $3 == ux-gallery* ]]; then
+    mkdir "$base/home/album"
+    touch "$base/home/album/nested.png"
+    for n in {001..145}; do touch "$base/home/a$n.txt"; done
+    if [[ $3 == ux-gallery ]]; then
+        magick -size 320x140 gradient:orange-purple "$base/home/z1.png"
+        magick -size 140x320 xc:red "$base/home/z2.png"
+    elif [[ $3 == ux-gallery-broken ]]; then
+        printf '\211PNG\r\n\032\n\000\000\000\015IHDR\000' > "$base/home/z1.png"
+    fi
 elif [[ $3 == ux-views* ]]; then
     for i in 2 3; do touch "$base/home/Длинное одинаковое начало документа для проверки различимости версии-$i-очень-длинный-общий-хвост-документа.tar.gz"; done
 elif [[ $3 == ux-grid* ]]; then

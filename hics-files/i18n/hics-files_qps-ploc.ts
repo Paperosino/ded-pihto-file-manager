@@ -67,6 +67,14 @@
             <translation>Ĥíĉš Fíĺéš: Šĥóŵ ṕŕéṽíéŵ····</translation>
         </message>
         <message>
+            <source>Select a folder to see the next column or a file to preview it.</source>
+            <translation>Ĥíĉš Fíĺéš: Šéĺéĉţ á ƒóĺđéŕ ţó šéé ţĥé ńéẋţ ĉóĺúmń óŕ á ƒíĺé ţó ṕŕéṽíéŵ íţ.······················</translation>
+        </message>
+        <message>
+            <source>Select a folder to see the next column.</source>
+            <translation>Ĥíĉš Fíĺéš: Šéĺéĉţ á ƒóĺđéŕ ţó šéé ţĥé ńéẋţ ĉóĺúmń.·············</translation>
+        </message>
+        <message>
             <source>Preparing preview</source>
             <translation>Ĥíĉš Fíĺéš: Ṕŕéṕáŕíńĝ ṕŕéṽíéŵ·····</translation>
         </message>
@@ -1481,6 +1489,14 @@ Méŕĝé ĉómƀíńéš áĺĺ ƒóĺđéŕ ṕáíŕš áńđ áđđš óńĺ
         <message>
             <source>Preparing preview</source>
             <translation>Ĥíĉš Fíĺéš: Ṕŕéṕáŕíńĝ ṕŕéṽíéŵ·····</translation>
+        </message>
+        <message>
+            <source>No images in the current view.</source>
+            <translation>Ĥíĉš Fíĺéš: Ńó ímáĝéš íń ţĥé ĉúŕŕéńţ ṽíéŵ.··········</translation>
+        </message>
+        <message>
+            <source>Go to first image</source>
+            <translation>Ĥíĉš Fíĺéš: Ĝó ţó ƒíŕšţ ímáĝé·····</translation>
         </message>
         <message>
             <source>Retry</source>

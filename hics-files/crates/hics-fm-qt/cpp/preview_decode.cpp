@@ -665,7 +665,8 @@ int main(int argc, char** argv) {
         if (!raster(format)) return error("unsupported");
         if (before.st_size > maxImageInput) return error("image_input_too_large");
         originalSize = reader.size();
-        if (!originalSize.isValid() || qint64(originalSize.width()) * originalSize.height() > maxPixels)
+        if (originalSize.isEmpty()) return error("decode_failed");
+        if (qint64(originalSize.width()) * originalSize.height() > maxPixels)
             return error("image_too_large");
         if (!thumbnail && qint64(originalSize.width()) * originalSize.height() > previewLimit)
             return error("image_too_large");

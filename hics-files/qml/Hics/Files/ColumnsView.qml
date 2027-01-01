@@ -1625,6 +1625,20 @@ FocusScope {
                     }
                 }
             }
+            Label {
+                objectName: "columnsNextStep"
+                parent: viewport
+                visible: width >= Theme.scaled(200) && !columns.renderedPreviewSnapshot.length
+                width: Math.max(0, viewport.width - viewport.contentWidth)
+                x: viewport.reverseFlow ? 0 : viewport.contentWidth
+                anchors.verticalCenter: parent.verticalCenter
+                padding: Theme.spaceL
+                wrapMode: Text.Wrap
+                horizontalAlignment: Text.AlignHCenter
+                color: Theme.mOnSurfaceVariant
+                text: columns.previewEnabled ? qsTr("Select a folder to see the next column or a file to preview it.")
+                                             : qsTr("Select a folder to see the next column.")
+            }
         }
     }
 }

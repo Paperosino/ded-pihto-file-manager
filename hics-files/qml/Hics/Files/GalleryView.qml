@@ -132,6 +132,8 @@ FocusScope {
     }
 
     function syncPreview(keepPosition, explicit = false) {
+        imageSearch.stop();
+        imageSearch.exhausted = false;
         // Clear pixels before updating identifying fields. PreviewModel also rejects
         // cancelled generations; a late reply cannot relabel the previous picture.
         preview.cancel();
@@ -384,6 +386,28 @@ FocusScope {
             detail.cancel();
     }
     objectName: "galleryView"
+    Timer {
+        id: imageSearch
+        property int offset: 0
+        property bool exhausted: false
+        onTriggered: {
+            const model = gallery.directoryModel;
+            if (!gallery.visible || !gallery.directory || gallery.publishing || !gallery.interactionEnabled
+                    || model.busy || model.refreshing || model.sorting)
+                return;
+            const candidate = model.imageCandidate(offset);
+            if (candidate >= 0) {
+                gallery.choose(candidate, 0);
+                return;
+            }
+            offset += 128;
+            if (offset >= model.count)
+                exhausted = true;
+            else
+                restart();
+        }
+        interval: 1
+    }
     ArrowRepeat {
         id: arrowRepeat
     }
@@ -620,11 +644,23 @@ FocusScope {
                         }
                         Label {
                             Layout.fillWidth: true
-                            text: gallery.errorText()
+                            text: gallery.directory && imageSearch.exhausted
+                                  ? qsTr("No images in the current view.") : gallery.errorText()
                             textFormat: Text.PlainText
                             wrapMode: Text.Wrap
                             horizontalAlignment: Text.AlignHCenter
                             color: Theme.mOnSurfaceVariant
+                        }
+                        ToolbarButton {
+                            onClicked: {
+                                imageSearch.offset = 0;
+                                imageSearch.restart();
+                            }
+                            objectName: "galleryFirstImage"
+                            Layout.alignment: Qt.AlignHCenter
+                            visible: gallery.directory && !gallery.multiple && !imageSearch.exhausted
+                            enabled: !imageSearch.running && !gallery.publishing && gallery.interactionEnabled
+                            text: qsTr("Go to first image")
                         }
                         ToolbarButton {
                             onClicked: gallery.syncPreview(false, true)

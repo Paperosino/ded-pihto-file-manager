@@ -73,6 +73,7 @@ static void probe(QQuickWindow *w, QQmlEngine *) {
 #include "ux-header.inc"
 #include "ux-copy.inc"
 #include "ux-path.inc"
+#include "ux-gallery.inc"
 #include "ux-grid.inc"
 #include "pair-navigation.inc"
 #include "name-review.inc"
