@@ -2449,6 +2449,10 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
             <translation>Группировать по</translation>
         </message>
         <message>
+            <source>To change a supported ZIP entry, use File → Edit ZIP member…</source>
+            <translation>Для изменения поддерживаемой записи ZIP выберите «Файл → Изменить файл в ZIP…»</translation>
+        </message>
+        <message>
             <source>Resize sidebar</source>
             <translation>Изменить ширину боковой панели</translation>
         </message>
@@ -3114,6 +3118,10 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
         <message>
             <source>Regenerate visible thumbnails</source>
             <translation>Пересчитать видимые миниатюры</translation>
+        </message>
+        <message>
+            <source>Edit ZIP member…</source>
+            <translation>Изменить файл в ZIP…</translation>
         </message>
         <message>
             <source>Photo project groups…</source>
@@ -11440,6 +11448,94 @@ Changed: %2. Errors: %3.</source>
         <message>
             <source>Close</source>
             <translation>Закрыть</translation>
+        </message>
+    </context>
+    <context>
+        <name>ArchiveWork</name>
+        <message>
+            <source>Edit ZIP member</source>
+            <translation>Изменение файла в ZIP</translation>
+        </message>
+        <message>
+            <source>Discard the working copy and all unsaved changes?</source>
+            <translation>Удалить рабочую копию со всеми несохранёнными изменениями?</translation>
+        </message>
+        <message>
+            <source>Processing the private copy…</source>
+            <translation>Обработка рабочей копии…</translation>
+        </message>
+        <message>
+            <source>Cannot edit this entry. Choose a regular file in a supported local ZIP.</source>
+            <translation>Откройте обычный файл в локальном ZIP, который поддерживает изменение.</translation>
+        </message>
+        <message>
+            <source>Cannot read the working copy. Finish saving in the editor and try again.</source>
+            <translation>Не удалось прочитать копию. Завершите сохранение в редакторе и повторите попытку.</translation>
+        </message>
+        <message>
+            <source>Cannot save here. Choose another folder. Existing files are not replaced.</source>
+            <translation>Выберите другую папку. Существующие файлы не заменяются.</translation>
+        </message>
+        <message>
+            <source>The archive changed. Save a separate copy to keep your edits.</source>
+            <translation>Архив изменился. Сохраните отдельную копию, чтобы не потерять правки.</translation>
+        </message>
+        <message>
+            <source>Replacement failed. Check the latest changes or save a separate copy.</source>
+            <translation>Не удалось заменить файл. Проверьте изменения или сохраните отдельную копию.</translation>
+        </message>
+        <message>
+            <source>Save in the external editor, then return here to review changes.</source>
+            <translation>Сохраните файл во внешнем редакторе и вернитесь сюда для просмотра изменений.</translation>
+        </message>
+        <message>
+            <source>No changes to the working copy.</source>
+            <translation>В рабочей копии нет изменений.</translation>
+        </message>
+        <message>
+            <source>Before %1 bytes · After %2 bytes · Preview around first difference at byte %3</source>
+            <extracomment>%1 and %2 are byte counts. %3 is a zero-based byte offset.</extracomment>
+            <translation>Было %1 байт · Стало %2 байт · Фрагмент у первого отличия на позиции %3</translation>
+        </message>
+        <message>
+            <source>Original</source>
+            <translation>Оригинал</translation>
+        </message>
+        <message>
+            <source>Edited copy</source>
+            <translation>Изменённая копия</translation>
+        </message>
+        <message>
+            <source>Close</source>
+            <translation>Закрыть</translation>
+        </message>
+        <message>
+            <source>Discard copy</source>
+            <translation>Удалить копию</translation>
+        </message>
+        <message>
+            <source>Back</source>
+            <translation>Назад</translation>
+        </message>
+        <message>
+            <source>Open editor…</source>
+            <translation>Открыть редактор…</translation>
+        </message>
+        <message>
+            <source>Review changes</source>
+            <translation>Проверить изменения</translation>
+        </message>
+        <message>
+            <source>Save a copy…</source>
+            <translation>Сохранить копию…</translation>
+        </message>
+        <message>
+            <source>Replace in ZIP</source>
+            <translation>Заменить в ZIP</translation>
+        </message>
+        <message>
+            <source>Save here</source>
+            <translation>Сохранить здесь</translation>
         </message>
     </context>
 </TS>

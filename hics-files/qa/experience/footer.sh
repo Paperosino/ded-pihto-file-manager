@@ -140,6 +140,37 @@ elif [[ $3 == rules ]]; then
     ln -s missing "$base/home/broken"
 elif [[ $3 == thumbs ]]; then
     magick -size 96x96 gradient:orange-purple "$base/home/image.png"
+elif [[ $3 == zip-* ]]; then
+    mkdir "$base/data/applications"
+    cat >"$base/data/applications/fixture.desktop" <<'DESKTOP'
+[Desktop Entry]
+Type=Application
+Name=Fixture Editor
+Exec=/usr/bin/python3 /work/editor.py %f
+MimeType=text/plain;
+DESKTOP
+    printf '[Default Applications]\ntext/plain=fixture.desktop;\n[Added Associations]\ntext/plain=fixture.desktop;\n' >"$base/config/mimeapps.list"
+    python3 - "$base" "$3" <<'FIXTURE'
+import sys,zipfile,pathlib
+base=pathlib.Path(sys.argv[1])
+for path,text in [('home/sample.zip','original'),('rival.zip','another archive')]:
+    with zipfile.ZipFile(base/path,'w') as archive:
+        archive.writestr('note.txt',text)
+if sys.argv[2]=='zip-conflict':
+    (base/'conflict').touch()
+FIXTURE
+    cat > "$base/editor.py" <<'EDITOR'
+from pathlib import Path
+import sys
+path=Path(sys.argv[1])
+assert path.name=='note.txt' and path.read_bytes()==b'original'
+tmp=path.with_suffix('.save')
+tmp.write_bytes(b'edited text')
+tmp.replace(path)
+if Path('/work/conflict').exists():
+    Path('/work/rival.zip').replace('/work/home/sample.zip')
+Path('/work/edited').touch()
+EDITOR
 elif [[ $3 == sizes ]]; then
     mkdir "$base/home/folder"
     truncate -s 987654 "$base/home/folder/nested"
@@ -230,4 +261,20 @@ if [[ $3 == photos ]]; then sha256sum -c "$base/photos.sha"; fi
 if [[ $3 == project-* ]]; then
     sha256sum -c "$base/originals.sha"
     test -L "$base/home/set.01.raw" && test -d "$base/home/set.01.dng"
+fi
+
+if [[ $3 == zip-* ]]; then
+    python3 - "$base/home" "$3" <<'VERIFY'
+import sys,zipfile,pathlib
+home=pathlib.Path(sys.argv[1])
+conflict=sys.argv[2]=='zip-conflict'
+with zipfile.ZipFile(home/'sample.zip') as archive:
+    assert archive.read('note.txt')==(b'another archive' if conflict else b'edited text')
+if conflict:
+    assert (home/'note.txt').read_bytes()==b'edited text'
+else:
+    assert not (home/'note.txt').exists()
+assert not (home/'sample.zip.part').exists()
+print("PASS ZIP disk postconditions")
+VERIFY
 fi

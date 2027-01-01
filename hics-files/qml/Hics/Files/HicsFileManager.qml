@@ -9,6 +9,7 @@ import Hics.Native
 
 ApplicationWindow {
     id: window
+    readonly property bool zipEditorAvailable: /^archive:\/\/[^!]+\.zip!\/[^!]*$/.test(activeFolder?.location || "") && !activeFolder?.archiveTruncated
     property string draggedFolderUri: ""
     property var storageDialogRef: storageLoader.item
     // Keep the service, credentials flow and mount callbacks alive once requested.
@@ -139,7 +140,7 @@ ApplicationWindow {
     readonly property bool unrelatedModalOpen: trashPanel.visible || nonTrashModalOpen
     readonly property bool nonTrashModalOpen: telemetryDialog.visible || collection.visible || workspacePicker.visible || tabFinder.visible
                                               || propertyChooserLoader.showing || tarDialog.visible
-                                              || projectFiles.visible || photoReview.visible || imageActions.visible || clipboardDocument.visible || settingsCenter.visible || settingsTransfer.visible || keyEditor.visible || elementHelpDialog.visible
+                                              || archiveWork.visible || projectFiles.visible || photoReview.visible || imageActions.visible || clipboardDocument.visible || settingsCenter.visible || settingsTransfer.visible || keyEditor.visible || elementHelpDialog.visible
                                               || desktop.visible || pickerOpen
                                               || commandPalette.visible || patternDialog.visible || namedSets.visible || visitFinder.visible
                                               || undoConflict.visible || properties.visible
@@ -1642,6 +1643,10 @@ ApplicationWindow {
     onDropSlotFreeChanged: if (dropSlotFree)
                                Qt.callLater(drainDrops)
     onClosing: function (event) {
+        if (archiveWork.visible) {
+            event.accepted = false;
+            return;
+        }
         if (trashModel.purgeActive || (trashModel.busy && trashModel.purgeTotal > 0)) {
             event.accepted = false;
             if (trashModel.purgeActive && !trashModel.purgeCancelled)
@@ -1663,7 +1668,11 @@ ApplicationWindow {
         saveSplit();
     }
     onSecondaryActiveChanged: syncWatchActivity()
-    onActiveChanged: syncWatchActivity()
+    onActiveChanged: {
+        syncWatchActivity();
+        if (active)
+            archiveWork.returned();
+    }
     onVisibilityChanged: {
         syncWatchActivity();
         if (geometryReady)
@@ -1802,6 +1811,11 @@ ApplicationWindow {
                                 }
                                 ApplicationCommand {
                                     actionId: "newFile"
+                                }
+                                ApplicationCommand {
+                                    objectName: "archiveEditEntry"
+                                    actionId: "archiveEdit"
+                                    visible: window.zipEditorAvailable
                                 }
                                 ApplicationCommand {
                                     objectName: "projectFilesEntry"
@@ -6076,6 +6090,8 @@ ApplicationWindow {
                      && window.selectionStatusModel.listingFailure !== "disconnected"
             text: window.selectionStatusModel?.archiveTruncated ? qsTr(
                                                                       "Damaged archive. Showing recovered entries. Integrity is not guaranteed.") :
+                  window.zipEditorAvailable && window.selectionStatusModel === window.activeFolder ?
+                  qsTr("To change a supported ZIP entry, use File → Edit ZIP member…") :
                                                                   window.selectionStatusModel
                                                                   ?.location.startsWith(
                                                                       "archive://") ? qsTr(
@@ -9158,6 +9174,10 @@ ApplicationWindow {
                                                                  "create_new_folder",
                                                                  ["Ctrl+Shift+N", "F7"], busy, ()
                                                                  => activeFileView.beginNewFolder()),
+            action("archiveEdit", qsTr("Edit ZIP member…"), "edit", [],
+                   !archiveWork.visible && !activeFileView.treeActive && activeFileView.currentIndex >= 0
+                   && window.zipEditorAvailable && !window.activeFolder.isDirectoryRow(activeFileView.currentIndex)
+                   ? busy : unavailable, () => archiveWork.begin(window.activeFolder.rowUri(activeFileView.currentIndex))),
             action("projectFiles", qsTr("Photo project groups…"), "collections", [],
                    activeFileView.localTemplateTarget && !activeFileView.treeActive
                    ? busy : qsTr("Choose a local folder"), () => projectFiles.open()),
@@ -9817,6 +9837,11 @@ ApplicationWindow {
         autoRepeat: false
         enabled: !window.anyModalOpen && !activeFileView.contextMenuShowing &&
                  !address.inputMethodComposing && !activeFileView.typeAheadComposing
+    }
+    ArchiveWork {
+        id: archiveWork
+        service: activation
+        folder: window.activeFolder
     }
     ProjectFiles {
         id: projectFiles

@@ -2449,6 +2449,10 @@ Méŕĝé ĉómƀíńéš áĺĺ ƒóĺđéŕ ṕáíŕš áńđ áđđš óńĺ
             <translation>Ĥíĉš Fíĺéš: Ĝŕóúṕ ƀý··</translation>
         </message>
         <message>
+            <source>To change a supported ZIP entry, use File → Edit ZIP member…</source>
+            <translation>Ĥíĉš Fíĺéš: Ţó ĉĥáńĝé á šúṕṕóŕţéđ ŽÍṔ éńţŕý, úšé Ƒíĺé → Éđíţ ŽÍṔ mémƀéŕ…·····················</translation>
+        </message>
+        <message>
             <source>Resize sidebar</source>
             <translation>Ĥíĉš Fíĺéš: Ŕéšížé šíđéƀáŕ····</translation>
         </message>
@@ -3114,6 +3118,10 @@ Méŕĝé ĉómƀíńéš áĺĺ ƒóĺđéŕ ṕáíŕš áńđ áđđš óńĺ
         <message>
             <source>Regenerate visible thumbnails</source>
             <translation>Ĥíĉš Fíĺéš: Ŕéĝéńéŕáţé ṽíšíƀĺé ţĥúmƀńáíĺš··········</translation>
+        </message>
+        <message>
+            <source>Edit ZIP member…</source>
+            <translation>Ĥíĉš Fíĺéš: Éđíţ ŽÍṔ mémƀéŕ…·····</translation>
         </message>
         <message>
             <source>Photo project groups…</source>
@@ -11440,6 +11448,94 @@ Changed: %2. Errors: %3.</source>
         <message>
             <source>Close</source>
             <translation>Ĥíĉš Fíĺéš: Ĉĺóšé·</translation>
+        </message>
+    </context>
+    <context>
+        <name>ArchiveWork</name>
+        <message>
+            <source>Edit ZIP member</source>
+            <translation>Ĥíĉš Fíĺéš: Éđíţ ŽÍṔ mémƀéŕ·····</translation>
+        </message>
+        <message>
+            <source>Discard the working copy and all unsaved changes?</source>
+            <translation>Ĥíĉš Fíĺéš: Đíšĉáŕđ ţĥé ŵóŕķíńĝ ĉóṕý áńđ áĺĺ úńšáṽéđ ĉĥáńĝéš?·················</translation>
+        </message>
+        <message>
+            <source>Processing the private copy…</source>
+            <translation>Ĥíĉš Fíĺéš: Ṕŕóĉéššíńĝ ţĥé ṕŕíṽáţé ĉóṕý…·········</translation>
+        </message>
+        <message>
+            <source>Cannot edit this entry. Choose a regular file in a supported local ZIP.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉáńńóţ éđíţ ţĥíš éńţŕý. Ĉĥóóšé á ŕéĝúĺáŕ ƒíĺé íń á šúṕṕóŕţéđ ĺóĉáĺ ŽÍṔ.························</translation>
+        </message>
+        <message>
+            <source>Cannot read the working copy. Finish saving in the editor and try again.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉáńńóţ ŕéáđ ţĥé ŵóŕķíńĝ ĉóṕý. Ƒíńíšĥ šáṽíńĝ íń ţĥé éđíţóŕ áńđ ţŕý áĝáíń.·························</translation>
+        </message>
+        <message>
+            <source>Cannot save here. Choose another folder. Existing files are not replaced.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉáńńóţ šáṽé ĥéŕé. Ĉĥóóšé áńóţĥéŕ ƒóĺđéŕ. Éẋíšţíńĝ ƒíĺéš áŕé ńóţ ŕéṕĺáĉéđ.·························</translation>
+        </message>
+        <message>
+            <source>The archive changed. Save a separate copy to keep your edits.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé áŕĉĥíṽé ĉĥáńĝéđ. Šáṽé á šéṕáŕáţé ĉóṕý ţó ķééṕ ýóúŕ éđíţš.·····················</translation>
+        </message>
+        <message>
+            <source>Replacement failed. Check the latest changes or save a separate copy.</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéṕĺáĉéméńţ ƒáíĺéđ. Ĉĥéĉķ ţĥé ĺáţéšţ ĉĥáńĝéš óŕ šáṽé á šéṕáŕáţé ĉóṕý.························</translation>
+        </message>
+        <message>
+            <source>Save in the external editor, then return here to review changes.</source>
+            <translation>Ĥíĉš Fíĺéš: Šáṽé íń ţĥé éẋţéŕńáĺ éđíţóŕ, ţĥéń ŕéţúŕń ĥéŕé ţó ŕéṽíéŵ ĉĥáńĝéš.······················</translation>
+        </message>
+        <message>
+            <source>No changes to the working copy.</source>
+            <translation>Ĥíĉš Fíĺéš: Ńó ĉĥáńĝéš ţó ţĥé ŵóŕķíńĝ ĉóṕý.··········</translation>
+        </message>
+        <message>
+            <source>Before %1 bytes · After %2 bytes · Preview around first difference at byte %3</source>
+            <extracomment>%1 and %2 are byte counts. %3 is a zero-based byte offset.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Ɓéƒóŕé %1 ƀýţéš · Áƒţéŕ %2 ƀýţéš · Ṕŕéṽíéŵ áŕóúńđ ƒíŕšţ đíƒƒéŕéńĉé áţ ƀýţé %3··························</translation>
+        </message>
+        <message>
+            <source>Original</source>
+            <translation>Ĥíĉš Fíĺéš: Óŕíĝíńáĺ··</translation>
+        </message>
+        <message>
+            <source>Edited copy</source>
+            <translation>Ĥíĉš Fíĺéš: Éđíţéđ ĉóṕý···</translation>
+        </message>
+        <message>
+            <source>Close</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĺóšé·</translation>
+        </message>
+        <message>
+            <source>Discard copy</source>
+            <translation>Ĥíĉš Fíĺéš: Đíšĉáŕđ ĉóṕý····</translation>
+        </message>
+        <message>
+            <source>Back</source>
+            <translation>Ĥíĉš Fíĺéš: Ɓáĉķ·</translation>
+        </message>
+        <message>
+            <source>Open editor…</source>
+            <translation>Ĥíĉš Fíĺéš: Óṕéń éđíţóŕ…····</translation>
+        </message>
+        <message>
+            <source>Review changes</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéṽíéŵ ĉĥáńĝéš····</translation>
+        </message>
+        <message>
+            <source>Save a copy…</source>
+            <translation>Ĥíĉš Fíĺéš: Šáṽé á ĉóṕý…····</translation>
+        </message>
+        <message>
+            <source>Replace in ZIP</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéṕĺáĉé íń ŽÍṔ····</translation>
+        </message>
+        <message>
+            <source>Save here</source>
+            <translation>Ĥíĉš Fíĺéš: Šáṽé ĥéŕé···</translation>
         </message>
     </context>
 </TS>

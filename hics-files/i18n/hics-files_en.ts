@@ -2436,6 +2436,10 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
             <translation>Group by</translation>
         </message>
         <message>
+            <source>To change a supported ZIP entry, use File → Edit ZIP member…</source>
+            <translation>To change a supported ZIP entry, use File → Edit ZIP member…</translation>
+        </message>
+        <message>
             <source>Resize sidebar</source>
             <translation>Resize sidebar</translation>
         </message>
@@ -3089,6 +3093,10 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
         <message>
             <source>Regenerate visible thumbnails</source>
             <translation>Regenerate visible thumbnails</translation>
+        </message>
+        <message>
+            <source>Edit ZIP member…</source>
+            <translation>Edit ZIP member…</translation>
         </message>
         <message>
             <source>Photo project groups…</source>
@@ -11393,6 +11401,94 @@ Changed: %2. Errors: %3.</translation>
         <message>
             <source>Close</source>
             <translation>Close</translation>
+        </message>
+    </context>
+    <context>
+        <name>ArchiveWork</name>
+        <message>
+            <source>Edit ZIP member</source>
+            <translation>Edit ZIP member</translation>
+        </message>
+        <message>
+            <source>Discard the working copy and all unsaved changes?</source>
+            <translation>Discard the working copy and all unsaved changes?</translation>
+        </message>
+        <message>
+            <source>Processing the private copy…</source>
+            <translation>Processing the private copy…</translation>
+        </message>
+        <message>
+            <source>Cannot edit this entry. Choose a regular file in a supported local ZIP.</source>
+            <translation>Cannot edit this entry. Choose a regular file in a supported local ZIP.</translation>
+        </message>
+        <message>
+            <source>Cannot read the working copy. Finish saving in the editor and try again.</source>
+            <translation>Cannot read the working copy. Finish saving in the editor and try again.</translation>
+        </message>
+        <message>
+            <source>Cannot save here. Choose another folder. Existing files are not replaced.</source>
+            <translation>Cannot save here. Choose another folder. Existing files are not replaced.</translation>
+        </message>
+        <message>
+            <source>The archive changed. Save a separate copy to keep your edits.</source>
+            <translation>The archive changed. Save a separate copy to keep your edits.</translation>
+        </message>
+        <message>
+            <source>Replacement failed. Check the latest changes or save a separate copy.</source>
+            <translation>Replacement failed. Check the latest changes or save a separate copy.</translation>
+        </message>
+        <message>
+            <source>Save in the external editor, then return here to review changes.</source>
+            <translation>Save in the external editor, then return here to review changes.</translation>
+        </message>
+        <message>
+            <source>No changes to the working copy.</source>
+            <translation>No changes to the working copy.</translation>
+        </message>
+        <message>
+            <source>Before %1 bytes · After %2 bytes · Preview around first difference at byte %3</source>
+            <extracomment>%1 and %2 are byte counts. %3 is a zero-based byte offset.</extracomment>
+            <translation>Before %1 bytes · After %2 bytes · Preview around first difference at byte %3</translation>
+        </message>
+        <message>
+            <source>Original</source>
+            <translation>Original</translation>
+        </message>
+        <message>
+            <source>Edited copy</source>
+            <translation>Edited copy</translation>
+        </message>
+        <message>
+            <source>Close</source>
+            <translation>Close</translation>
+        </message>
+        <message>
+            <source>Discard copy</source>
+            <translation>Discard copy</translation>
+        </message>
+        <message>
+            <source>Back</source>
+            <translation>Back</translation>
+        </message>
+        <message>
+            <source>Open editor…</source>
+            <translation>Open editor…</translation>
+        </message>
+        <message>
+            <source>Review changes</source>
+            <translation>Review changes</translation>
+        </message>
+        <message>
+            <source>Save a copy…</source>
+            <translation>Save a copy…</translation>
+        </message>
+        <message>
+            <source>Replace in ZIP</source>
+            <translation>Replace in ZIP</translation>
+        </message>
+        <message>
+            <source>Save here</source>
+            <translation>Save here</translation>
         </message>
     </context>
 </TS>

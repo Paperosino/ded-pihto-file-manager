@@ -1,10 +1,12 @@
 //! Keep the selected archive generation pinned across an external editing session.
+mod work;
 use super::{
     BTreeSet, Edit, File, OFlags, OpContext, Path, Result, compact, guarded, key, open, protection,
     stamp,
 };
 use crate::{Address, Archive};
 use std::{ffi::OsStr, fs::Metadata, os::unix::ffi::OsStrExt, path::PathBuf};
+pub use work::Work;
 
 /// A verified original member. No archive locks are held while the user edits.
 pub struct Original {
@@ -108,17 +110,20 @@ mod tests {
         let copy = dir.path().join("review.txt");
         let second = Original::extract(&uri, &mut File::create_new(&copy)?, &ctx)?;
         assert_eq!(fs::read(&copy)?, b"edited");
-        assert!(second.unchanged());
+        assert!(second.unchanged(), "fresh archive unexpectedly stale");
         let rival = dir.path().join("rival.zip");
         fs::copy(&target, &rival)?;
         fs::rename(&rival, &target)?;
         let before = fs::read(&target)?;
         fs::write(&copy, b"still recoverable")?;
-        assert!(!second.unchanged());
-        assert!(second.replace(&copy, &ctx).is_err());
+        assert!(!second.unchanged(), "replacement was not detected");
+        assert!(second.replace(&copy, &ctx).is_err(), "replacement overwrote a rival archive");
         assert_eq!(fs::read(&target)?, before);
         assert_eq!(fs::read(&copy)?, b"still recoverable");
-        assert!(!target.with_extension("zip.part").exists());
+        assert_eq!(
+            fs::symlink_metadata(target.with_extension("zip.part")).err().map(|e| e.kind()),
+            Some(std::io::ErrorKind::NotFound)
+        );
         Ok(())
     }
 }

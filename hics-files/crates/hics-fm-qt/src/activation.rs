@@ -6,6 +6,7 @@ use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
 use hics_fm_backend_local::{LocalBackend, PreparedFile, PreparedOpen};
 
+mod archive_work;
 mod desktop;
 pub use qobject::portal_worker;
 #[cxx_qt::bridge(namespace = "hics")]
@@ -25,6 +26,7 @@ mod qobject {
         #[base = PortalClient]
         #[qml_element]
         #[qproperty(QString, applications)]
+        #[qproperty(QString, archive_review, cxx_name = "archiveReview")]
         #[qproperty(bool, association_failed, cxx_name = "associationFailed")]
         #[qproperty(bool, preparing)]
         #[qproperty(bool, needs_choice, cxx_name = "needsChoice")]
@@ -35,6 +37,9 @@ mod qobject {
         #[qproperty(bool, exec_choice, cxx_name = "execChoice")]
         #[qproperty(bool, launch_only, cxx_name = "launchOnly")]
         type FileActivation = super::FileActivationRust;
+        #[qinvokable]
+        #[cxx_name = "archiveCommand"]
+        fn archive_command(self: Pin<&mut FileActivation>, action: &QString, uri: &QString);
         #[qinvokable]
         fn open(self: Pin<&mut FileActivation>, uri: &QString, name: &QString, ask: bool);
         #[qinvokable]
@@ -107,6 +112,9 @@ use tokio_util::sync::CancellationToken;
 
 #[derive(Default)]
 pub struct FileActivationRust {
+    archive_review: QString,
+    archive_work: Option<hics_fm_backend_archive::edit::external::Work>,
+    archive_running: bool,
     desktop_ack: Option<tokio::sync::oneshot::Sender<()>>,
     applications: QString,
     choices: Option<desktop::Choices>,
@@ -478,7 +486,7 @@ impl qobject::FileActivation {
                         }
                         // A chooser URI may be a temporary grant. Never persist it
                         // or write our local open-count xattr through that grant.
-                        if !external {
+                        if !external && model.rust().archive_work.is_none() {
                             model.as_mut().rust_mut().recent = Some((uri, opened));
                         }
                         if let Some(choices) = choices {

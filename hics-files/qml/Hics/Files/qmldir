@@ -3,6 +3,7 @@ singleton Motion 1.0 Motion.qml
 ExtractionPanel 1.0 ExtractionPanel.qml
 ArchiveEncodingBar 1.0 ArchiveEncodingBar.qml
 ArchiveSecret 1.0 ArchiveSecret.qml
+ArchiveWork 1.0 ArchiveWork.qml
 ProviderColumns 1.0 ProviderColumns.qml
 ToolbarButton 1.0 ToolbarButton.qml
 MaterialIcon 1.0 MaterialIcon.qml
