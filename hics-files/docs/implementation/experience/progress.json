@@ -80,7 +80,7 @@
   {"id": "C04", "priority": "P1", "status": "met", "sha": "5548dc1865b671e22dc65f6b9f70c5214bc5f047", "evidence": "folder-purpose.md"},
   {"id": "C05", "priority": "P1", "status": "met", "sha": "6a2951e58a8ef692976be5c9bf7f37f5524992b0", "evidence": "row-rules.md"},
   {"id": "C06", "priority": "P1", "status": "met", "sha": "933538a9317471caa846414117b5bc82dec3adcc", "evidence": "folder-art.md"},
-  {"id": "C07", "priority": "P1", "status": "unassessed"},
+  {"id": "C07", "priority": "P1", "status": "met", "sha": "d98bba1c106827955471bff31c8b893f5b4086a2", "evidence": "icon-caption.md"},
   {"id": "C08", "priority": "P1", "status": "unassessed"},
   {"id": "C09", "priority": "P1", "status": "unassessed"},
   {"id": "C10", "priority": "P2", "status": "unassessed"},
