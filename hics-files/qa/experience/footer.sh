@@ -85,6 +85,7 @@ for n in {001..080}; do echo abc >"$base/home/file$n"; done
 fi
 g++ -shared -fPIC -o "$base/probe.so" "$probe" $(pkg-config --cflags --libs Qt6Quick Qt6Test)
 modes=("$3")
+if [[ $3 == widths ]]; then modes+=(widths-restart); fi
 if [[ $3 == builder-edit ]]; then modes+=(builder-restart); fi
 if [[ $3 == context-edit ]]; then modes+=(context-restart); fi
 if [[ $3 == toolbar-preset ]]; then modes+=(toolbar-preset-restart); fi

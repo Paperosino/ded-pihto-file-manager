@@ -342,9 +342,10 @@ FocusScope {
                                               * columnGap + resizeGap + 2 * Theme.rowInset
     // Distribute the extra space once. Independent RowLayouts can otherwise
     // allocate different slack to a label and its header while resizing.
-    readonly property real detailsNameWidth: Math.max(nameColumnWidth, Math.floor(width
+    readonly property real detailsNameWidth: !providerActive && columnWidths[0] > 0
+                                             ? nameColumnWidth : Math.max(nameColumnWidth, Math.floor(width
                                                                                   - fixedColumnsWidth))
-    readonly property real detailsContentWidth: detailsNameWidth + fixedColumnsWidth
+    readonly property real detailsContentWidth: Math.max(width, detailsNameWidth + fixedColumnsWidth)
     property real wheelRemainder: 0
     property int zoomGeneration: 0
     readonly property string typeAheadText: typeInput.text

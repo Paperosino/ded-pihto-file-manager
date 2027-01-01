@@ -53,7 +53,9 @@ Item {
     /// Store a width for one column, clamped to a readable minimum.
     function setColumnWidth(index, value) {
         const next = widths.slice();
-        next[index] = Math.max(Theme.scaled(48), Math.round(value));
+        if (index >= 2 && !next[0])
+            next[0] = Math.round(nameWidth);
+        next[index] = Math.min(16384, Math.max(Theme.scaled(index === 0 ? 120 : 64), Math.round(value)));
         // FileView owns widths; assigning here would remove its input binding and
         // leave this header on the old folder's values after navigation.
         columnWidthsChanged(next);
@@ -271,16 +273,14 @@ Item {
                 elide: Text.ElideMiddle
             }
         }
-        // Drag handle between Size and Modified: drag resizes, double click auto-fits
-        // (REQ-VIEW-031). It fills the dedicated column gap, so it overlaps neither cell's
-        // label and is easy to grab. It is a sibling of the layout (not a layout child),
-        // positioned from the layout's cells without adding a slot or cross-parent anchors.
-        Item {
-            objectName: "sizeResizeHandle"
-            // Read the layout positions explicitly so its later geometry changes invalidate
-            // this binding. mapToItem alone does not subscribe to the slot's changing x.
-            x: row.x + modifiedSlot.x + (row.rtl ? modifiedSlot.width + header.handleWidth / 2 :
-                                                   -header.handleWidth / 2) - header.handleWidth / 2
+        component ColumnGrip: Item {
+            id: grip
+            required property int column
+            required property Item cell
+            required property string title
+            readonly property real boundary: row.x + cell.x + (row.rtl ? 0 : cell.width)
+            x: Math.max(0, Math.min(header.contentWidth - width,
+                        boundary + (row.rtl ? -1 : 1) * (column === 1 ? width : row.gap) / 2 - width / 2))
             width: header.handleWidth
             height: header.implicitHeight
             z: 1
@@ -303,41 +303,73 @@ Item {
                 id: handle
                 property real startX: 0
                 property int startWidth: 0
+                Keys.onPressed: event => {
+                    if (event.key !== Qt.Key_Home || event.modifiers !== Qt.NoModifier)
+                        return;
+                    event.accepted = true;
+                    const next = header.widths.slice();
+                    next[grip.column] = 0;
+                    header.columnWidthsChanged(next);
+                }
                 Keys.onLeftPressed: event => {
                     event.accepted = true;
-                    header.setColumnWidth(1, header.sizeWidth + (row.rtl ? 8 : -8));
+                    header.setColumnWidth(grip.column, grip.cell.width + (row.rtl ? 8 : -8));
                 }
                 Keys.onRightPressed: event => {
                     event.accepted = true;
-                    header.setColumnWidth(1, header.sizeWidth + (row.rtl ? -8 : 8));
+                    header.setColumnWidth(grip.column, grip.cell.width + (row.rtl ? -8 : 8));
                 }
-                Keys.onReturnPressed: header.autoFit(1)
-                Keys.onEnterPressed: header.autoFit(1)
-                Keys.onSpacePressed: header.autoFit(1)
+                Keys.onReturnPressed: header.autoFit(grip.column)
+                Keys.onEnterPressed: header.autoFit(grip.column)
+                Keys.onSpacePressed: header.autoFit(grip.column)
                 // The handle itself may move during resize: measure both events in the
                 // fixed header row, so a second move does not subtract that movement again.
                 onPressed: mouse => {
                     startX = handle.mapToItem(header, mouse.x, mouse.y).x;
-                    startWidth = header.sizeWidth;
+                    startWidth = grip.cell.width;
                 }
                 onPositionChanged: mouse => {
                     if (!pressed)
                         return;
                     const currentX = handle.mapToItem(header, mouse.x, mouse.y).x;
-                    header.setColumnWidth(1, startWidth + (row.rtl ? startX - currentX : currentX
+                    header.setColumnWidth(grip.column, startWidth + (row.rtl ? startX - currentX : currentX
                                                                      - startX));
                 }
-                onDoubleClicked: header.autoFit(1)
+                onDoubleClicked: header.autoFit(grip.column)
                 anchors.fill: parent
                 hoverEnabled: true
                 activeFocusOnTab: true
                 Accessible.role: Accessible.Button
-                Accessible.name: qsTr("Size")
+                Accessible.name: grip.title
                 // A press in this narrow handle owns the resize until release; the
                 // view's background rubber-band DragHandler must not take that gesture.
                 preventStealing: true
                 cursorShape: Qt.SplitHCursor
             }
+        }
+        ColumnGrip {
+            objectName: "nameResizeHandle"
+            column: 0
+            cell: nameSlot
+            title: qsTr("Name")
+        }
+        ColumnGrip {
+            objectName: "sizeResizeHandle"
+            column: 1
+            cell: sizeSlot
+            title: qsTr("Size")
+        }
+        ColumnGrip {
+            objectName: "modifiedResizeHandle"
+            column: 2
+            cell: modifiedSlot
+            title: qsTr("Modified")
+        }
+        ColumnGrip {
+            objectName: "typeResizeHandle"
+            column: 3
+            cell: typeSlot
+            title: qsTr("Type")
         }
     }
 }
