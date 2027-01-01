@@ -14,6 +14,29 @@ Dialog {
     readonly property var summary: planning && comparison.phase === 2
         ? JSON.parse(comparison.updateSummary(JSON.stringify(choices))) : null
     property bool duplicateMode: false
+    property var collapsedSets: []
+    readonly property var visibleRows: {
+        if (!duplicateMode)
+            return pageData.rows;
+        const rows = [];
+        let previous = 0;
+        for (const item of pageData.rows) {
+            if (item.set !== previous) {
+                rows.push({ header: true, set: item.set, paths: item.paths,
+                            copies: item.copies, saving: item.saving });
+                previous = item.set;
+            }
+            if (!collapsedSets.includes(item.set))
+                rows.push(item);
+        }
+        return rows;
+    }
+    function toggleGroup(group, index) {
+        collapsedSets = collapsedSets.includes(group)
+            ? collapsedSets.filter(value => value !== group) : collapsedSets.concat([group]);
+        results.currentIndex = index;
+        results.forceActiveFocus();
+    }
     property string first: ""
     property string second: ""
     property int filterIndex: 0
@@ -41,6 +64,7 @@ Dialog {
     signal prepared(var requests)
     function showDuplicates(root) {
         planning = false;
+        collapsedSets = [];
         duplicateMode = true;
         first = root;
         second = "";
@@ -196,7 +220,13 @@ Dialog {
             Layout.fillWidth: true
             objectName: "comparisonResults"
             clip: true
-            model: dialog.pageData.rows
+            model: dialog.visibleRows
+            Keys.onReturnPressed: event => {
+                const row = dialog.visibleRows[currentIndex];
+                event.accepted = !!row?.header;
+                if (event.accepted)
+                    dialog.toggleGroup(row.set, currentIndex);
+            }
             activeFocusOnTab: true
             ScrollBar.vertical: ScrollBar {}
             delegate: Rectangle {
@@ -209,16 +239,30 @@ Dialog {
                 objectName: "comparisonRow" + index
                 color: current ? Theme.primaryContainer : index % 2 ? Theme.surfaceContainer : "transparent"
                 radius: Theme.radiusSmall
-                readonly property string detail: !modelData.set ? dialog.labels[modelData.state]
-                    //: %1 is the group number, %2 is the size of one file.
-                    : modelData.linked ? qsTr("Group %1 · %2 · Hard link").arg(modelData.set).arg(Format.dataSizeText(modelData.size))
-                    //: %1 is the group number, %2 is the size of one file.
-                    : qsTr("Group %1 · %2").arg(modelData.set).arg(Format.dataSizeText(modelData.size))
+                readonly property bool heading: !!modelData.header
+                readonly property string detail: heading ? "" : !single ? dialog.labels[modelData.state]
+                    //: %1 is the logical size of one file.
+                    : modelData.linked ? qsTr("Hard link · %1").arg(Format.dataSizeText(modelData.size))
+                    : Format.dataSizeText(modelData.size)
                 width: dialog.tableWidth
-                height: Math.max(Theme.scaled(40), badge.implicitHeight, leftName.implicitHeight,
+                height: heading ? groupButton.implicitHeight + Theme.spaceS :
+                        Math.max(Theme.scaled(40), badge.implicitHeight, leftName.implicitHeight,
                                  updateChoice.visible ? updateChoice.implicitHeight : 0)
                 Accessible.role: Accessible.ListItem
-                Accessible.name: modelData.path + " " + detail
+                Accessible.name: heading ? groupButton.text : modelData.path + " " + detail
+                ToolbarButton {
+                    id: groupButton
+                    width: parent.width
+                    visible: entryRow.heading
+                    objectName: visible ? "duplicateGroup" + entryRow.modelData.set : ""
+                    readonly property bool folded: dialog.collapsedSets.includes(entryRow.modelData.set)
+                    symbol: folded ? "chevron_right" : "expand_more"
+                    //: %1 is group number, %2 path count, %3 distinct inode count, %4 potential logical savings.
+                    text: !entryRow.heading ? "" : qsTr("Group %1 · Names: %2 · Copies: %3 · Save up to %4")
+                        .arg(entryRow.modelData.set).arg(entryRow.modelData.paths)
+                        .arg(entryRow.modelData.copies).arg(Format.dataSizeText(entryRow.modelData.saving))
+                    onClicked: dialog.toggleGroup(entryRow.modelData.set, entryRow.index)
+                }
                 ToolbarButton {
                     id: updateChoice
                     anchors.verticalCenter: parent.verticalCenter
@@ -237,16 +281,18 @@ Dialog {
                 }
                 Cell {
                     id: leftName
+                    visible: !entryRow.heading
                     objectName: "comparisonLeftName"
                     x: updateChoice.visible ? updateChoice.width : 0
                     width: Math.max(0, (entryRow.single ? badge.x : dialog.sideWidth) - x)
                     height: parent.height
-                    text: entryRow.stateCode === "right" ? "—" : Format.displayLiteralPath(entryRow.modelData.path)
+                    text: entryRow.heading ? "" : entryRow.stateCode === "right" ? "—" : Format.displayLiteralPath(entryRow.modelData.path)
                     font.bold: entryRow.current
                     color: entryRow.current ? Theme.onPrimaryContainer : Theme.onSurface
                 }
                 Cell {
                     id: badge
+                    visible: !entryRow.heading
                     objectName: "comparisonState"
                     width: entryRow.single ? parent.width * 0.45 : dialog.middleWidth
                     x: entryRow.single ? parent.width - width : dialog.sideWidth

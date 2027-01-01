@@ -125,9 +125,17 @@ async fn publish(
     report.savings =
         report.savings.checked_add(saving).ok_or_else(|| invalid("duplicate total overflow"))?;
     report.sets += 1;
+    let paths = copies.values().map(Vec::len).sum::<usize>();
     for names in copies.values() {
         for file in names {
-            report.groups[0].push(serde_json::json!({"path":file.label,"set":report.sets,"size":size.to_string(),"linked":names.len()>1 || file.links.is_some_and(|n|n>1)}).to_string());
+            report.groups[0].push(
+                serde_json::json!({
+                    "path": file.label, "set": report.sets, "size": size.to_string(),
+                    "linked": names.len() > 1 || file.links.is_some_and(|n| n > 1),
+                    "paths": paths, "copies": copies.len(), "saving": saving.to_string()
+                })
+                .to_string(),
+            );
         }
     }
     Ok(())

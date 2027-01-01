@@ -83,6 +83,9 @@ static void run(QQuickWindow *w, QAbstractItemModel *) {
       bool linked = path == "copy" || path == "link";
       bool empty = path == "kind" || path == "time" || path == "left";
       require(row.property("linked").toBool() == linked &&
+                  row.property("paths").toInt() == 3 &&
+                  row.property("copies").toInt() == (empty ? 3 : 2) &&
+                  row.property("saving").toString() == (empty ? "0" : "3") &&
                   row.property("size").toString() == (empty ? "0" : "3") &&
                   row.property("set").toInt() == (empty ? 2 : 1),
               "group members");
@@ -90,6 +93,20 @@ static void run(QQuickWindow *w, QAbstractItemModel *) {
     require(actual == QSet<QString>{"kind", "time", "left", "nested/test",
                                     "copy", "link"},
             "exact names");
+    auto countRows = [&] {
+      return dialog->property("visibleRows").value<QJSValue>().property("length").toInt();
+    };
+    require(countRows() == 8, "two group headers and six names");
+    require(w->grabWindow().save("/work/groups.png"), "group frame");
+    click("duplicateGroup1");
+    wait([&] { return countRows() == 5; }, "fold first group");
+    frame();
+    require(dialog->property("visibleRows").value<QJSValue>()
+                .property(1).property("set").toInt() == 2,
+            "second group preserved");
+    QTest::keyClick(w, Qt::Key_Return);
+    wait([&] { return countRows() == 8; }, "keyboard expand");
+    frame();
     w->resize(640, 480);
     frame();
     require(visibleItem(w->contentItem(), "duplicateSummary") &&

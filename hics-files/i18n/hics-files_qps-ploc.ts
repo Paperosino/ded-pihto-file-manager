@@ -10203,14 +10203,14 @@ Changed: %2. Errors: %3.</source>
             <translation>Ĥíĉš Fíĺéš: Úṕđáţé úńáṽáíĺáƀĺé. Ĉĥéĉķ ƒóŕ úńŕéáđáƀĺé éńţŕíéš óŕ óṽéŕĺáṕṕíńĝ ƒóĺđéŕš.·························</translation>
         </message>
         <message>
-            <source>Group %1 · %2 · Hard link</source>
-            <extracomment>%1 is the group number, %2 is the size of one file.</extracomment>
-            <translation>Ĥíĉš Fíĺéš: Ĝŕóúṕ %1 · %2 · Ĥáŕđ ĺíńķ········</translation>
+            <source>Hard link · %1</source>
+            <extracomment>%1 is the logical size of one file.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Ĥáŕđ ĺíńķ · %1····</translation>
         </message>
         <message>
-            <source>Group %1 · %2</source>
-            <extracomment>%1 is the group number, %2 is the size of one file.</extracomment>
-            <translation>Ĥíĉš Fíĺéš: Ĝŕóúṕ %1 · %2····</translation>
+            <source>Group %1 · Names: %2 · Copies: %3 · Save up to %4</source>
+            <extracomment>%1 is group number, %2 path count, %3 distinct inode count, %4 potential logical savings.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Ĝŕóúṕ %1 · Ńáméš: %2 · Ĉóṕíéš: %3 · Šáṽé úṕ ţó %4·················</translation>
         </message>
         <message>
             <source>Groups: %1 · Potential logical savings: %2 · Not checked: %3</source>
