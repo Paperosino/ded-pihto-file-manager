@@ -96,6 +96,41 @@ static void probe(QQuickWindow *w, QQmlEngine *) {
   press("compareVersion");
   result("different");
   grab("different");
+  const auto latest = item("versionInfo")->property("text").toString();
+  press("versionInfo");
+  auto *timeline = item("snapshotTimeline");
+  wait([&] { return timeline->hasActiveFocus() &&
+                    timeline->property("count").toInt() == 3; }, "accessible snapshots only");
+  grab("timeline");
+  QTest::keyClick(w, Qt::Key_Down);
+  QTest::keyClick(w, Qt::Key_Escape);
+  wait([&] { return !timeline->isVisible() && item("versionInfo")->hasActiveFocus(); },
+       "escape restores focus");
+  check(item("versionInfo")->property("text") == latest && item("versionStatus")->isVisible(),
+        "escape preserved comparison");
+  press("versionInfo");
+  wait([&] { return timeline->hasActiveFocus(); }, "keyboard timeline");
+  QTest::keyClick(w, Qt::Key_Down);
+  QTest::keyClick(w, Qt::Key_Down);
+  wait([&] { return timeline->property("currentIndex").toInt() == 2; }, "third entry");
+  QTest::keyClick(w, Qt::Key_Return);
+  wait([&] { return !timeline->isVisible() &&
+                    item("versionInfo")->property("text") != latest; }, "jump to oldest");
+  check(!item("versionStatus")->isVisible() && !item("olderVersion")->isEnabled(),
+        "stale result hidden");
+  press("versionInfo");
+  wait([&] { return timeline->hasActiveFocus() &&
+                    timeline->property("currentIndex").toInt() == 2; }, "resume selection");
+  auto *content = timeline->property("contentItem").value<QQuickItem *>();
+  check(content, "timeline content");
+  QQuickItem *first = nullptr;
+  for (auto *child : content->childItems())
+    if (child->property("text").toString() == latest)
+      first = child;
+  check(first && first->isVisible(), "latest entry");
+  click(first);
+  wait([&] { return !timeline->isVisible() && item("versionInfo")->property("text") == latest; },
+       "pointer jump to latest");
   press("olderVersion");
   press("compareVersion");
   result("equal");

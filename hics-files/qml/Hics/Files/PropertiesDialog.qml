@@ -347,6 +347,21 @@ Dialog {
                         property bool showResult: false
                         readonly property var rows: metadata.versions ? JSON.parse(metadata.versions) : []
                         readonly property var row: rows[position]
+                        function describe(entry) {
+                            if (!entry)
+                                return "";
+                            const date = entry.time === null ? "" : " · " +
+                                new Date(entry.time * 1000).toLocaleString(Qt.locale(), Locale.ShortFormat);
+                            //: %1 is the numeric Snapper snapshot ID, %2 the file length in bytes.
+                            return qsTr("Snapshot %1 · %2 bytes").arg(entry.id).arg(entry.size) + date;
+                        }
+                        function choose(index) {
+                            if (metadata.versionBusy || !timeline.opened || !rows[index])
+                                return;
+                            position = index;
+                            timeline.close();
+                        }
+                        onVisibleChanged: if (!visible && timeline?.visible) timeline.close()
                         function load() {
                             position = 0;
                             request(-1, false);
@@ -390,21 +405,73 @@ Dialog {
                                 symbol: "chevron_left"
                                 text: qsTr("Newer version")
                             }
-                            Label {
-                                Layout.fillWidth: true
+                            ToolbarButton {
+                                id: versionChoice
+                                onClicked: timeline.open()
                                 objectName: "versionInfo"
-                                text: {
-                                    const row = versions.row;
-                                    if (!row)
-                                        return "";
-                                    const date = row.time === null ? "" : " · " +
-                                        new Date(row.time * 1000).toLocaleString(Qt.locale(), Locale.ShortFormat);
-                                    //: %1 is the numeric Snapper snapshot ID, %2 the file length in bytes.
-                                    return qsTr("Snapshot %1 · %2 bytes").arg(row.id).arg(row.size) + date;
+                                Layout.fillWidth: true
+                                Layout.minimumWidth: 0
+                                symbol: "history"
+                                trailingSymbol: "expand_more"
+                                text: versions.describe(versions.row)
+                                wrapText: true
+                                Accessible.description: qsTr("Previous versions")
+                                Popup {
+                                    id: timeline
+                                    parent: Overlay.overlay
+                                    anchors.centerIn: parent
+                                    width: Math.min(Theme.scaled(530), (parent?.width ?? dialog.width) - Theme.space2XL)
+                                    height: Math.min((parent?.height ?? dialog.height) - Theme.space2XL,
+                                                     entries.contentHeight + padding * 2)
+                                    padding: Theme.spaceS
+                                    modal: true
+                                    focus: true
+                                    closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+                                    onOpened: {
+                                        entries.currentIndex = versions.position;
+                                        entries.positionViewAtIndex(entries.currentIndex, ListView.Contain);
+                                        entries.forceActiveFocus();
+                                    }
+                                    onClosed: if (versionChoice.visible) versionChoice.forceActiveFocus()
+                                    background: Rectangle {
+                                        color: Theme.surfaceContainerHigh
+                                        radius: Theme.radiusMedium
+                                        border.color: Theme.outline
+                                    }
+                                    contentItem: ListView {
+                                        id: entries
+                                        objectName: "snapshotTimeline"
+                                        model: timeline.visible ? versions.rows : []
+                                        clip: true
+                                        spacing: Theme.spaceXS
+                                        keyNavigationEnabled: true
+                                        Accessible.name: qsTr("Previous versions")
+                                        ScrollBar.vertical: ScrollBar {}
+                                        Keys.onReturnPressed: versions.choose(currentIndex)
+                                        Keys.onEnterPressed: versions.choose(currentIndex)
+                                        Keys.onSpacePressed: versions.choose(currentIndex)
+                                        delegate: ToolbarButton {
+                                            required property int index
+                                            required property var modelData
+                                            onClicked: versions.choose(index)
+                                            width: entries.width
+                                            checked: index === versions.position
+                                            symbol: checked ? "check" : "history"
+                                            textAlignment: Text.AlignLeft
+                                            text: versions.describe(modelData)
+                                            wrapText: true
+                                            activeFocusOnTab: false
+                                        }
+                                        highlightMoveDuration: 0
+                                        highlight: Rectangle {
+                                            z: 2
+                                            color: "transparent"
+                                            radius: Theme.radiusMedium
+                                            border.color: Theme.focusRingColor
+                                            border.width: Theme.focusStrokeWidth
+                                        }
+                                    }
                                 }
-                                color: Theme.mOnSurface
-                                font.family: Theme.fontFamily
-                                wrapMode: Text.Wrap
                             }
                             ToolbarButton {
                                 onClicked: ++versions.position
