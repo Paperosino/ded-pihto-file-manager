@@ -70,6 +70,31 @@ static void run(QQuickWindow *w, QAbstractItemModel *) {
          "duplicates ready");
     frame();
     auto page = dialog->property("pageData").value<QJSValue>();
+    if (qgetenv("CHECK_MODE") == "duplicates-art") {
+      require(page.property("sets").toInt() == 3, "image set");
+      auto picture = [&](int set) {
+        return visibleItem(w->contentItem(), "duplicateThumbnail" + QString::number(set));
+      };
+      wait([&] { return picture(1) && picture(1)->property("ready").toBool(); },
+           "thumbnail ready");
+      frame();
+      auto image = w->grabWindow();
+      require(image.save("/work/thumbnail.png"), "thumbnail frame");
+      auto center = picture(1)->mapToScene(picture(1)->boundingRect().center());
+      auto color = image.pixelColor((center * image.devicePixelRatio()).toPoint());
+      require(color.green() > 180 && color.red() < 60 && color.blue() < 110,
+              "thumbnail pixels");
+      require(picture(2) && !picture(2)->property("ready").toBool(),
+              "no image copied to text group");
+      click("duplicateGroup1");
+      frame();
+      wait([&] { return picture(1) && picture(1)->property("ready").toBool(); },
+           "collapsed group retains preview");
+      click("closeComparison");
+      wait([&] { return !dialog->property("visible").toBool(); }, "dismiss image");
+      fprintf(stderr, "PASS compare duplicate thumbnail and fallback\n");
+      std::exit(0);
+    }
     require(page.property("sets").toInt() == 2 &&
                 page.property("savings").toString() == "3" &&
                 page.property("skipped").toInt() == 0 &&

@@ -39,6 +39,19 @@ if [[ ${3:-} == duplicates* ]]; then
     printf xyz >"$base/home/different"
     ln "$base/home/size" "$base/home/only-alias"
 fi
+if [[ ${3:-} == duplicates-art ]]; then
+    python3 - "$base/home" <<'IMAGE'
+import pathlib, struct, sys, zlib
+def chunk(kind, data):
+    return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+header = struct.pack(">IIBBBBB", 64, 64, 8, 2, 0, 0, 0)
+pixels = (bytes([0]) + bytes([16, 215, 72]) * 64) * 64
+png = bytes.fromhex("89504e470d0a1a0a") + chunk(b"IHDR", header) + chunk(b"IDAT", zlib.compress(pixels)) + chunk(b"IEND", b"")
+for name in ("first", "nested/photo #1.PNG"):
+    (pathlib.Path(sys.argv[1]) / name).write_bytes(png)
+IMAGE
+    touch -d @12345 "$base/home/first"
+fi
 if [[ ${3:-} == usage ]]; then
     mv "$base/home" "$base/unused"
     mkdir -p "$base/home/"{closed,deep}

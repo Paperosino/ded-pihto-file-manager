@@ -174,10 +174,22 @@ async fn publish(
         .sort_by_cached_key(|c| (c.file.modified.map(|t| (t.sec, t.nsec)), c.file.uri.to_string()));
     let start = report.groups[0].len();
     let paths = members.len();
-    for candidate in &members {
+    // Only group headers (including page continuations) need the source URI.
+    // Use the lossless URI, never reconstruct a path from a display label.
+    let preview = members.iter().find_map(|candidate| {
+        let uri = candidate.file.uri.to_string();
+        let (_, ext) = uri.rsplit_once('.')?;
+        ["png", "jpg", "jpeg", "gif", "webp", "bmp"]
+            .iter()
+            .any(|suffix| ext.eq_ignore_ascii_case(suffix))
+            .then_some(uri)
+    });
+    for (index, candidate) in members.iter().enumerate() {
         let file = &candidate.file;
+        let header = index == 0 || (start + index).is_multiple_of(100);
         report.groups[0].push(
             serde_json::json!({
+                "preview": if header { preview.as_deref() } else { None },
                 "path": file.label, "set": report.sets, "size": size.to_string(),
                 "linked": file.links.is_some_and(|n| n > 1),
                 "paths": paths, "copies": unique, "saving": saving.to_string(),

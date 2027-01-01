@@ -33,7 +33,7 @@ Dialog {
         let previous = 0;
         for (const item of pageData.rows) {
             if (item.set !== previous) {
-                rows.push({ header: true, set: item.set, paths: item.paths,
+                rows.push({ header: true, preview: item.preview, set: item.set, paths: item.paths,
                             copies: item.copies, saving: item.saving });
                 previous = item.set;
             }
@@ -271,7 +271,8 @@ Dialog {
                 Accessible.name: heading ? groupButton.text : modelData.path + " " + detail
                 ToolbarButton {
                     id: groupButton
-                    width: parent.width
+                    x: groupArt.width + Theme.spaceS
+                    width: Math.max(0, parent.width - x)
                     visible: entryRow.heading
                     objectName: visible ? "duplicateGroup" + entryRow.modelData.set : ""
                     readonly property bool folded: dialog.collapsedSets.includes(entryRow.modelData.set)
@@ -281,6 +282,42 @@ Dialog {
                         .arg(entryRow.modelData.set).arg(entryRow.modelData.paths)
                         .arg(entryRow.modelData.copies).arg(Format.dataSizeText(entryRow.modelData.saving))
                     onClicked: dialog.toggleGroup(entryRow.modelData.set, entryRow.index)
+                }
+                Loader {
+                    id: groupArt
+                    active: entryRow.heading && dialog.visible && entryRow.y < results.contentY + results.height
+                            && entryRow.y + height > results.contentY
+                    width: groupButton.height
+                    height: width
+                    sourceComponent: Item {
+                        readonly property string sourceUri: entryRow.modelData.preview || ""
+                        Component.onCompleted: Qt.callLater(loadPreview)
+                        function loadPreview() {
+                            if (groupArt.active && sourceUri.startsWith("file:"))
+                                preview.inspectRowThumbnail(sourceUri, JSON.stringify([sourceUri, entryRow.modelData.set]));
+                        }
+                        Component.onDestruction: if (preview)
+                                                     preview.cancel()
+                        PreviewModel {
+                            id: preview
+                        }
+                        MaterialIcon {
+                            anchors.centerIn: parent
+                            visible: !picture.ready
+                            symbol: "content_copy"
+                            color: Theme.onSurfaceVariant
+                            Accessible.ignored: true
+                        }
+                        ThumbnailItem {
+                            id: picture
+                            objectName: "duplicateThumbnail" + entryRow.modelData.set
+                            anchors.fill: parent
+                            entryId: parent.sourceUri
+                            textureKey: preview.requestedUri === entryId ? preview.imageSource : ""
+                            thumbClass: Math.min(256, Math.max(1, Math.ceil(width * Screen.devicePixelRatio)))
+                            Accessible.ignored: true
+                        }
+                    }
                 }
                 Loader {
                     id: actions
