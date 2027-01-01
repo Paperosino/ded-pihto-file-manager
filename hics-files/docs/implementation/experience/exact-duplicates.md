@@ -47,3 +47,16 @@ cargo test --locked --offline -p hics-fm-qt --lib -- comparison:: (2 PASS). По
 У заголовков групп единый фон с внутренним отступом для миниатюры. Размеры файлов выводятся без подложки. В плане переноса текстовые метки различаются цветом и отделены от краёв строки. Для короткого плана высота диалога уменьшена. Нижняя панель отделена от прокручиваемого списка. У границы прокрутки возможен частичный показ следующего заголовка.
 
 Dev 1ff273e0d16260d66db6ae467563445b4dea0e6b48e01f328a0ec91c8a8ec0a4. В /mnt/SSD200/recovery.lKF5Eb2k/eng7090.log прошли семь сценариев comparison.sh, Motion и бюджет делегатов. В duplicates-new, duplicates-old и duplicates-stale проверены зазоры и два разных цвета фона решений. Просмотрены polish7090/duplicates/groups.png, duplicates-art/thumbnail.png и duplicates-new/review.png. Зелёный квадрат в duplicates-art является тестовым PNG.
+
+## B02 · крупный текст и переход между страницами
+
+На 200% в eng7133 сводка и имена сохраняли мелкий шрифт при крупных кнопках.
+CompareFolders теперь наследует размер Theme.fontNormal на уровне диалога.
+В eng7135 проверены 26 px у сводки, 109 разных путей на страницах 100 и 9,
+повтор заголовка группы из 106 имён и возврат кнопкой. Осмотрен кадр
+/mnt/SSD200/recovery.lKF5Eb2k/polish7135/duplicates-pages/page1.png.
+Dev 6152fae69874d4e670e949de85b0866309a736d3255cf070cb5e6cf415c4fbe4,
+Qt offscreen software, русский, 1024×720. Прошли duplicates-pages,
+duplicates, duplicates-art, duplicates-new, duplicates-old, duplicates-stale,
+compare и check-motion. Сценарий запускается через
+bash qa/experience/comparison.sh APP OUT duplicates-pages.

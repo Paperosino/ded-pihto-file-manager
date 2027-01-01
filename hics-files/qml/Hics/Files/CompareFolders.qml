@@ -7,6 +7,7 @@ import Hics.Native
 
 Dialog {
     id: dialog
+    font.pixelSize: Theme.fontNormal
     required property bool canUpdate
     property bool planning: false
     property var choices: []

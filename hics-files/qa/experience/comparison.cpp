@@ -70,6 +70,47 @@ static void run(QQuickWindow *w, QAbstractItemModel *) {
          "duplicates ready");
     frame();
     auto page = dialog->property("pageData").value<QJSValue>();
+    if (qgetenv("CHECK_MODE") == "duplicates-pages") {
+      auto summary = visibleItem(w->contentItem(), "duplicateSummary");
+      require(summary && summary->property("font").value<QFont>().pixelSize() == 26,
+              "scaled duplicate summary");
+      auto turn = [&](QString label, int offset) {
+        auto find = [&](auto &&self, QQuickItem *item) -> QQuickItem * {
+          if (!item->isVisible())
+            return nullptr;
+          if (item->property("text").toString() == label && item->isEnabled())
+            return item;
+          for (auto child : item->childItems())
+            if (auto match = self(self, child))
+              return match;
+          return nullptr;
+        };
+        auto button = find(find, w->contentItem());
+        require(button, "page button");
+        auto point = button->mapToScene(button->boundingRect().center()).toPoint();
+        QTest::mouseClick(w, Qt::LeftButton, Qt::NoModifier, point);
+        wait([&] { return dialog->property("offset").toInt() == offset; }, "page turn");
+        frame();
+      };
+      QSet<QString> paths;
+      for (int i = 0; i < 2; ++i) {
+        auto rows = dialog->property("pageData").value<QJSValue>().property("rows");
+        int count = rows.property("length").toInt();
+        require(count == (i ? 9 : 100), "duplicate page size");
+        auto header = dialog->property("visibleRows").value<QJSValue>().property(0);
+        require(header.property("header").toBool() && header.property("paths").toInt() == 106,
+                "continued group header");
+        for (int j = 0; j < count; ++j)
+          paths.insert(rows.property(j).property("path").toString());
+        require(w->grabWindow().save(QString("/work/page%1.png").arg(i)), "page frame");
+        turn(QCoreApplication::translate("CompareFolders", i ? "Previous" : "Next"), i ? 0 : 100);
+      }
+      require(paths.size() == 109 && paths.contains("member-103"), "unique paths");
+      click("closeComparison");
+      wait([&] { return !dialog->property("visible").toBool(); }, "dismiss pages");
+      fprintf(stderr, "PASS compare duplicate pages 200%%\n");
+      std::exit(0);
+    }
     if (qgetenv("CHECK_MODE") == "duplicates-art") {
       require(page.property("sets").toInt() == 3, "image set");
       auto picture = [&](int set) {

@@ -9,7 +9,7 @@ mkdir "$base"/{home,run,cache,config,data,state,storage}
 chmod 1777 "$base/storage"
 export TMPDIR="$base/run"
 python3 -B scripts/view_profile.py "$base/config"
-if [[ ${3:-} == usage-scale ]]; then
+if [[ ${3:-} == usage-scale || ${3:-} == duplicates-pages ]]; then
     printf '\n[a11y]\nui_scale = 200\n' >>"$base/config/hics-fm/config.toml"
 fi
 probe=qa/experience/comparison.cpp
@@ -41,6 +41,9 @@ if [[ ${3:-} == duplicates* ]]; then
     ln "$base/home/copy" "$base/home/link"
     printf xyz >"$base/home/different"
     ln "$base/home/size" "$base/home/only-alias"
+fi
+if [[ ${3:-} == duplicates-pages ]]; then
+    for i in {001..103}; do printf aaa >"$base/home/member-$i"; done
 fi
 if [[ ${3:-} == duplicates-art ]]; then
     python3 - "$base/home" <<'IMAGE'
