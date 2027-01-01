@@ -11538,4 +11538,73 @@ Changed: %2. Errors: %3.</source>
             <translation>Сохранить здесь</translation>
         </message>
     </context>
+    <context>
+        <name>BatchExtraction</name>
+        <message>
+            <source>Extracting…</source>
+            <translation>Распаковка…</translation>
+        </message>
+        <message>
+            <source>Extracted</source>
+            <translation>Распаковано</translation>
+        </message>
+        <message>
+            <source>Extraction not confirmed</source>
+            <translation>Распаковка не подтверждена</translation>
+        </message>
+        <message>
+            <source>Cannot plan this archive</source>
+            <translation>Не удалось составить план для архива</translation>
+        </message>
+        <message>
+            <source>Not started</source>
+            <translation>Не начато</translation>
+        </message>
+        <message>
+            <source>Planned</source>
+            <translation>В плане</translation>
+        </message>
+        <message>
+            <source>Extract archives into separate folders</source>
+            <translation>Распаковать архивы в отдельные папки</translation>
+        </message>
+        <message>
+            <source>Checking archive contents…</source>
+            <translation>Проверка содержимого архивов…</translation>
+        </message>
+        <message>
+            <source>Cannot prepare the full plan. Try a smaller local selection.</source>
+            <translation>Не удалось подготовить полный план. Выберите меньше локальных архивов.</translation>
+        </message>
+        <message>
+            <source>Select an archive to inspect all output paths. Existing folders are never merged.</source>
+            <translation>Выберите архив для просмотра всех путей. Существующие папки не объединяются.</translation>
+        </message>
+        <message>
+            <source>Stopped. Completed folders were kept.</source>
+            <translation>Остановлено. Готовые папки сохранены.</translation>
+        </message>
+        <message>
+            <source>Extracted %1 · Unconfirmed or skipped %2 · Total %3</source>
+            <extracomment>%1 confirmed folders, %2 failures, %3 selected archives.</extracomment>
+            <translation>Распаковано %1 · Не подтверждено или пропущено %2 · Всего %3</translation>
+        </message>
+        <message>
+            <source>Skip a single enclosing folder</source>
+            <translation>Пропустить единственную внешнюю папку</translation>
+        </message>
+        <message>
+            <source>Close</source>
+            <translation>Закрыть</translation>
+        </message>
+        <message>
+            <source>Cancel</source>
+            <translation>Отмена</translation>
+        </message>
+        <message>
+            <source>Extract %1 archives</source>
+            <extracomment>%1 number of archives passing preflight.</extracomment>
+            <translation>Распаковать архивы (%1)</translation>
+        </message>
+    </context>
 </TS>

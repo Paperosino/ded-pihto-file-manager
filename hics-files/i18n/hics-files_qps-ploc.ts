@@ -11538,4 +11538,73 @@ Changed: %2. Errors: %3.</source>
             <translation>Ĥíĉš Fíĺéš: Šáṽé ĥéŕé···</translation>
         </message>
     </context>
+    <context>
+        <name>BatchExtraction</name>
+        <message>
+            <source>Extracting…</source>
+            <translation>Ĥíĉš Fíĺéš: Éẋţŕáĉţíńĝ…···</translation>
+        </message>
+        <message>
+            <source>Extracted</source>
+            <translation>Ĥíĉš Fíĺéš: Éẋţŕáĉţéđ···</translation>
+        </message>
+        <message>
+            <source>Extraction not confirmed</source>
+            <translation>Ĥíĉš Fíĺéš: Éẋţŕáĉţíóń ńóţ ĉóńƒíŕméđ········</translation>
+        </message>
+        <message>
+            <source>Cannot plan this archive</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉáńńóţ ṕĺáń ţĥíš áŕĉĥíṽé········</translation>
+        </message>
+        <message>
+            <source>Not started</source>
+            <translation>Ĥíĉš Fíĺéš: Ńóţ šţáŕţéđ···</translation>
+        </message>
+        <message>
+            <source>Planned</source>
+            <translation>Ĥíĉš Fíĺéš: Ṕĺáńńéđ··</translation>
+        </message>
+        <message>
+            <source>Extract archives into separate folders</source>
+            <translation>Ĥíĉš Fíĺéš: Éẋţŕáĉţ áŕĉĥíṽéš íńţó šéṕáŕáţé ƒóĺđéŕš·············</translation>
+        </message>
+        <message>
+            <source>Checking archive contents…</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĥéĉķíńĝ áŕĉĥíṽé ĉóńţéńţš…·········</translation>
+        </message>
+        <message>
+            <source>Cannot prepare the full plan. Try a smaller local selection.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉáńńóţ ṕŕéṕáŕé ţĥé ƒúĺĺ ṕĺáń. Ţŕý á šmáĺĺéŕ ĺóĉáĺ šéĺéĉţíóń.·····················</translation>
+        </message>
+        <message>
+            <source>Select an archive to inspect all output paths. Existing folders are never merged.</source>
+            <translation>Ĥíĉš Fíĺéš: Šéĺéĉţ áń áŕĉĥíṽé ţó íńšṕéĉţ áĺĺ óúţṕúţ ṕáţĥš. Éẋíšţíńĝ ƒóĺđéŕš áŕé ńéṽéŕ méŕĝéđ.····························</translation>
+        </message>
+        <message>
+            <source>Stopped. Completed folders were kept.</source>
+            <translation>Ĥíĉš Fíĺéš: Šţóṕṕéđ. Ĉómṕĺéţéđ ƒóĺđéŕš ŵéŕé ķéṕţ.············</translation>
+        </message>
+        <message>
+            <source>Extracted %1 · Unconfirmed or skipped %2 · Total %3</source>
+            <extracomment>%1 confirmed folders, %2 failures, %3 selected archives.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Éẋţŕáĉţéđ %1 · Úńĉóńƒíŕméđ óŕ šķíṕṕéđ %2 · Ţóţáĺ %3·················</translation>
+        </message>
+        <message>
+            <source>Skip a single enclosing folder</source>
+            <translation>Ĥíĉš Fíĺéš: Šķíṕ á šíńĝĺé éńĉĺóšíńĝ ƒóĺđéŕ··········</translation>
+        </message>
+        <message>
+            <source>Close</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĺóšé·</translation>
+        </message>
+        <message>
+            <source>Cancel</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉáńĉéĺ··</translation>
+        </message>
+        <message>
+            <source>Extract %1 archives</source>
+            <extracomment>%1 number of archives passing preflight.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Éẋţŕáĉţ %1 áŕĉĥíṽéš······</translation>
+        </message>
+    </context>
 </TS>

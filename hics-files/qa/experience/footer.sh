@@ -140,6 +140,9 @@ elif [[ $3 == rules ]]; then
     ln -s missing "$base/home/broken"
 elif [[ $3 == thumbs ]]; then
     magick -size 96x96 gradient:orange-purple "$base/home/image.png"
+elif [[ $3 == unpack-* ]]; then
+    python3 -B qa/experience/batch-extract.py "$base" setup
+    sha256sum "$base"/home/* >"$base/unpack.sha"
 elif [[ $3 == zip-* ]]; then
     mkdir "$base/data/applications"
     cat >"$base/data/applications/fixture.desktop" <<'DESKTOP'
@@ -277,4 +280,8 @@ else:
 assert not (home/'sample.zip.part').exists()
 print("PASS ZIP disk postconditions")
 VERIFY
+fi
+if [[ $3 == unpack-* ]]; then
+    sha256sum -c "$base/unpack.sha"
+    python3 -B qa/experience/batch-extract.py "$base" "$3"
 fi

@@ -11491,4 +11491,73 @@ Changed: %2. Errors: %3.</translation>
             <translation>Save here</translation>
         </message>
     </context>
+    <context>
+        <name>BatchExtraction</name>
+        <message>
+            <source>Extracting…</source>
+            <translation>Extracting…</translation>
+        </message>
+        <message>
+            <source>Extracted</source>
+            <translation>Extracted</translation>
+        </message>
+        <message>
+            <source>Extraction not confirmed</source>
+            <translation>Extraction not confirmed</translation>
+        </message>
+        <message>
+            <source>Cannot plan this archive</source>
+            <translation>Cannot plan this archive</translation>
+        </message>
+        <message>
+            <source>Not started</source>
+            <translation>Not started</translation>
+        </message>
+        <message>
+            <source>Planned</source>
+            <translation>Planned</translation>
+        </message>
+        <message>
+            <source>Extract archives into separate folders</source>
+            <translation>Extract archives into separate folders</translation>
+        </message>
+        <message>
+            <source>Checking archive contents…</source>
+            <translation>Checking archive contents…</translation>
+        </message>
+        <message>
+            <source>Cannot prepare the full plan. Try a smaller local selection.</source>
+            <translation>Cannot prepare the full plan. Try a smaller local selection.</translation>
+        </message>
+        <message>
+            <source>Select an archive to inspect all output paths. Existing folders are never merged.</source>
+            <translation>Select an archive to inspect all output paths. Existing folders are never merged.</translation>
+        </message>
+        <message>
+            <source>Stopped. Completed folders were kept.</source>
+            <translation>Stopped. Completed folders were kept.</translation>
+        </message>
+        <message>
+            <source>Extracted %1 · Unconfirmed or skipped %2 · Total %3</source>
+            <extracomment>%1 confirmed folders, %2 failures, %3 selected archives.</extracomment>
+            <translation>Extracted %1 · Unconfirmed or skipped %2 · Total %3</translation>
+        </message>
+        <message>
+            <source>Skip a single enclosing folder</source>
+            <translation>Skip a single enclosing folder</translation>
+        </message>
+        <message>
+            <source>Close</source>
+            <translation>Close</translation>
+        </message>
+        <message>
+            <source>Cancel</source>
+            <translation>Cancel</translation>
+        </message>
+        <message>
+            <source>Extract %1 archives</source>
+            <extracomment>%1 number of archives passing preflight.</extracomment>
+            <translation>Extract %1 archives</translation>
+        </message>
+    </context>
 </TS>

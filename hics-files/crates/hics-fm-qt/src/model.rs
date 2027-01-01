@@ -240,6 +240,15 @@ pub(crate) mod qobject {
         #[cxx_name = "checkFuse"]
         fn check_fuse(self: Pin<&mut FolderModel>);
         #[qinvokable]
+        #[cxx_name = "planBatchExtraction"]
+        fn plan_batch_extraction(self: Pin<&mut FolderModel>, snapshot: &QString) -> bool;
+        #[qinvokable]
+        #[cxx_name = "confirmBatchExtraction"]
+        fn confirm_batch_extraction(self: Pin<&mut FolderModel>, flatten: bool);
+        #[qsignal]
+        #[cxx_name = "batchExtractionUpdate"]
+        fn batch_extraction_update(self: Pin<&mut FolderModel>, report: &QString);
+        #[qinvokable]
         #[cxx_name = "startExtraction"]
         fn start_extraction(
             self: Pin<&mut FolderModel>,
@@ -1144,6 +1153,7 @@ pub struct FolderModelRust {
     creation_serial: u64,
     creation_cancellation: CancellationToken,
     archive_job: Option<CancellationToken>,
+    batch_confirm: Option<tokio::sync::oneshot::Sender<bool>>,
     published_extraction: Option<(hics_fm_ops::OpId, CheckedTrashSource)>,
     pending_created: Option<PendingCreated>,
     sorting: bool,
@@ -1284,6 +1294,7 @@ fn describe_move_error(error: &VfsError) -> QString {
         other => describe_trash_error(other),
     }
 }
+mod batch_extract;
 mod extraction;
 
 /// Stable message codes reported to the Qt layer.

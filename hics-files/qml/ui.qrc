@@ -35,6 +35,7 @@
 <file alias="DesktopRouter.qml">Hics/Files/DesktopRouter.qml</file>
 <file alias="ApplicationChooser.qml">Hics/Files/ApplicationChooser.qml</file>
 <file alias="NewFolderEditor.qml">Hics/Files/NewFolderEditor.qml</file>
+<file alias="BatchExtraction.qml">Hics/Files/BatchExtraction.qml</file>
 <file alias="BatchRenameDialog.qml">Hics/Files/BatchRenameDialog.qml</file>
 <file alias="NameReview.qml">Hics/Files/NameReview.qml</file>
 <file alias="PairedNavigation.qml">Hics/Files/PairedNavigation.qml</file>

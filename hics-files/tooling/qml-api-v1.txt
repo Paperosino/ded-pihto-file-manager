@@ -10,6 +10,7 @@ Hics.Files 1.0 ArchiveEncodingBar qml
 Hics.Files 1.0 ArchiveSecret qml
 Hics.Files 1.0 ArchiveWork qml
 Hics.Files 1.0 ArrowRepeat qml
+Hics.Files 1.0 BatchExtraction qml
 Hics.Files 1.0 BatchRenameDialog qml
 Hics.Files 1.0 BatchRenameModel rust
 Hics.Files 1.0 BatchUndoBar qml

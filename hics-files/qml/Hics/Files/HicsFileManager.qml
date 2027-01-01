@@ -140,7 +140,7 @@ ApplicationWindow {
     readonly property bool unrelatedModalOpen: trashPanel.visible || nonTrashModalOpen
     readonly property bool nonTrashModalOpen: telemetryDialog.visible || collection.visible || workspacePicker.visible || tabFinder.visible
                                               || propertyChooserLoader.showing || tarDialog.visible
-                                              || archiveWork.visible || projectFiles.visible || photoReview.visible || imageActions.visible || clipboardDocument.visible || settingsCenter.visible || settingsTransfer.visible || keyEditor.visible || elementHelpDialog.visible
+                                              || batchExtraction.visible || archiveWork.visible || projectFiles.visible || photoReview.visible || imageActions.visible || clipboardDocument.visible || settingsCenter.visible || settingsTransfer.visible || keyEditor.visible || elementHelpDialog.visible
                                               || desktop.visible || pickerOpen
                                               || commandPalette.visible || patternDialog.visible || namedSets.visible || visitFinder.visible
                                               || undoConflict.visible || properties.visible
@@ -1643,7 +1643,7 @@ ApplicationWindow {
     onDropSlotFreeChanged: if (dropSlotFree)
                                Qt.callLater(drainDrops)
     onClosing: function (event) {
-        if (archiveWork.visible) {
+        if (batchExtraction.visible || archiveWork.visible) {
             event.accepted = false;
             return;
         }
@@ -2607,7 +2607,7 @@ ApplicationWindow {
                             symbol: "folder_zip"
                             enabled: extraction.available && !tarDialog.running &&
                                      !window.folder.busy && !window.folder.volumeReadOnly
-                                     && window.activeFileView.selectionCount === 1
+                                     && window.activeFileView.selectionCount >= 1
                         }
                         HicsMenuItem {
                             onTriggered: registry.dispatch("extractTemporary")
@@ -9254,10 +9254,10 @@ ApplicationWindow {
                                                                                    window.activeFileView.selectionSourcesJson(
                                                                                        ), true)),
             action("extractHere", qsTr("Extract beside archive"), "folder_zip", ["Ctrl+Shift+E"],
-                   tarDialog.running || !extraction.available ? unavailable :
-                                                                activeFileView.selectionCount !== 1
-                                                                ? selection : needsSelection, ()
-                   => extraction.start(window.activeFileView.selectionSourcesJson())), action(
+                   tarDialog.running || !extraction.available || batchExtraction.visible ? unavailable : needsSelection,
+                   () => activeFileView.selectionCount > 1 ?
+                     batchExtraction.start(window.activeFileView.selectionSourcesJson()) :
+                     extraction.start(window.activeFileView.selectionSourcesJson())), action(
                 "groupMenu", qsTr("Group by"), "view_list", ["Ctrl+Shift+G"], busy || (
                     folder.sorting || folder.refreshing ? unavailable : ""), ()
                 => keyboardGroups.showChoices()), action("openNewWindow", qsTr("Open in new window"),
@@ -9837,6 +9837,11 @@ ApplicationWindow {
         autoRepeat: false
         enabled: !window.anyModalOpen && !activeFileView.contextMenuShowing &&
                  !address.inputMethodComposing && !activeFileView.typeAheadComposing
+    }
+    BatchExtraction {
+        id: batchExtraction
+        onPublished: window.activeFolder.refresh()
+        owner: primaryFolder
     }
     ArchiveWork {
         id: archiveWork

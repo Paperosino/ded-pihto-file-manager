@@ -69,6 +69,7 @@ ConflictTable 1.0 ConflictTable.qml
 ChecksumDialog 1.0 ChecksumDialog.qml
 DiskUsage 1.0 DiskUsage.qml
 
+BatchExtraction 1.0 BatchExtraction.qml
 BatchRenameDialog 1.0 BatchRenameDialog.qml
 NameReview 1.0 NameReview.qml
 PairedNavigation 1.0 PairedNavigation.qml

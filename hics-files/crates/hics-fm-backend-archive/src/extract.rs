@@ -242,6 +242,38 @@ impl Archive {
 }
 
 impl Extraction {
+    /// Final sanitized destinations, including implicitly created directories.
+    pub fn steps(&self) -> &[Step] {
+        &self.steps
+    }
+
+    /// A single common directory with at least one child. Never drop an empty directory.
+    pub fn common_folder(&self) -> Option<&[u8]> {
+        let (first, rest) = self.steps.split_first()?;
+        if !first.directory() || rest.is_empty() || first.path.contains(&b'/') {
+            return None;
+        }
+        rest.iter()
+            .all(|s| {
+                s.path
+                    .strip_prefix(first.path())
+                    .is_some_and(|tail| tail.starts_with(b"/") && tail.len() > 1)
+            })
+            .then_some(first.path())
+    }
+
+    /// The new private publication directory takes the place of the shared parent.
+    /// No new paths are decoded or resolved here.
+    pub fn omit_common_folder(&mut self) {
+        if let Some(prefix) = self.common_folder() {
+            let length = prefix.len() + 1;
+            self.steps.remove(0);
+            for step in &mut self.steps {
+                step.path.drain(..length);
+            }
+        }
+    }
+
     /// Planned output count, including implicit parent directories.
     pub fn count(&self) -> usize {
         self.steps.len()

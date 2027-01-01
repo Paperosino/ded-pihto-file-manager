@@ -1,3 +1,4 @@
+#include <QJsonArray>
 #include <unistd.h>
 #include <QClipboard>
 #include <QProcess>
@@ -74,6 +75,7 @@ static void probe(QQuickWindow *w, QQmlEngine *) {
 #include "video-timeline.inc"
 #include "project-files.inc"
 #include "archive-work.inc"
+#include "batch-extract.inc"
 #include "settings-transfer.inc"
 #include "settings-center.inc"
 #include "sort-keys.inc"
