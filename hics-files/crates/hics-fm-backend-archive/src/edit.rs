@@ -3,6 +3,7 @@
 mod add_cancel;
 mod aes;
 mod compact;
+pub mod external;
 mod parallel;
 use crate::Result;
 use crate::{index, stamp, tar_index};

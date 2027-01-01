@@ -159,6 +159,47 @@ fn fresh(out: &mut File, edit: &Edit<'_>, ctx: &OpContext) -> Result<Option<Vec<
     Ok(Some(entry))
 }
 
+pub(super) fn writable_trailer(input: &mut File) -> Result<()> {
+    let end = input.metadata()?.len().checked_sub(22).ok_or("short ZIP")?;
+    let trailer = index::read_at(input, end, 22)?;
+    if !trailer.starts_with(b"PK\x05\x06") || index::word(&trailer, 20)? != 0 {
+        return Err("ambiguous or extended ZIP".into());
+    }
+    Ok(())
+}
+
+pub(super) fn writable_member<'a>(
+    input: &mut File,
+    r: &'a Record,
+    boundary: u64,
+    original: &mut BTreeSet<String>,
+) -> Result<(&'a str, u64)> {
+    let name = std::str::from_utf8(&r.raw)?;
+    let canonical = name.strip_suffix('/').unwrap_or(name);
+    reserve(original, canonical)?;
+    if r.opaque_metadata
+        || r.special
+        || r.flags & 1 != 0
+        || !matches!(r.method, 0 | 8)
+        || (r.flags & 0x800 == 0 && !name.is_ascii())
+        || r.unicode.as_deref().is_some_and(|alias| alias != canonical)
+        || (r.method == 0 && r.compressed != r.size)
+    {
+        return Err("unsupported ZIP member".into());
+    }
+    let start = crate::local_payload(input, r, boundary)?;
+    // The writer reconstructs ZIP64 only. Refuse a local-only extra
+    // before publication, even if the central directory omitted it.
+    let extra_start = r.offset + 30 + u64::try_from(r.raw.len())?;
+    if start != extra_start {
+        let extra = index::read_at(input, extra_start, usize::try_from(start - extra_start)?)?;
+        if index::word(&extra, 0)? != 1 || usize::from(index::word(&extra, 2)?) + 4 != extra.len() {
+            return Err("unsupported local ZIP metadata".into());
+        }
+    }
+    Ok((name, start))
+}
+
 pub(super) fn rewrite(
     input: &mut File,
     output: &mut File,
@@ -166,11 +207,7 @@ pub(super) fn rewrite(
     ctx: &OpContext,
 ) -> Result<()> {
     let (records, boundary) = index::load(input, Some(ctx))?;
-    let end = input.metadata()?.len().checked_sub(22).ok_or("short ZIP")?;
-    let trailer = index::read_at(input, end, 22)?;
-    if !trailer.starts_with(b"PK\x05\x06") || index::word(&trailer, 20)? != 0 {
-        return Err("ambiguous or extended ZIP".into());
-    }
+    writable_trailer(input)?;
     let mut names = BTreeSet::new();
     let mut original = BTreeSet::new();
     let mut directory = Vec::new();
@@ -178,31 +215,7 @@ pub(super) fn rewrite(
     let mut found = false;
     for r in &records {
         ctx.check()?;
-        let name = std::str::from_utf8(&r.raw)?;
-        let canonical = name.strip_suffix('/').unwrap_or(name);
-        reserve(&mut original, canonical)?;
-        if r.opaque_metadata
-            || r.special
-            || r.flags & 1 != 0
-            || !matches!(r.method, 0 | 8)
-            || (r.flags & 0x800 == 0 && !name.is_ascii())
-            || r.unicode.as_deref().is_some_and(|alias| alias != canonical)
-            || (r.method == 0 && r.compressed != r.size)
-        {
-            return Err("unsupported ZIP member".into());
-        }
-        let start = crate::local_payload(input, r, boundary)?;
-        // The writer reconstructs ZIP64 only. Refuse a local-only extra
-        // before publication, even if the central directory omitted it.
-        let extra_start = r.offset + 30 + u64::try_from(r.raw.len())?;
-        if start != extra_start {
-            let extra = index::read_at(input, extra_start, usize::try_from(start - extra_start)?)?;
-            if index::word(&extra, 0)? != 1
-                || usize::from(index::word(&extra, 2)?) + 4 != extra.len()
-            {
-                return Err("unsupported local ZIP metadata".into());
-            }
-        }
+        let (name, start) = writable_member(input, r, boundary, &mut original)?;
         let dest = match edit {
             Edit::Delete(n) if *n == name && !r.dir => {
                 found = true;
