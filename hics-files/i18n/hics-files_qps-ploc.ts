@@ -12009,8 +12009,28 @@ Existing   %2</source>
     <context>
         <name>PhotoReview</name>
         <message>
+            <source>Both: 1:1</source>
+            <translation>Ĥíĉš Fíĺéš: Ɓóţĥ: 1:1···</translation>
+        </message>
+        <message>
+            <source>Both: fit</source>
+            <translation>Ĥíĉš Fíĺéš: Ɓóţĥ: ƒíţ···</translation>
+        </message>
+        <message>
             <source>Actual pixels on both sides</source>
             <translation>Ĥíĉš Fíĺéš: Áĉţúáĺ ṕíẋéĺš óń ƀóţĥ šíđéš·········</translation>
+        </message>
+        <message>
+            <source>Fit both photos</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒíţ ƀóţĥ ṕĥóţóš·····</translation>
+        </message>
+        <message>
+            <source>Place side by side</source>
+            <translation>Ĥíĉš Fíĺéš: Ṕĺáĉé šíđé ƀý šíđé······</translation>
+        </message>
+        <message>
+            <source>Stack vertically</source>
+            <translation>Ĥíĉš Fíĺéš: Šţáĉķ ṽéŕţíĉáĺĺý·····</translation>
         </message>
         <message>
             <source>Previous</source>
@@ -12031,6 +12051,11 @@ Existing   %2</source>
         <message>
             <source>Vertical</source>
             <translation>Ĥíĉš Fíĺéš: Ṽéŕţíĉáĺ··</translation>
+        </message>
+        <message>
+            <source>Active photo · %1</source>
+            <extracomment>%1 is the photo counter and file name.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Áĉţíṽé ṕĥóţó · %1·····</translation>
         </message>
         <message>
             <source>Loading…</source>

@@ -11,6 +11,8 @@ Dialog {
     property var records: []
     property var names: []
     property int candidate: 1
+    property bool stacked: false
+    property int activeSlot: 0
     property bool nativePixels: false
     property int horizontal: 5000
     property int vertical: 5000
@@ -23,6 +25,8 @@ Dialog {
         names = labels;
         records = input;
         candidate = 1;
+        activeSlot = 0;
+        stacked = width < Theme.scaled(760);
         nativePixels = false;
         horizontal = vertical = 5000;
         open();
@@ -35,6 +39,7 @@ Dialog {
         if (pending || candidate + delta < 1 || candidate + delta >= records.length)
             return;
         candidate += delta;
+        activeSlot = candidate;
         right.selectPhoto();
     }
     onOpened: {
@@ -72,9 +77,15 @@ Dialog {
                     dialog.reload();
                 }
                 objectName: "photoZoom"
-                text: "1:1"
+                text: dialog.nativePixels ? qsTr("Both: 1:1") : qsTr("Both: fit")
+                toolTipText: dialog.nativePixels ? qsTr("Fit both photos") : qsTr("Actual pixels on both sides")
                 checked: dialog.nativePixels
-                Accessible.name: qsTr("Actual pixels on both sides")
+                Accessible.name: text + " · " + toolTipText
+            }
+            ToolbarButton {
+                onClicked: dialog.stacked = !dialog.stacked
+                objectName: "photoDirection"
+                text: dialog.stacked ? qsTr("Place side by side") : qsTr("Stack vertically")
             }
             ToolbarButton {
                 onClicked: dialog.step(-1)
@@ -94,7 +105,10 @@ Dialog {
                 enabled: !dialog.pending
             }
         }
-        RowLayout {
+        GridLayout {
+            columns: dialog.stacked ? 1 : 2
+            rowSpacing: Theme.spaceS
+            columnSpacing: Theme.spaceS
             Layout.fillHeight: true
             Layout.fillWidth: true
             PaneView {
@@ -171,6 +185,7 @@ Dialog {
     component PaneView: ColumnLayout {
         id: pane
         required property int slot
+        readonly property bool activeSide: dialog.activeSlot === slot
         readonly property string uri: dialog.records[slot]?.uri ?? ""
         readonly property string label: dialog.names[slot] ?? ""
         readonly property var values: metadata.inspection ? JSON.parse(metadata.inspection)?.own?.values ?? ({}) : ({})
@@ -200,6 +215,7 @@ Dialog {
             load();
         }
         function edit(action: string, value: string): void {
+            dialog.activeSlot = slot;
             if (dialog.owner.rowForSourceSnapshot(JSON.stringify([dialog.records[slot]])) < 0) {
                 changed = true;
                 return;
@@ -210,13 +226,25 @@ Dialog {
         Layout.preferredWidth: 1
         Layout.fillHeight: true
         Layout.minimumWidth: 0
-        Label {
+        Layout.preferredHeight: 1
+        ToolbarButton {
+            onClicked: dialog.activeSlot = pane.slot
+            objectName: "photoHeader" + pane.slot
             Layout.fillWidth: true
+            Layout.minimumWidth: 0
+            checked: pane.activeSide
             text: (pane.slot + 1) + "/" + dialog.records.length + "  " + pane.label
-            textFormat: Text.PlainText
-            elide: Text.ElideMiddle
-            font.pixelSize: Theme.fontBodyLarge
-            color: Theme.onSurface
+            //: %1 is the photo counter and file name.
+            Accessible.name: pane.activeSide ? qsTr("Active photo · %1").arg(text) : text
+            contentItem: Label {
+                text: parent.Accessible.name
+                textFormat: Text.PlainText
+                elide: Text.ElideMiddle
+                verticalAlignment: Text.AlignVCenter
+                font.pixelSize: Theme.fontBodyLarge
+                font.bold: pane.activeSide
+                color: parent.contentColor
+            }
         }
         Rectangle {
             id: surface
@@ -227,6 +255,9 @@ Dialog {
             color: Theme.surface
             radius: Theme.spaceM
             clip: true
+            TapHandler {
+                onTapped: dialog.activeSlot = pane.slot
+            }
             Image {
                 id: picture
                 objectName: "photoPixels" + pane.slot

@@ -11962,8 +11962,28 @@ Existing   %2</translation>
     <context>
         <name>PhotoReview</name>
         <message>
+            <source>Both: 1:1</source>
+            <translation>Both: 1:1</translation>
+        </message>
+        <message>
+            <source>Both: fit</source>
+            <translation>Both: fit</translation>
+        </message>
+        <message>
             <source>Actual pixels on both sides</source>
             <translation>Actual pixels on both sides</translation>
+        </message>
+        <message>
+            <source>Fit both photos</source>
+            <translation>Fit both photos</translation>
+        </message>
+        <message>
+            <source>Place side by side</source>
+            <translation>Place side by side</translation>
+        </message>
+        <message>
+            <source>Stack vertically</source>
+            <translation>Stack vertically</translation>
         </message>
         <message>
             <source>Previous</source>
@@ -11984,6 +12004,11 @@ Existing   %2</translation>
         <message>
             <source>Vertical</source>
             <translation>Vertical</translation>
+        </message>
+        <message>
+            <source>Active photo · %1</source>
+            <extracomment>%1 is the photo counter and file name.</extracomment>
+            <translation>Active photo · %1</translation>
         </message>
         <message>
             <source>Loading…</source>

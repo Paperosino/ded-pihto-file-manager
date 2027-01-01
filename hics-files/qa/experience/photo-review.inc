@@ -38,6 +38,37 @@ if (qgetenv("FOOTER_MODE").startsWith("photos")) {
   auto press = [&](QQuickItem *i) {
     QTest::mouseClick(w, Qt::LeftButton, Qt::NoModifier, rect(i).center().toPoint());
   };
+  auto *direction = item("photoDirection");
+  auto *zoom = item("photoZoom");
+  auto *leftHeader = item("photoHeader0");
+  auto *rightHeader = item("photoHeader1");
+  auto active = [&](int slot) {
+    return dialog->property("activeSlot").toInt() == slot &&
+           leftHeader->property("checked").toBool() == (slot == 0) &&
+           rightHeader->property("checked").toBool() == (slot != 0);
+  };
+  auto fitText = zoom->property("text").toString();
+  require(active(0) && !fitText.isEmpty() && !zoom->property("checked").toBool(),
+          "active reference and shared fit");
+  click(candidate);
+  require(active(1), "select candidate on image");
+  leftHeader->forceActiveFocus();
+  QTest::keyClick(w, Qt::Key_Space);
+  frame();
+  require(active(0), "reference keyboard activation");
+  auto arrangement = [&](bool stacked) {
+    auto a = rect(reference), b = rect(candidate);
+    return !a.intersects(b) && a.height() > 0 && b.height() > 0 &&
+           (stacked ? a.bottom() <= b.top() : a.right() <= b.left());
+  };
+  if (dialog->property("stacked").toBool()) click(direction);
+  require(arrangement(false), "side by side");
+  click(direction);
+  require(arrangement(true) && active(0) && pixel(reference).red()>240 &&
+          pixel(candidate).green()>110, "stacked fit");
+  require(w->grabWindow().save("/work/stacked.png"), "capture stacked");
+  click(direction);
+  require(arrangement(false), "restore side by side");
   QFile events;
   require(events.open(::open("/work/tools/events", O_RDWR | O_NONBLOCK | O_CLOEXEC),
                       QIODevice::ReadWrite | QIODevice::Unbuffered, QFileDevice::AutoCloseHandle),
@@ -59,6 +90,9 @@ if (qgetenv("FOOTER_MODE").startsWith("photos")) {
             loader->property("requestedUri").toString().endsWith("/c.png"); },7000), "next region");
   frame();
   require(pixel(reference).red()>240 && pixel(candidate).blue()>240, "no stale pixels");
+  require(active(2) && zoom->property("checked").toBool() &&
+          zoom->property("text").toString() != fitText &&
+          zoom->property("text").toString().contains("1:1"), "shared native pixels and candidate");
   for (auto *i : {reference,candidate}) {
     auto size = i->property("sourceSize").toSize();
     require(size.width()>100 && qAbs(size.width()-i->width()*w->devicePixelRatio())<1 &&

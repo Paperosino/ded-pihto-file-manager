@@ -12009,8 +12009,28 @@ Existing   %2</source>
     <context>
         <name>PhotoReview</name>
         <message>
+            <source>Both: 1:1</source>
+            <translation>Оба · 1:1</translation>
+        </message>
+        <message>
+            <source>Both: fit</source>
+            <translation>Оба · вписаны</translation>
+        </message>
+        <message>
             <source>Actual pixels on both sides</source>
             <translation>Исходный масштаб обоих снимков</translation>
+        </message>
+        <message>
+            <source>Fit both photos</source>
+            <translation>Вписать обе фотографии</translation>
+        </message>
+        <message>
+            <source>Place side by side</source>
+            <translation>Расположить рядом</translation>
+        </message>
+        <message>
+            <source>Stack vertically</source>
+            <translation>Друг под другом</translation>
         </message>
         <message>
             <source>Previous</source>
@@ -12031,6 +12051,11 @@ Existing   %2</source>
         <message>
             <source>Vertical</source>
             <translation>По вертикали</translation>
+        </message>
+        <message>
+            <source>Active photo · %1</source>
+            <extracomment>%1 is the photo counter and file name.</extracomment>
+            <translation>Активная фотография · %1</translation>
         </message>
         <message>
             <source>Loading…</source>
