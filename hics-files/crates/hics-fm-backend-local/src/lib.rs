@@ -1245,3 +1245,14 @@ mod tests {
         Ok(())
     }
 }
+
+/// Open a regular local file for speculative video seeking. Unknown mounts,
+/// links and network volumes are not candidates for automatic decoding.
+#[must_use]
+pub fn local_video_input(path: &[u8]) -> Option<std::fs::File> {
+    let file =
+        namespace::local_entry_at(path, libc::O_RDONLY | libc::O_NONBLOCK | libc::O_NOFOLLOW, None)
+            .ok()??;
+    let mount = listing_volume::mounted(&file).ok()?;
+    (!listing_volume::network(&mount.filesystem) && file.metadata().ok()?.is_file()).then_some(file)
+}

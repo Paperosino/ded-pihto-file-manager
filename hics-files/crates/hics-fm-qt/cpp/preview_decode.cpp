@@ -590,7 +590,13 @@ int main(int argc, char** argv) {
         return writeAll(QByteArray("M:") + mime) ? 0 : 121;
     }
 #ifdef HICS_MEDIA
-    return media::render(input,before.st_size,target,thumbnail);
+    int position = -1;
+    if (argc == 3 && QByteArray(argv[1]) == "--video-position") {
+        bool valid = false;
+        position = QByteArray(argv[2]).toInt(&valid);
+        if (!valid || position < 0 || position > 10000) return error("invalid_position");
+    }
+    return media::render(input,before.st_size,target,thumbnail,position);
 #endif
     // Sniff raster signatures ourselves: QImageReader's plugin probing on arbitrary
     // text can hand attacker-controlled bytes to format plugins that allocate based

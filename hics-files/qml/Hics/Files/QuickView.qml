@@ -801,6 +801,105 @@ Dialog {
             color: Theme.mOnSurfaceVariant
             wrapMode: Text.Wrap
         }
+        Item {
+            id: timeline
+            readonly property int durationMs: quickView.mediaPlayer?.duration ?? 0
+            readonly property int positionMs: quickView.mediaPlayer?.position ?? 0
+            readonly property int fraction: Math.min(10000, Math.max(0,
+                     Math.round(10000 * hover.point.position.x / Math.max(1, width))))
+            readonly property bool observing: visible && hover.hovered && durationMs > 0
+            readonly property string sourceUri: quickView.entryUri
+            function stamp(ms: real): string {
+                const seconds = Math.floor(ms / 1000);
+                const hours = Math.floor(seconds / 3600);
+                const minutes = Math.floor(seconds / 60) % 60;
+                return (hours ? hours + ":" : "") + String(minutes).padStart(2, "0")
+                       + ":" + String(seconds % 60).padStart(2, "0");
+            }
+            function refresh(): void {
+                request.stop();
+                still.cancel();
+                if (observing)
+                    request.restart();
+            }
+            onObservingChanged: refresh()
+            onFractionChanged: refresh()
+            onSourceUriChanged: refresh()
+            objectName: "videoTimeline"
+            Layout.fillWidth: true
+            Layout.preferredHeight: Theme.touchTargetSize
+            visible: quickView.opened && videoSurface.active && durationMs > 0 &&
+                     preview.requestedUri === sourceUri
+            Accessible.role: Accessible.ProgressBar
+            Accessible.name: clock.text
+            Rectangle {
+                width: parent.width
+                height: Theme.scaled(5)
+                radius: height / 2
+                color: Theme.surfaceContainerHighest
+                Rectangle {
+                    width: parent.width * Math.min(1, timeline.positionMs / Math.max(1, timeline.durationMs))
+                    height: parent.height
+                    radius: parent.radius
+                    color: Theme.primary
+                }
+                Rectangle {
+                    visible: timeline.observing
+                    width: Theme.scaled(12)
+                    height: width
+                    radius: width / 2
+                    anchors.verticalCenter: parent.verticalCenter
+                    x: (parent.width - width) * timeline.fraction / 10000
+                    color: Theme.primary
+                }
+            }
+            Label {
+                id: clock
+                objectName: "videoClock"
+                anchors.centerIn: parent
+                text: timeline.stamp(timeline.observing ? timeline.durationMs * timeline.fraction / 10000
+                                                       : timeline.positionMs) + " / " + timeline.stamp(timeline.durationMs)
+                color: Theme.onSurface
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontBodyLarge
+            }
+            HoverHandler {
+                id: hover
+            }
+            Timer {
+                id: request
+                onTriggered: {
+                    if (timeline.observing)
+                        still.inspectVideoPosition(timeline.sourceUri, timeline.fraction);
+                }
+                interval: 100
+            }
+            PreviewModel {
+                id: still
+                objectName: "videoStillModel"
+            }
+            Rectangle {
+                visible: timeline.observing && still.kind === "image" &&
+                         still.requestedUri === timeline.sourceUri && picture.status === Image.Ready
+                width: Math.min(timeline.width, Theme.scaled(260))
+                height: Math.min(width * 9 / 16, videoSurface.height)
+                anchors.bottom: parent.top
+                anchors.bottomMargin: Theme.spaceS
+                x: Math.max(0, Math.min(timeline.width - width, hover.point.position.x - width / 2))
+                radius: Theme.radiusDialog
+                color: Theme.surfaceContainerHigh
+                border.color: Theme.outline
+                Image {
+                    id: picture
+                    objectName: "videoStill"
+                    anchors.fill: parent
+                    anchors.margins: Theme.spaceS
+                    fillMode: Image.PreserveAspectFit
+                    cache: false
+                    source: still.imageSource
+                }
+            }
+        }
         RowLayout {
             Layout.fillWidth: true
             Label {

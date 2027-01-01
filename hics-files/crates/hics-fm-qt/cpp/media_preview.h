@@ -89,6 +89,7 @@ QImage camera(uchar *data, int size) {
 
 struct Input {
   qint64 size, offset = 0;
+  qint64 remaining = INT64_MAX;
   AVIOContext *io = nullptr;
   AVFormatContext *fmt = nullptr;
   ~Input() {
@@ -100,9 +101,12 @@ struct Input {
   }
   static int read(void *ctx, uint8_t *dst, int n) {
     auto &in = *static_cast<Input *>(ctx);
-    auto count = ::pread(0, dst, n, in.offset);
+    if (in.remaining <= 0 || n <= 0)
+      return AVERROR(EIO);
+    auto count = ::pread(0, dst, size_t(std::min<qint64>(n, in.remaining)), in.offset);
     if (count <= 0)
       return count == 0 ? AVERROR_EOF : AVERROR(errno);
+    in.remaining -= count;
     in.offset += count;
     return int(count);
   }
@@ -255,8 +259,9 @@ QImage spectrum(const std::vector<double> &samples) {
   }
   return out;
 }
-QImage clip(qint64 length, QSize target) {
+QImage clip(qint64 length, QSize target, int position) {
   Input input{length};
+  if (position >= 0) input.remaining = 16 * 1024 * 1024;
   if (!input.open())
     return {};
   auto *fmt = input.fmt;
@@ -270,6 +275,7 @@ QImage clip(qint64 length, QSize target) {
     else if (st->codecpar->codec_type == AVMEDIA_TYPE_AUDIO && audio < 0)
       audio = int(i);
   }
+  if (position >= 0 && (video < 0 || fmt->duration <= 0)) return {};
   if (video < 0 && cover >= 0) {
     auto *st = fmt->streams[cover];
     Codec c;
@@ -285,9 +291,9 @@ QImage clip(qint64 length, QSize target) {
   if (!c.open(stream))
     return {};
   int64_t at = AV_NOPTS_VALUE;
-  if (video >= 0 && fmt->duration >= 2 * AV_TIME_BASE) {
+  if (video >= 0 && (position >= 0 || fmt->duration >= 2 * AV_TIME_BASE)) {
     auto delta =
-        av_rescale_q(fmt->duration / 10, AV_TIME_BASE_Q, stream->time_base);
+        av_rescale_q(position < 0 ? fmt->duration / 10 : av_rescale(fmt->duration, position, 10000), AV_TIME_BASE_Q, stream->time_base);
     auto start = stream->start_time == AV_NOPTS_VALUE ? 0 : stream->start_time;
     if (delta < 0 || start > INT64_MAX - delta)
       return {};
@@ -296,9 +302,12 @@ QImage clip(qint64 length, QSize target) {
       return {};
   }
   std::vector<double> samples;
-  for (int i = 0; i < 4096; ++i) {
+  QImage last;
+  for (int i = 0; i < (position < 0 ? 4096 : 512); ++i) {
     av_packet_unref(c.packet);
-    bool eof = av_read_frame(fmt, c.packet) < 0;
+    const int readResult = av_read_frame(fmt, c.packet);
+    if (position >= 0 && readResult < 0 && readResult != AVERROR_EOF) return {};
+    bool eof = readResult < 0;
     if (!eof && c.packet->stream_index != index)
       continue;
     if (avcodec_send_packet(c.ctx, eof ? nullptr : c.packet) < 0)
@@ -306,6 +315,14 @@ QImage clip(qint64 length, QSize target) {
     while (avcodec_receive_frame(c.ctx, c.frame) >= 0) {
       auto *f = c.frame;
       if (video >= 0) {
+        if (position >= 0) {
+          const auto stamp = f->best_effort_timestamp;
+          if (stamp == AV_NOPTS_VALUE) continue;
+          if (stamp > at && !last.isNull()) return last;
+          last = raster(f, stream, target);
+          if (stamp >= at) return last;
+          continue;
+        }
         if (at == AV_NOPTS_VALUE ||
             f->best_effort_timestamp == AV_NOPTS_VALUE ||
             f->best_effort_timestamp >= at)
@@ -339,17 +356,21 @@ QImage clip(qint64 length, QSize target) {
       if (samples.size() >= 96000)
         return spectrum(samples);
     }
+    if (eof && position >= 0) return last;
     if (eof)
       break;
   }
   return spectrum(samples);
 }
-int render(QFile &file, qint64 size, QSize target, bool thumb) {
+int render(QFile &file, qint64 size, QSize target, bool thumb, int position) {
   if (size <= 0)
     return error("invalid_media");
   QImage image;
   const auto sig = file.peek(12);
-  if (sig.startsWith("%PDF-") || sig.startsWith("II") || sig.startsWith("MM")) {
+  if (position >= 0) {
+    target = QSize(320, 180);
+    image = clip(size, target, position);
+  } else if (sig.startsWith("%PDF-") || sig.startsWith("II") || sig.startsWith("MM")) {
     if (size > 512 * 1024 * 1024)
       return error("image_input_too_large");
     auto *data = file.map(0, size);
@@ -359,7 +380,7 @@ int render(QFile &file, qint64 size, QSize target, bool thumb) {
                                     : camera(data, int(size));
     file.unmap(data);
   } else
-    image = clip(size, target);
+    image = clip(size, target, -1);
   if (image.isNull())
     return error("invalid_media");
   auto original = image.size();

@@ -71,6 +71,7 @@ static void probe(QQuickWindow *w, QQmlEngine *) {
 #include "clipboard-document.inc"
 #include "image-action.inc"
 #include "photo-review.inc"
+#include "video-timeline.inc"
 #include "settings-transfer.inc"
 #include "settings-center.inc"
 #include "sort-keys.inc"

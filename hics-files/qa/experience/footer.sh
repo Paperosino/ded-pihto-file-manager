@@ -95,6 +95,11 @@ elif [[ $3 == caption ]]; then
     magick -size 731x219 gradient:orange-purple "$base/home/very-long-name-$(printf "a%.0s" {1..120}).png"
     printf unreadable > "$base/home/broken.png"
     printf text > "$base/home/note.txt"
+elif [[ $3 == timeline ]]; then
+    ffmpeg -nostdin -loglevel error -f lavfi -i color=red:s=480x270:d=3 \
+        -f lavfi -i color=lime:s=480x270:d=3 -f lavfi -i color=blue:s=480x270:d=3 \
+        -filter_complex "[0:v][1:v][2:v]concat=n=3:v=1:a=0" -c:v mpeg4 -g 50 -threads 1 "$base/home/test.mp4"
+    ln -s test.mp4 "$base/linked.mp4"
 elif [[ $3 == photos ]]; then
     magick -size 2800x1400 xc:red "$base/home/a.png"
     magick -size 1600x3000 xc:green "BMP3:$base/home/b.bmp"
@@ -148,6 +153,9 @@ if [[ $3 == transfer ]]; then modes+=(transfer-restart); fi
 if [[ $3 == sortkeys ]]; then modes+=(sortkeys-restart); fi
 if [[ $3 == caption ]]; then modes+=(caption-restart); fi
 mounts=()
+if [[ $3 == timeline ]]; then
+    mounts+=(--ro-bind "$(dirname "$app")/hics-fm-media" /hics-fm-media)
+fi
 if [[ $3 == photos ]]; then
     mounts+=(--ro-bind "$base/tools" /usr/local --ro-bind "$base/launch" /hics-fm-preview)
 fi

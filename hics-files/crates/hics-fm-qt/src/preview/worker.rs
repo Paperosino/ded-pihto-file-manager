@@ -81,7 +81,7 @@ pub(super) fn run_helper_observed(
         // Tag extraction uses the bounded Rust parser, never the media decoder.
         && arguments != ["--rename-facts"]
         && helper.file_name().is_some_and(|x| x == "hics-fm-preview")
-        && (data.get(4..8) == Some(b"ftyp")
+        && (arguments.first() == Some(&"--video-position") || data.get(4..8) == Some(b"ftyp")
             || (data.starts_with(b"RIFF") && matches!(data.get(8..12), Some(b"AVI " | b"WAVE")))
             || matches!(data, [255, 224..=251, ..])
             || [

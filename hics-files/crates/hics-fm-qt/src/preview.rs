@@ -28,6 +28,9 @@ mod qobject {
         #[qinvokable]
         fn inspect(self: Pin<&mut PreviewModel>, uri: &QString);
         #[qinvokable]
+        #[cxx_name = "inspectVideoPosition"]
+        fn inspect_video_position(self: Pin<&mut PreviewModel>, uri: &QString, position: i32);
+        #[qinvokable]
         #[cxx_name = "inspectRegion"]
         fn inspect_region(
             self: Pin<&mut PreviewModel>,
@@ -143,6 +146,7 @@ pub struct PreviewModelRust {
 enum PreviewMode {
     Facts,
     Region([i32; 4]),
+    Timeline(i32),
     Full,
     Playback,
     Thumbnail,
@@ -171,7 +175,9 @@ enum MediaKind {
 impl PreviewMode {
     fn budget(self) -> Duration {
         match self {
-            Self::Facts | Self::Region(_) | Self::Full | Self::Playback => Duration::from_secs(2),
+            Self::Facts | Self::Timeline(_) | Self::Region(_) | Self::Full | Self::Playback => {
+                Duration::from_secs(2)
+            },
             Self::CacheOnly => Duration::from_secs(10),
             Self::Thumbnail | Self::RefreshThumbnail | Self::Prefetch => Duration::from_secs(5),
         }
@@ -270,6 +276,9 @@ impl qobject::PreviewModel {
     pub fn inspect(self: Pin<&mut Self>, uri: &QString) {
         self.inspect_mode(uri, PreviewMode::Full);
     }
+    pub fn inspect_video_position(self: Pin<&mut Self>, uri: &QString, position: i32) {
+        self.inspect_mode(uri, PreviewMode::Timeline(position));
+    }
     pub fn inspect_region(
         self: Pin<&mut Self>,
         uri: &QString,
@@ -363,9 +372,14 @@ impl qobject::PreviewModel {
                 if mode==PreviewMode::Facts {return inspector::query(parsed,cancellation.clone()).await.map(|reply|(reply,None));}
                 let lease = schedule::policy(!matches!(mode, PreviewMode::Full | PreviewMode::Playback | PreviewMode::Region(_))).await?;
                 if schedule::expired(start,schedule::boot(),budget) { return Err("expired") }
+                if matches!(mode, PreviewMode::Timeline(_)) &&
+                    (!schedule::permits_source("video/mp4") ||
+                     !hics_fm_vfs::mounts::MountPlan::load().await.allows_automatic_thumbnail(&parsed)) {
+                    return Err("unsupported");
+                }
                 let reply = if mode == PreviewMode::Playback {
                     playback_preview(parsed, &cancellation, deadline).await
-                } else if matches!(mode, PreviewMode::Full | PreviewMode::Region(_)) {
+                } else if matches!(mode, PreviewMode::Full | PreviewMode::Region(_) | PreviewMode::Timeline(_)) {
                     full_preview(parsed, &cancellation, deadline, mode).await
                 } else {
                     thumbnail_jobs::request(parsed, &cancellation, deadline, mode, &revision).await
@@ -591,19 +605,24 @@ fn prepare(
     }
     let thumbnail =
         !matches!(mode, PreviewMode::Full | PreviewMode::Playback | PreviewMode::Region(_));
-    let file = OpenOptions::new()
-        .read(true)
-        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK | libc::O_CLOEXEC)
-        .open(std::ffi::OsStr::from_bytes(uri.local_bytes()))
-        .map_err(|_| {
-            if matches!(
-                mode,
-                PreviewMode::Thumbnail | PreviewMode::RefreshThumbnail | PreviewMode::Prefetch
-            ) {
-                thumbnail_runtime::record_unreadable(uri);
-            }
-            "read_failed"
-        })?;
+    let timeline = matches!(mode, PreviewMode::Timeline(_));
+    let file = if timeline {
+        hics_fm_backend_local::local_video_input(uri.local_bytes()).ok_or("unsupported")?
+    } else {
+        OpenOptions::new()
+            .read(true)
+            .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK | libc::O_CLOEXEC)
+            .open(std::ffi::OsStr::from_bytes(uri.local_bytes()))
+            .map_err(|_| {
+                if matches!(
+                    mode,
+                    PreviewMode::Thumbnail | PreviewMode::RefreshThumbnail | PreviewMode::Prefetch
+                ) {
+                    thumbnail_runtime::record_unreadable(uri);
+                }
+                "read_failed"
+            })?
+    };
     let before = file.metadata().map_err(|_| "read_failed")?;
     if !before.is_file() {
         return Err("not_regular");
@@ -623,7 +642,7 @@ fn prepare(
     if !sandbox {
         return Err("sandbox_unavailable");
     }
-    if thumbnail {
+    if thumbnail && !timeline {
         return thumbnail_runtime::prepare(
             &file,
             uri,
@@ -638,7 +657,11 @@ fn prepare(
         crate::preferences::preview_max_pixels(crate::preferences::config_path().as_deref())
             .to_string();
     let coords;
-    let arguments: &[&str] = if let PreviewMode::Region(rect) = mode {
+    let position;
+    let arguments: &[&str] = if let PreviewMode::Timeline(value) = mode {
+        position = value.to_string();
+        &["--video-position", &position]
+    } else if let PreviewMode::Region(rect) = mode {
         coords = rect.map(|value| value.to_string());
         &["--photo-region", &limit, &coords[0], &coords[1], &coords[2], &coords[3]]
     } else {
@@ -651,7 +674,7 @@ fn prepare(
         return Err("source_changed");
     }
     let (level, payload) = isolation_header(&bytes)?;
-    if matches!(mode, PreviewMode::Region(_)) {
+    if timeline || matches!(mode, PreviewMode::Region(_)) {
         if level != "bwrap+seccomp+landlock"
             || !thumbnail_runtime::source_current(&file, uri, &before)
         {
