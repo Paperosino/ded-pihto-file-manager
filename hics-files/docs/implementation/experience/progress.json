@@ -84,7 +84,7 @@
   {"id": "C08", "priority": "P1", "status": "met", "sha": "ca2953bc38a55e985df21444257d8cfed61a1685", "evidence": "sort-keys.md"},
   {"id": "C09", "priority": "P1", "status": "met", "sha": "efaf3f6beeb272167deef56485dd34ad77f62fbd", "evidence": "qt-appearance.md"},
   {"id": "C10", "priority": "P2", "status": "met", "sha": "c8f570a860077d82299b920fcf070848ebc35af9", "evidence": "settings-transfer.md"},
-  {"id": "C11", "priority": "P2", "status": "unassessed"},
+  {"id": "C11", "priority": "P2", "status": "met", "sha": "8f7b6ad5f4d5f13fb7fa7e73b651f6145d57ffcf", "evidence": "settings-center.md"},
   {"id": "C12", "priority": "P2", "status": "unassessed"},
   {"id": "D01", "priority": "P0", "status": "unassessed"},
   {"id": "D02", "priority": "P0", "status": "unassessed"},
