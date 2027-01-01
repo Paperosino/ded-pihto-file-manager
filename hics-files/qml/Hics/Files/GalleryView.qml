@@ -131,7 +131,7 @@ FocusScope {
         ensureItemVisible(ribbon);
     }
 
-    function syncPreview(keepPosition) {
+    function syncPreview(keepPosition, explicit = false) {
         // Clear pixels before updating identifying fields. PreviewModel also rejects
         // cancelled generations; a late reply cannot relabel the previous picture.
         preview.cancel();
@@ -149,8 +149,12 @@ FocusScope {
         entryUri = valid ? directoryModel.rowUri(currentIndex) : "";
         entryName = valid ? directoryModel.rowName(currentIndex) : "";
         directory = valid && directoryModel.isDirectoryRow(currentIndex);
-        if (valid && !directory)
-            preview.inspect(entryUri);
+        if (valid && !directory) {
+            if (explicit)
+                preview.inspect(entryUri);
+            else
+                preview.inspectPassive(entryUri);
+        }
         if (valid)
             ribbon.positionViewAtIndex(currentIndex, ListView.Contain);
     }
@@ -314,6 +318,8 @@ FocusScope {
         if (imageFailed)
             return qsTr("The image could not be decoded.");
         switch (preview.errorCode) {
+        case "cloud":
+            return qsTr("Cloud file. Load the preview to view its contents.");
         case "source_changed":
             return qsTr("The file changed while the preview was being prepared. Try again.");
         case "encoding_unsupported":
@@ -621,9 +627,9 @@ FocusScope {
                             color: Theme.mOnSurfaceVariant
                         }
                         ToolbarButton {
-                            onClicked: gallery.syncPreview()
+                            onClicked: gallery.syncPreview(false, true)
                             Layout.alignment: Qt.AlignHCenter
-                            text: qsTr("Retry")
+                            text: preview.errorCode === "cloud" ? qsTr("Load preview") : qsTr("Retry")
                             visible: !preview.busy && (preview.kind === "error"
                                                        || gallery.imageFailed)
                         }

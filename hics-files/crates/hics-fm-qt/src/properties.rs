@@ -32,6 +32,8 @@ mod qobject {
         #[qproperty(QString, name_bytes, cxx_name = "nameBytes")]
         #[qproperty(QString, error)]
         #[qproperty(bool, busy)]
+        #[qproperty(QString, cloud_state, cxx_name = "cloudState")]
+        #[qproperty(bool, cloud_readable, cxx_name = "cloudReadable")]
         #[qproperty(bool, cloud_folder, cxx_name = "cloudFolder")]
         #[qproperty(QString, size)]
         #[qproperty(QString, permissions)]
@@ -167,6 +169,8 @@ pub struct PropertiesModelRust {
     name_bytes: QString,
     error: QString,
     busy: bool,
+    cloud_state: QString,
+    cloud_readable: bool,
     cloud_folder: bool,
     size: QString,
     permissions: QString,
@@ -460,6 +464,8 @@ impl qobject::PropertiesModel {
         self.as_mut().set_requested_uri(uri.clone());
         self.as_mut().set_name_bytes(QString::default());
         self.as_mut().set_error(QString::default());
+        self.as_mut().set_cloud_state(QString::default());
+        self.as_mut().set_cloud_readable(false);
         self.as_mut().set_cloud_folder(false);
         self.as_mut().set_size(QString::default());
         self.as_mut().set_permissions(QString::default());
@@ -543,6 +549,11 @@ impl qobject::PropertiesModel {
             // REQ-META-028: the link count bounds only the number of *subdirectories*, so a
             // directory shown as "2+" was never reporting its items. The exact count is
             // read here, in the async part, and replaces the bound below.
+            let (cloud_state, cloud_readable) = if result.is_ok() {
+                hics_fm_storage::goa::sync_info(parsed.local_bytes(), &cancellation).await
+            } else {
+                (String::new(), false)
+            };
             let cloud_folder = matches!(&result, Ok(meta) if meta.kind == hics_fm_vfs::EntryKind::Directory)
                 && hics_fm_storage::cloud_mount(parsed.local_bytes());
             let exact_entries = match &result {
@@ -643,6 +654,10 @@ impl qobject::PropertiesModel {
                             _ => "draft",
                         };
                         model.as_mut().set_icon_symbol(QString::from(icon_symbol));
+                        model.as_mut().set_cloud_state(QString::from(&cloud_state));
+                        model
+                            .as_mut()
+                            .set_cloud_readable(cloud_readable && meta.kind == EntryKind::File);
                         model.as_mut().set_cloud_folder(cloud_folder);
                         model.as_mut().set_size(QString::from(
                             &meta

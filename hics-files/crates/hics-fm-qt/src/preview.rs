@@ -28,6 +28,9 @@ mod qobject {
         #[qinvokable]
         fn inspect(self: Pin<&mut PreviewModel>, uri: &QString);
         #[qinvokable]
+        #[cxx_name = "inspectPassive"]
+        fn inspect_passive(self: Pin<&mut PreviewModel>, uri: &QString);
+        #[qinvokable]
         #[cxx_name = "inspectVideoPosition"]
         fn inspect_video_position(self: Pin<&mut PreviewModel>, uri: &QString, position: i32);
         #[qinvokable]
@@ -273,6 +276,19 @@ impl qobject::PreviewModel {
         self.as_mut().set_error_code(QString::from("invalid_media"));
         self.as_mut().set_truncated(false);
     }
+    pub fn inspect_passive(mut self: Pin<&mut Self>, uri: &QString) {
+        if Uri::parse(&uri.to_string()).is_ok_and(|parsed| {
+            crate::model::local_uri_bytes(&parsed).is_ok()
+                && hics_fm_storage::cloud_mount(parsed.local_bytes())
+        }) {
+            self.as_mut().cancel();
+            self.as_mut().set_requested_uri(uri.clone());
+            self.as_mut().set_kind(QString::from("error"));
+            self.set_error_code(QString::from("cloud"));
+            return;
+        }
+        self.inspect(uri);
+    }
     pub fn inspect(self: Pin<&mut Self>, uri: &QString) {
         self.inspect_mode(uri, PreviewMode::Full);
     }
@@ -335,6 +351,18 @@ impl qobject::PreviewModel {
         };
         if crate::model::local_uri_bytes(&parsed).is_err() {
             self.set_error_code(QString::from("invalid_uri"));
+            return;
+        }
+        if matches!(
+            mode,
+            PreviewMode::Thumbnail
+                | PreviewMode::Prefetch
+                | PreviewMode::RefreshThumbnail
+                | PreviewMode::CacheOnly
+                | PreviewMode::Facts
+        ) && hics_fm_storage::cloud_mount(parsed.local_bytes())
+        {
+            self.set_error_code(QString::from("unsupported"));
             return;
         }
         let Some(generation) = self.rust().generation.checked_add(1) else {

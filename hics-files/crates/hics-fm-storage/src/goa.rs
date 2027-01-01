@@ -109,6 +109,59 @@ async fn ensure(id: &str) -> Option<Variant> {
         .ok()
 }
 
+/// Read metadata only on explicit properties requests. GVfs has no mandatory
+/// per-item sync attribute. Recognise explicit state emblems only, never infer
+/// availability from size, access rights, timestamps or a successful stat.
+pub async fn sync_info(path: &[u8], token: &CancellationToken) -> (String, bool) {
+    if !cloud_mount(path) {
+        return (String::new(), false);
+    }
+    let file = std::path::PathBuf::from(std::ffi::OsStr::from_bytes(path));
+    transport::call(
+        token,
+        Duration::from_secs(3),
+        move || async move {
+            let info = gio::File::for_path(file)
+                .query_info_future(
+                    "metadata::emblems,access::can-read",
+                    gio::FileQueryInfoFlags::NOFOLLOW_SYMLINKS,
+                    glib::Priority::DEFAULT,
+                )
+                .await
+                .ok()?;
+            let state = sync_state(&info);
+            let readable =
+                info.has_attribute("access::can-read") && info.boolean("access::can-read");
+            Some((state, readable).to_variant())
+        },
+        |reply| reply.get::<(String, bool)>(),
+    )
+    .await
+    .unwrap_or_else(|| ("unknown".into(), false))
+}
+
+fn sync_state(info: &gio::FileInfo) -> &'static str {
+    if info.attribute_type("metadata::emblems") != gio::FileAttributeType::Stringv {
+        return "unknown";
+    }
+    let badges = info.attribute_stringv("metadata::emblems");
+    let mut state = "unknown";
+    for badge in &badges {
+        let next = match badge.as_str() {
+            "cloud-only" | "online-only" => "cloud",
+            "available-offline" | "locally-available" => "local",
+            "sync-conflict" | "emblem-sync-conflict" => "conflict",
+            "sync-error" | "emblem-sync-error" => "error",
+            _ => continue,
+        };
+        if state != "unknown" && state != next {
+            return "unknown";
+        }
+        state = next;
+    }
+    state
+}
+
 /// One timer per active account, shared by tabs and tied to folder lifetime.
 pub async fn watch(folder: impl AsRef<std::path::Path>, token: CancellationToken) {
     let folder = folder.as_ref().to_path_buf();
@@ -165,6 +218,28 @@ async fn watch_account(id: &str, token: CancellationToken) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cloud_emblems_need_explicit_consistent_evidence() {
+        let info = gio::FileInfo::new();
+        assert_eq!(sync_state(&info), "unknown", "missing status is not success");
+        for (badge, expected) in [
+            ("cloud-only", "cloud"),
+            ("available-offline", "local"),
+            ("sync-conflict", "conflict"),
+            ("sync-error", "error"),
+            ("emblem-default", "unknown"),
+        ] {
+            info.set_attribute_stringv("metadata::emblems", [badge]);
+            assert_eq!(sync_state(&info), expected, "wrong status for {badge}");
+        }
+        info.set_attribute_stringv("metadata::emblems", ["cloud-only", "available-offline"]);
+        assert_eq!(
+            sync_state(&info),
+            "unknown",
+            "contradictory status must not imply availability"
+        );
+    }
 
     #[test]
     fn one_minute_lead_without_retry_loop() {

@@ -4870,6 +4870,7 @@ ApplicationWindow {
     }
     PropertiesDialog {
         id: properties
+        onCloudCopy: (owner, source, target) => operations.startFor(owner, source, target)
         returnFocusItem: window.activeFileView
     }
     TrashModel {

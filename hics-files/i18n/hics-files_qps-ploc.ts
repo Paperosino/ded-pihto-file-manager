@@ -87,6 +87,10 @@
             <translation>Ĥíĉš Fíĺéš: Ŕéţŕý·</translation>
         </message>
         <message>
+            <source>Load preview</source>
+            <translation>Ĥíĉš Fíĺéš: Ĺóáđ ṕŕéṽíéŵ····</translation>
+        </message>
+        <message>
             <source>Open</source>
             <comment>verb</comment>
             <translation>Ĥíĉš Fíĺéš: Óṕéń·</translation>
@@ -99,6 +103,10 @@
         <message>
             <source>Narrower column</source>
             <translation>Ĥíĉš Fíĺéš: Ńáŕŕóŵéŕ ĉóĺúmń·····</translation>
+        </message>
+        <message>
+            <source>Cloud file. Load the preview to view its contents.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĺóúđ ƒíĺé. Ĺóáđ ţĥé ṕŕéṽíéŵ ţó ṽíéŵ íţš ĉóńţéńţš.·················</translation>
         </message>
         <message>
             <source>Wider column</source>
@@ -1375,6 +1383,10 @@ Méŕĝé ĉómƀíńéš áĺĺ ƒóĺđéŕ ṕáíŕš áńđ áđđš óńĺ
             <translation>Ĥíĉš Fíĺéš: Ţĥé ímáĝé ĉóúĺđ ńóţ ƀé đéĉóđéđ.··········</translation>
         </message>
         <message>
+            <source>Cloud file. Load the preview to view its contents.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĺóúđ ƒíĺé. Ĺóáđ ţĥé ṕŕéṽíéŵ ţó ṽíéŵ íţš ĉóńţéńţš.·················</translation>
+        </message>
+        <message>
             <source>The file changed while the preview was being prepared. Try again.</source>
             <translation>Ĥíĉš Fíĺéš: Ţĥé ƒíĺé ĉĥáńĝéđ ŵĥíĺé ţĥé ṕŕéṽíéŵ ŵáš ƀéíńĝ ṕŕéṕáŕéđ. Ţŕý áĝáíń.······················</translation>
         </message>
@@ -1445,6 +1457,10 @@ Méŕĝé ĉómƀíńéš áĺĺ ƒóĺđéŕ ṕáíŕš áńđ áđđš óńĺ
         <message>
             <source>Retry</source>
             <translation>Ĥíĉš Fíĺéš: Ŕéţŕý·</translation>
+        </message>
+        <message>
+            <source>Load preview</source>
+            <translation>Ĥíĉš Fíĺéš: Ĺóáđ ṕŕéṽíéŵ····</translation>
         </message>
         <message>
             <source>Only the first 64 KiB or 40 lines are shown.</source>
@@ -4072,8 +4088,40 @@ Default ACLs apply only to newly created items. Existing items keep their permis
             <translation>Ĥíĉš Fíĺéš: Ĉŕéáţéđ··</translation>
         </message>
         <message>
+            <source>Cloud only</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĺóúđ óńĺý···</translation>
+        </message>
+        <message>
+            <source>Available locally</source>
+            <translation>Ĥíĉš Fíĺéš: Áṽáíĺáƀĺé ĺóĉáĺĺý·····</translation>
+        </message>
+        <message>
+            <source>Sync conflict</source>
+            <translation>Ĥíĉš Fíĺéš: Šýńĉ ĉóńƒĺíĉţ····</translation>
+        </message>
+        <message>
+            <source>Sync error</source>
+            <translation>Ĥíĉš Fíĺéš: Šýńĉ éŕŕóŕ···</translation>
+        </message>
+        <message>
+            <source>Sync status unknown</source>
+            <translation>Ĥíĉš Fíĺéš: Šýńĉ šţáţúš úńķńóŵń······</translation>
+        </message>
+        <message>
             <source>Overview</source>
             <translation>Ĥíĉš Fíĺéš: Óṽéŕṽíéŵ··</translation>
+        </message>
+        <message>
+            <source>Cloud storage</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĺóúđ šţóŕáĝé····</translation>
+        </message>
+        <message>
+            <source>Refresh status</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéƒŕéšĥ šţáţúš····</translation>
+        </message>
+        <message>
+            <source>Save a copy…</source>
+            <translation>Ĥíĉš Fíĺéš: Šáṽé á ĉóṕý…····</translation>
         </message>
         <message>
             <source>Time</source>

@@ -54,6 +54,17 @@ Dialog {
     property bool showSaveProgress: false
     property string pendingUsageUri: ""
 
+    property string cloudSource: ""
+    signal cloudCopy(var owner, string source, string destination)
+    function cloudLabel(state) {
+        switch (state) {
+        case "cloud": return qsTr("Cloud only");
+        case "local": return qsTr("Available locally");
+        case "conflict": return qsTr("Sync conflict");
+        case "error": return qsTr("Sync error");
+        default: return qsTr("Sync status unknown");
+        }
+    }
     function selectPage(index) {
         page = index;
         const viewport = detailsLoader.item.contentItem;
@@ -112,6 +123,11 @@ Dialog {
         octalPaste.invalidateScope();
         detailsLoader.active = true;
         detailsLoader.item.resetFields();
+        const pane = returnFocusItem;
+        const row = pane?.currentIndex ?? -1;
+        const model = pane?.activeDirectoryModel;
+        cloudSource = model && row >= 0 && !pane.treeActive && model.rowUri(row) === uri
+                      ? model.rowSourceSnapshot(row) : "";
         metadata.inspect(uri, name);
         open();
     }
@@ -313,6 +329,43 @@ Dialog {
                         Layout.fillWidth: true
                         label: qsTr("Location")
                         value: metadata.requestedUri
+                    }
+                    PropertyField {
+                        objectName: "cloudStatus"
+                        Layout.fillWidth: true
+                        visible: !!metadata.cloudState && dialog.single
+                        label: qsTr("Cloud storage")
+                        value: dialog.cloudLabel(metadata.cloudState)
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        visible: !!metadata.cloudState && dialog.single
+                        ToolbarButton {
+                            onClicked: metadata.inspect(metadata.requestedUri, metadata.displayName)
+                            objectName: "cloudRefresh"
+                            enabled: !metadata.busy
+                            symbol: "refresh"
+                            text: qsTr("Refresh status")
+                            compact: dialog.width < Theme.scaled(560)
+                        }
+                        ToolbarButton {
+                            onClicked: {
+                                const pane = dialog.returnFocusItem;
+                                const model = pane?.activeDirectoryModel;
+                                if (!model || model.rowForSourceSnapshot(dialog.cloudSource) < 0)
+                                    return;
+                                const source = dialog.cloudSource;
+                                const target = model.homeLocation();
+                                dialog.close();
+                                dialog.cloudCopy(pane, source, target);
+                            }
+                            objectName: "cloudDownload"
+                            visible: metadata.cloudReadable && !!dialog.cloudSource
+                            enabled: !metadata.busy && !dialog.returnFocusItem?.activeDirectoryModel.busy
+                            symbol: "download"
+                            text: qsTr("Save a copy…")
+                            compact: dialog.width < Theme.scaled(400)
+                        }
                     }
                     // REQ-I18N-012/013: the human-readable size follows the locale, while the exact byte
                     // count is always shown so there is no argument about the real number.

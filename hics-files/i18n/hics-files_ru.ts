@@ -87,6 +87,10 @@
             <translation>Повторить</translation>
         </message>
         <message>
+            <source>Load preview</source>
+            <translation>Загрузить просмотр</translation>
+        </message>
+        <message>
             <source>Open</source>
             <comment>verb</comment>
             <translation>Открыть</translation>
@@ -99,6 +103,10 @@
         <message>
             <source>Narrower column</source>
             <translation>Сузить колонку</translation>
+        </message>
+        <message>
+            <source>Cloud file. Load the preview to view its contents.</source>
+            <translation>Облачный файл. Загрузите предпросмотр, чтобы увидеть содержимое.</translation>
         </message>
         <message>
             <source>Wider column</source>
@@ -1375,6 +1383,10 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
             <translation>Не удалось декодировать изображение.</translation>
         </message>
         <message>
+            <source>Cloud file. Load the preview to view its contents.</source>
+            <translation>Облачный файл. Загрузите предпросмотр, чтобы увидеть содержимое.</translation>
+        </message>
+        <message>
             <source>The file changed while the preview was being prepared. Try again.</source>
             <translation>Файл изменился во время подготовки просмотра. Повторите попытку.</translation>
         </message>
@@ -1445,6 +1457,10 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
         <message>
             <source>Retry</source>
             <translation>Повторить</translation>
+        </message>
+        <message>
+            <source>Load preview</source>
+            <translation>Загрузить просмотр</translation>
         </message>
         <message>
             <source>Only the first 64 KiB or 40 lines are shown.</source>
@@ -4072,8 +4088,40 @@ Default ACLs apply only to newly created items. Existing items keep their permis
             <translation>Создан</translation>
         </message>
         <message>
+            <source>Cloud only</source>
+            <translation>Только в облаке</translation>
+        </message>
+        <message>
+            <source>Available locally</source>
+            <translation>Доступно локально</translation>
+        </message>
+        <message>
+            <source>Sync conflict</source>
+            <translation>Конфликт синхронизации</translation>
+        </message>
+        <message>
+            <source>Sync error</source>
+            <translation>Ошибка синхронизации</translation>
+        </message>
+        <message>
+            <source>Sync status unknown</source>
+            <translation>Статус синхронизации неизвестен</translation>
+        </message>
+        <message>
             <source>Overview</source>
             <translation>Обзор</translation>
+        </message>
+        <message>
+            <source>Cloud storage</source>
+            <translation>Облачное хранилище</translation>
+        </message>
+        <message>
+            <source>Refresh status</source>
+            <translation>Обновить статус</translation>
+        </message>
+        <message>
+            <source>Save a copy…</source>
+            <translation>Сохранить копию…</translation>
         </message>
         <message>
             <source>Time</source>

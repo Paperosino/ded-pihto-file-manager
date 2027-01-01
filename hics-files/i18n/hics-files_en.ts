@@ -87,6 +87,10 @@
             <translation>Retry</translation>
         </message>
         <message>
+            <source>Load preview</source>
+            <translation>Load preview</translation>
+        </message>
+        <message>
             <source>Open</source>
             <comment>verb</comment>
             <translation>Open</translation>
@@ -99,6 +103,10 @@
         <message>
             <source>Narrower column</source>
             <translation>Narrower column</translation>
+        </message>
+        <message>
+            <source>Cloud file. Load the preview to view its contents.</source>
+            <translation>Cloud file. Load the preview to view its contents.</translation>
         </message>
         <message>
             <source>Wider column</source>
@@ -1363,6 +1371,10 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
             <translation>The image could not be decoded.</translation>
         </message>
         <message>
+            <source>Cloud file. Load the preview to view its contents.</source>
+            <translation>Cloud file. Load the preview to view its contents.</translation>
+        </message>
+        <message>
             <source>The file changed while the preview was being prepared. Try again.</source>
             <translation>The file changed while the preview was being prepared. Try again.</translation>
         </message>
@@ -1433,6 +1445,10 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
         <message>
             <source>Retry</source>
             <translation>Retry</translation>
+        </message>
+        <message>
+            <source>Load preview</source>
+            <translation>Load preview</translation>
         </message>
         <message>
             <source>Only the first 64 KiB or 40 lines are shown.</source>
@@ -4044,8 +4060,40 @@ Default ACLs apply only to newly created items. Existing items keep their permis
             <translation>Created</translation>
         </message>
         <message>
+            <source>Cloud only</source>
+            <translation>Cloud only</translation>
+        </message>
+        <message>
+            <source>Available locally</source>
+            <translation>Available locally</translation>
+        </message>
+        <message>
+            <source>Sync conflict</source>
+            <translation>Sync conflict</translation>
+        </message>
+        <message>
+            <source>Sync error</source>
+            <translation>Sync error</translation>
+        </message>
+        <message>
+            <source>Sync status unknown</source>
+            <translation>Sync status unknown</translation>
+        </message>
+        <message>
             <source>Overview</source>
             <translation>Overview</translation>
+        </message>
+        <message>
+            <source>Cloud storage</source>
+            <translation>Cloud storage</translation>
+        </message>
+        <message>
+            <source>Refresh status</source>
+            <translation>Refresh status</translation>
+        </message>
+        <message>
+            <source>Save a copy…</source>
+            <translation>Save a copy…</translation>
         </message>
         <message>
             <source>Time</source>

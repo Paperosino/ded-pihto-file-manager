@@ -111,7 +111,10 @@ FocusScope {
             return;
         renderedPreviewSnapshot = snapshot;
         previewName = activeDirectoryModel.rowName(currentIndex);
-        filePreview.inspect(activeDirectoryModel.rowUri(currentIndex));
+        if (retry)
+            filePreview.inspect(activeDirectoryModel.rowUri(currentIndex));
+        else
+            filePreview.inspectPassive(activeDirectoryModel.rowUri(currentIndex));
         previewLayout.restart();
     }
     function deferNavigation(index, reveal, activate, takeFocus) {
@@ -130,6 +133,8 @@ FocusScope {
     }
     function previewErrorText(code) {
         switch (code) {
+        case "cloud":
+            return qsTr("Cloud file. Load the preview to view its contents.");
         case "unsupported":
             return qsTr("No preview is available for this type. Open the file to view it.");
         case "encoding_unsupported":
@@ -1045,7 +1050,7 @@ FocusScope {
                         ToolbarButton {
                             onClicked: columns.updatePreview(true)
                             objectName: "columnsPreviewRetry"
-                            text: qsTr("Retry")
+                            text: filePreview.errorCode === "cloud" ? qsTr("Load preview") : qsTr("Retry")
                             visible: !filePreview.busy && (filePreview.kind === "error"
                                                            || columns.previewImageFailed)
                         }
