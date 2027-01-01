@@ -7,6 +7,7 @@ import Hics.Native
 
 Dialog {
     id: dialog
+    font.pixelSize: Theme.fontNormal
     property Item ownerPane
     property int chartMode: 0
     function tone(index) {
@@ -121,8 +122,10 @@ Dialog {
         }
         RowLayout {
             Layout.fillWidth: true
-            Layout.leftMargin: diagram.visible ? diagram.width + body.spacing : 0
+            Layout.leftMargin: diagram.visible ? Math.max(0, diagram.width + body.spacing
+                                                       - parentButton.implicitWidth - spacing) : 0
             ToolbarButton {
+                id: parentButton
                 onClicked: dialog.openSubtree(dialog.pageData.parent)
                 objectName: "usageUp"
                 enabled: dialog.folderIndex > 0
@@ -131,6 +134,7 @@ Dialog {
                 Accessible.name: toolTipText
             }
             Repeater {
+                id: sortButtons
                 model: [qsTr("Name"), qsTr("Logical"), qsTr("On disk")]
                 delegate: ToolbarButton {
                     required property int index
@@ -141,12 +145,11 @@ Dialog {
                         dialog.offset = 0;
                     }
                     Layout.fillWidth: true
-                    Layout.preferredWidth: index === 0 ? list.width * 0.52 - Theme.touchTargetSize : list.width * 0.24
+                    Layout.preferredWidth: index === 0 ? Math.max(implicitWidth, list.width * 0.52 - parentButton.implicitWidth) : Math.max(implicitWidth, list.width * 0.24)
                     objectName: "usageSort" + (2 - index)
                     checked: dialog.sortIndex === 2 - index
                     text: modelData
                     trailingSymbol: !checked ? "" : (index === 0) !== dialog.reversed ? "arrow_upward" : "arrow_downward"
-                    Accessible.name: text
                 }
             }
         }
@@ -327,7 +330,7 @@ Dialog {
                     onDoubleClicked: if (modelData.child != null) dialog.openSubtree(modelData.child)
                     objectName: "usageRow" + index
                     width: list.width
-                    height: Theme.touchTargetSize
+                    height: Math.max(Theme.touchTargetSize, Theme.scaled(40))
                     padding: 0
                     highlighted: ListView.isCurrentItem
                     Accessible.role: Accessible.ListItem
@@ -366,7 +369,9 @@ Dialog {
                             model: [row.logical, row.allocated]
                             delegate: Label {
                                 required property string modelData
-                                Layout.preferredWidth: list.width * 0.24
+                                required property int index
+                                objectName: "usageValue" + row.index + "_" + index
+                                Layout.preferredWidth: sortButtons.itemAt(index + 1)?.width ?? 0
                                 color: row.highlighted ? Theme.onPrimaryContainer : Theme.onSurface
                                 text: modelData
                                 horizontalAlignment: Text.AlignHCenter

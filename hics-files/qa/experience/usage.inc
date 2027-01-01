@@ -1,4 +1,7 @@
 if (qgetenv("CHECK_MODE").startsWith("usage")) {
+  const bool scaled = qgetenv("CHECK_MODE") == "usage-scale";
+  if (scaled)
+    w->resize(1760, 1300);
   auto registry = w->findChild<QObject *>("actionRegistry");
   auto dialog = w->findChild<QObject *>("diskUsage");
   auto folder = w->findChild<QObject *>("folderModel");
@@ -22,6 +25,24 @@ if (qgetenv("CHECK_MODE").startsWith("usage")) {
     auto chart = visibleItem(w->contentItem(), "usageChart");
     require(chart && chart->width() > 0 && chart->height() > 0, "ring area");
     auto aligned = [&] {
+      for (int sort = 0; sort < 3; ++sort) {
+        auto button = visibleItem(w->contentItem(), "usageSort" + QString::number(sort));
+        require(button && button->width() + 1 >= button->implicitWidth() &&
+                    button->mapToScene(QPointF(button->width(), 0)).x() <= w->width(),
+                "sort label and arrow fit");
+        if (scaled)
+          require(button->property("font").value<QFont>().pixelSize() == 26,
+                  "200 percent text");
+      }
+      for (int i = 0; i < 2; ++i) {
+        auto value = visibleItem(w->contentItem(), "usageValue0_" + QString::number(i));
+        auto header = visibleItem(w->contentItem(), "usageSort" + QString::number(1 - i));
+        require(value && header && qAbs(value->mapToScene(value->boundingRect().center()).x() -
+                                        header->mapToScene(header->boundingRect().center()).x()) <= 2,
+                "numeric column centers match headings");
+        require(value->property("font").value<QFont>().pixelSize() == (scaled ? 26 : 13),
+                "numeric font follows interface scale");
+      }
       auto name = visibleItem(w->contentItem(), "usageSort2");
       auto rows = visibleItem(w->contentItem(), "usageRows");
       require(name && rows && name->mapToScene(QPointF()).x() >=
@@ -76,13 +97,23 @@ if (qgetenv("CHECK_MODE").startsWith("usage")) {
       select(0.8, 0.8);
       require(chosen() == "beta", "treemap select third");
       require(w->grabWindow().save("/work/map.png"), "map frame");
-      w->resize(640, 480);
+      w->resize(scaled ? 1280 : 640, scaled ? 960 : 480);
       frame();
       aligned();
       require(w->grabWindow().save("/work/small.png"), "small map");
       click("usageMode0");
       frame();
       require(chosen() == "beta" && !chart->isVisible(), "table restore");
+      click("usageMode2");
+      frame();
+      for (int column : {1, 2, 0}) {
+        click("usageSort" + QString::number(column));
+        frame();
+        aligned();
+      }
+      click("usageMode0");
+      frame();
+      require(chosen() == "real" && !chart->isVisible(), "table restore");
     }
     click("usageClose");
     fprintf(stderr, "PASS compare usage visual modes %s\n", mode.constData());

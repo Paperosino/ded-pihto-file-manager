@@ -9,6 +9,9 @@ mkdir "$base"/{home,run,cache,config,data,state,storage}
 chmod 1777 "$base/storage"
 export TMPDIR="$base/run"
 python3 -B scripts/view_profile.py "$base/config"
+if [[ ${3:-} == usage-scale ]]; then
+    printf '\n[a11y]\nui_scale = 200\n' >>"$base/config/hics-fm/config.toml"
+fi
 probe=qa/experience/comparison.cpp
 mkdir -p "$base"/{home,right}/nested
 for side in home right; do
@@ -58,7 +61,7 @@ if [[ ${3:-} == usage* ]]; then
     truncate -s 64M "$base/home/deep/sparse"
     head -c 8192 /dev/urandom >"$base/home/real"
     ln "$base/home/real" "$base/home/deep/alias"
-    if [[ ${3:-} == usage-charts ]]; then
+    if [[ ${3:-} == usage-charts || ${3:-} == usage-scale ]]; then
         for name in alpha beta; do
             head -c 4096 /dev/urandom >"$base/home/$name"
         done
