@@ -136,6 +136,25 @@ if (qgetenv("FOOTER_MODE").startsWith("center")) {
     frame();
     QTest::keyClick(w, Qt::Key_Return);
     opened("settingsCenter");
+    auto verifyIndex = [&] {
+      opened("searchDialog");
+      auto *usage = item("indexUsage");
+      require(QTest::qWaitFor([&] {
+        return usage->isVisible() && usage->property("text").toString().contains(".hics-noindex");
+      }), "index settings explain exclusions");
+      click(item("closeSearchDialog"));
+      opened("searchDialog", false);
+    };
+    searchFor("исключения");
+    click(findControl("setting_indexSettings"));
+    verifyIndex();
+    QTest::keyClick(w, Qt::Key_K, Qt::ControlModifier);
+    require(QTest::qWaitFor([&] { return item("commandQuery")->hasActiveFocus(); }), "index palette");
+    item("commandQuery")->setProperty("text", QCoreApplication::translate("SearchDialog", "Index settings"));
+    frame();
+    QTest::keyClick(w, Qt::Key_Return);
+    verifyIndex();
+    hotkey();
     searchFor("панель");
     click(findControl("setting_editToolbar"));
     opened("toolbarEditor");

@@ -3280,6 +3280,10 @@ Méŕĝé ĉómƀíńéš áĺĺ ƒóĺđéŕ ṕáíŕš áńđ áđđš óńĺ
             <translation>Ĥíĉš Fíĺéš: Úṕđáţé šţóṕṕéđ · %1······</translation>
         </message>
         <message>
+            <source>Window profiles</source>
+            <translation>Ĥíĉš Fíĺéš: Ŵíńđóŵ ṕŕóƒíĺéš·····</translation>
+        </message>
+        <message>
             <source>Settings…</source>
             <translation>Ĥíĉš Fíĺéš: Šéţţíńĝš…···</translation>
         </message>
@@ -11433,12 +11437,12 @@ Existing   %2</source>
             <translation>Ĥíĉš Fíĺéš: Áĺĺ·</translation>
         </message>
         <message>
-            <source>Controls</source>
-            <translation>Ĥíĉš Fíĺéš: Ĉóńţŕóĺš··</translation>
-        </message>
-        <message>
             <source>Appearance</source>
             <translation>Ĥíĉš Fíĺéš: Áṕṕéáŕáńĉé···</translation>
+        </message>
+        <message>
+            <source>General</source>
+            <translation>Ĥíĉš Fíĺéš: Ĝéńéŕáĺ··</translation>
         </message>
         <message>
             <source>Navigation</source>
@@ -11455,6 +11459,30 @@ Existing   %2</source>
         <message>
             <source>Privacy and devices</source>
             <translation>Ĥíĉš Fíĺéš: Ṕŕíṽáĉý áńđ đéṽíĉéš······</translation>
+        </message>
+        <message>
+            <source>File operations</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒíĺé óṕéŕáţíóńš·····</translation>
+        </message>
+        <message>
+            <source>Toolbars and menus</source>
+            <translation>Ĥíĉš Fíĺéš: Ţóóĺƀáŕš áńđ méńúš······</translation>
+        </message>
+        <message>
+            <source>Search</source>
+            <translation>Ĥíĉš Fíĺéš: Šéáŕĉĥ··</translation>
+        </message>
+        <message>
+            <source>Shortcuts</source>
+            <translation>Ĥíĉš Fíĺéš: Šĥóŕţĉúţš···</translation>
+        </message>
+        <message>
+            <source>Advanced</source>
+            <translation>Ĥíĉš Fíĺéš: Áđṽáńĉéđ··</translation>
+        </message>
+        <message>
+            <source>folders exclusions search data</source>
+            <translation>Ĥíĉš Fíĺéš: ƒóĺđéŕš éẋĉĺúšíóńš šéáŕĉĥ đáţá··········</translation>
         </message>
         <message>
             <source>Customize toolbar</source>
@@ -11487,6 +11515,14 @@ Existing   %2</source>
         <message>
             <source>commands scripts</source>
             <translation>Ĥíĉš Fíĺéš: ĉómmáńđš šĉŕíṕţš·····</translation>
+        </message>
+        <message>
+            <source>Window profiles</source>
+            <translation>Ĥíĉš Fíĺéš: Ŵíńđóŵ ṕŕóƒíĺéš·····</translation>
+        </message>
+        <message>
+            <source>standard extended professional custom</source>
+            <translation>Ĥíĉš Fíĺéš: šţáńđáŕđ éẋţéńđéđ ṕŕóƒéššíóńáĺ ĉúšţóm············</translation>
         </message>
         <message>
             <source>Transfer settings</source>
@@ -12446,6 +12482,166 @@ Existing   %2</source>
         <message>
             <source>Show names</source>
             <translation>Ĥíĉš Fíĺéš: Šĥóŵ ńáméš···</translation>
+        </message>
+    </context>
+    <context>
+        <name>WindowProfileDialog</name>
+        <message>
+            <source>Standard</source>
+            <translation>Ĥíĉš Fíĺéš: Šţáńđáŕđ··</translation>
+        </message>
+        <message>
+            <source>Extended</source>
+            <translation>Ĥíĉš Fíĺéš: Éẋţéńđéđ··</translation>
+        </message>
+        <message>
+            <source>Professional</source>
+            <translation>Ĥíĉš Fíĺéš: Ṕŕóƒéššíóńáĺ····</translation>
+        </message>
+        <message>
+            <source>Toolbar</source>
+            <translation>Ĥíĉš Fíĺéš: Ţóóĺƀáŕ··</translation>
+        </message>
+        <message>
+            <source>Context menus</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóńţéẋţ méńúš····</translation>
+        </message>
+        <message>
+            <source>Places</source>
+            <translation>Ĥíĉš Fíĺéš: Ṕĺáĉéš··</translation>
+        </message>
+        <message>
+            <source>Shortcuts</source>
+            <translation>Ĥíĉš Fíĺéš: Šĥóŕţĉúţš···</translation>
+        </message>
+        <message>
+            <source>Copy conflicts</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóṕý ĉóńƒĺíĉţš····</translation>
+        </message>
+        <message>
+            <source>New sessions</source>
+            <translation>Ĥíĉš Fíĺéš: Ńéŵ šéššíóńš····</translation>
+        </message>
+        <message>
+            <source>Terminal</source>
+            <translation>Ĥíĉš Fíĺéš: Ţéŕmíńáĺ··</translation>
+        </message>
+        <message>
+            <source>Regular</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéĝúĺáŕ··</translation>
+        </message>
+        <message>
+            <source>Compact</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉómṕáĉţ··</translation>
+        </message>
+        <message>
+            <source>Touch</source>
+            <translation>Ĥíĉš Fíĺéš: Ţóúĉĥ·</translation>
+        </message>
+        <message>
+            <source>Frequent</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒŕéqúéńţ··</translation>
+        </message>
+        <message>
+            <source>All categories</source>
+            <translation>Ĥíĉš Fíĺéš: Áĺĺ ĉáţéĝóŕíéš····</translation>
+        </message>
+        <message>
+            <source>One at a time</source>
+            <translation>Ĥíĉš Fíĺéš: Óńé áţ á ţímé····</translation>
+        </message>
+        <message>
+            <source>Quick details</source>
+            <translation>Ĥíĉš Fíĺéš: Qúíĉķ đéţáíĺš····</translation>
+        </message>
+        <message>
+            <source>Expanded plan</source>
+            <translation>Ĥíĉš Fíĺéš: Éẋṕáńđéđ ṕĺáń····</translation>
+        </message>
+        <message>
+            <source>Two panes</source>
+            <translation>Ĥíĉš Fíĺéš: Ţŵó ṕáńéš···</translation>
+        </message>
+        <message>
+            <source>On demand</source>
+            <translation>Ĥíĉš Fíĺéš: Óń đémáńđ···</translation>
+        </message>
+        <message>
+            <source>Toolbar shortcut</source>
+            <translation>Ĥíĉš Fíĺéš: Ţóóĺƀáŕ šĥóŕţĉúţ·····</translation>
+        </message>
+        <message>
+            <source>Custom</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉúšţóm··</translation>
+        </message>
+        <message>
+            <source>Default</source>
+            <translation>Ĥíĉš Fíĺéš: Đéƒáúĺţ··</translation>
+        </message>
+        <message>
+            <source>This name is already in use.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥíš ńámé íš áĺŕéáđý íń úšé.·········</translation>
+        </message>
+        <message>
+            <source>Imported profile</source>
+            <translation>Ĥíĉš Fíĺéš: Ímṕóŕţéđ ṕŕóƒíĺé·····</translation>
+        </message>
+        <message>
+            <source>Saved</source>
+            <translation>Ĥíĉš Fíĺéš: Šáṽéđ·</translation>
+        </message>
+        <message>
+            <source>Window profiles · %1</source>
+            <extracomment>%1 is the active window profile.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Ŵíńđóŵ ṕŕóƒíĺéš · %1·······</translation>
+        </message>
+        <message>
+            <source>Folder profiles stay unchanged. Terminal access does not start a shell.</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒóĺđéŕ ṕŕóƒíĺéš šţáý úńĉĥáńĝéđ. Ţéŕmíńáĺ áĉĉéšš đóéš ńóţ šţáŕţ á šĥéĺĺ.························</translation>
+        </message>
+        <message>
+            <source>Keep current density</source>
+            <translation>Ĥíĉš Fíĺéš: Ķééṕ ĉúŕŕéńţ đéńšíţý·······</translation>
+        </message>
+        <message>
+            <source>Keep current shortcuts</source>
+            <translation>Ĥíĉš Fíĺéš: Ķééṕ ĉúŕŕéńţ šĥóŕţĉúţš·······</translation>
+        </message>
+        <message>
+            <source>Finish editing the file name first.</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒíńíšĥ éđíţíńĝ ţĥé ƒíĺé ńámé ƒíŕšţ.············</translation>
+        </message>
+        <message>
+            <source>Profile name</source>
+            <translation>Ĥíĉš Fíĺéš: Ṕŕóƒíĺé ńámé····</translation>
+        </message>
+        <message>
+            <source>Save current</source>
+            <translation>Ĥíĉš Fíĺéš: Šáṽé ĉúŕŕéńţ····</translation>
+        </message>
+        <message>
+            <source>Remove saved profile</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕémóṽé šáṽéđ ṕŕóƒíĺé·······</translation>
+        </message>
+        <message>
+            <source>Export current</source>
+            <translation>Ĥíĉš Fíĺéš: Éẋṕóŕţ ĉúŕŕéńţ····</translation>
+        </message>
+        <message>
+            <source>Import</source>
+            <translation>Ĥíĉš Fíĺéš: Ímṕóŕţ··</translation>
+        </message>
+        <message>
+            <source>Restore previous</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéšţóŕé ṕŕéṽíóúš·····</translation>
+        </message>
+        <message>
+            <source>Close</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĺóšé·</translation>
+        </message>
+        <message>
+            <source>Apply</source>
+            <translation>Ĥíĉš Fíĺéš: Áṕṕĺý·</translation>
         </message>
     </context>
 </TS>

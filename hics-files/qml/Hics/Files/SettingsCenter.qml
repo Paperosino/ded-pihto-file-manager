@@ -16,14 +16,16 @@ Dialog {
     readonly property var prefs: hicsPreferences
     readonly property var view: host.activeFileView
     readonly property var folder: host.activeFolder
-    readonly property var groups: [qsTr("All"), qsTr("Controls"), qsTr("Appearance"),
+    readonly property var groups: [qsTr("All"), qsTr("General"), qsTr("Appearance"),
                                    qsTr("Navigation"), qsTr("Accessibility"), qsTr("Current folder"),
-                                   qsTr("Privacy and devices")]
+                                   qsTr("Privacy and devices"), qsTr("File operations"),
+                                   qsTr("Toolbars and menus"), qsTr("Search"), qsTr("Shortcuts"),
+                                   qsTr("Advanced")]
     function setting(group, key, title, words, initial, values, names) {
         return {group, key, title, words, initial, values, names};
     }
-    function link(key, title, words, modified) {
-        return {group: 1, key, title, words, modified};
+    function link(group, key, title, words, modified) {
+        return {group, key, title, words, modified};
     }
     function bits(key) {
         return key === "age" ? 3 : key === "large" ? 12 : 16;
@@ -61,17 +63,20 @@ Dialog {
         }
     }
     readonly property var rows: [
-        link("editToolbar", qsTr("Customize toolbar"), qsTr("buttons address bar layout"), () => toolbarCustom),
-        link("editContextMenus", qsTr("Customize context menus"), qsTr("right click menu"), () => contextCustom),
-        link("keyboardEdit", qsTr("Edit shortcuts"), qsTr("keyboard bindings keys"), () => prefs.bindingsJson !== "{}"),
-        link("customActions", qsTr("Custom actions"), qsTr("commands scripts"), () => !!folder && (JSON.parse(folder.actionPresets() || "null") || []).length > 0),
-        link("transfer", qsTr("Transfer settings"), qsTr("export import rollback backup"), () => false),
-        setting(3, "singleClickOpen", qsTr("Open with a single click"), qsTr("one click double click mouse"), false),
-        setting(3, "selectionBoxes", qsTr("Selection checkboxes"), qsTr("tick marks selection"), false),
-        setting(3, "hoverPreview", qsTr("Preview on hover"), qsTr("tooltip"), false),
-        setting(3, "renameSelectBasenameOnly", qsTr("Select only the name when renaming files"), qsTr("extension"), true),
+        link(9, "indexSettings", qsTranslate("SearchDialog", "Index settings"),
+             qsTr("folders exclusions search data"), () => false),
+        link(8, "editToolbar", qsTr("Customize toolbar"), qsTr("buttons address bar layout"), () => toolbarCustom),
+        link(8, "editContextMenus", qsTr("Customize context menus"), qsTr("right click menu"), () => contextCustom),
+        link(10, "keyboardEdit", qsTr("Edit shortcuts"), qsTr("keyboard bindings keys"), () => prefs.bindingsJson !== "{}"),
+        link(11, "customActions", qsTr("Custom actions"), qsTr("commands scripts"), () => !!folder && (JSON.parse(folder.actionPresets() || "null") || []).length > 0),
+        link(1, "windowProfiles", qsTr("Window profiles"), qsTr("standard extended professional custom"), () => !!host.windowProfileManaged),
+        link(11, "transfer", qsTr("Transfer settings"), qsTr("export import rollback backup"), () => false),
+        setting(1, "singleClickOpen", qsTr("Open with a single click"), qsTr("one click double click mouse"), false),
+        setting(1, "selectionBoxes", qsTr("Selection checkboxes"), qsTr("tick marks selection"), false),
+        setting(1, "hoverPreview", qsTr("Preview on hover"), qsTr("tooltip"), false),
+        setting(7, "renameSelectBasenameOnly", qsTr("Select only the name when renaming files"), qsTr("extension"), true),
         setting(3, "dragOpenFolderMs", qsTr("Open folders on drag (ms)"), qsTr("delay"), 700, [600, 700, 800, 900]),
-        setting(3, "scrollLimit", qsTr("Autoscroll speed (px/s)"), qsTr("drag"), 1200, [400, 800, 1200, 1600, 2000]),
+        setting(7, "scrollLimit", qsTr("Autoscroll speed (px/s)"), qsTr("drag"), 1200, [400, 800, 1200, 1600, 2000]),
         setting(2, "qtAppearance", qsTr("Use Qt system appearance"), qsTr("desktop icons"), false),
         setting(2, "themeMode", qsTr("Color scheme"), qsTr("theme dark light"), 0, [0, 1, 2],
                 [qsTr("System"), qsTr("Light"), qsTr("Dark")]),

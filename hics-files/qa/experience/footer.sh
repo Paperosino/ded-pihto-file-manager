@@ -264,6 +264,7 @@ if [[ $3 == purpose ]]; then modes+=(purpose-restart); fi
 if [[ $3 == thumbs ]]; then modes+=(thumbs-restart); fi
 if [[ $3 == widths ]]; then modes+=(widths-restart); fi
 if [[ $3 == builder-edit ]]; then modes+=(builder-restart); fi
+if [[ $3 == window-profiles ]]; then modes+=(window-profiles-restart window-profiles-import window-profiles-import-restart); fi
 if [[ $3 == context-edit ]]; then modes+=(context-restart); fi
 if [[ $3 == toolbar-preset ]]; then modes+=(toolbar-preset-restart); fi
 if [[ $3 == toolbar-move ]]; then modes+=(toolbar-move-restart); fi
@@ -275,6 +276,15 @@ for mode in "${modes[@]}"; do
 log="$base/preview.log"
 if [[ $mode == art-reset ]]; then log="$base/reset.log"; fi
 if [[ $mode == *-restart ]]; then log="$base/restart.log"; fi
+if [[ $mode == window-profiles-import ]]; then
+    for dir in config state data cache; do
+        mv "$base/$dir" "$base/original-$dir"
+        mkdir "$base/$dir"
+    done
+    python3 -B scripts/view_profile.py "$base/config"
+    cp "$base/original-config/hics-fm/window-profile.json" "$base/config/hics-fm/"
+fi
+if [[ $mode == window-profiles-import* ]]; then log="$base/$mode.log"; fi
 timeout 90 bwrap 9>&- --die-with-parent --unshare-all --new-session --ro-bind /usr /usr --ro-bind-try /var/cache/fontconfig /var/cache/fontconfig \
     --symlink usr/lib /lib --symlink usr/lib /lib64 --ro-bind /etc /etc --proc /proc --dev /dev \
     --ro-bind "$app" /app --ro-bind "$(dirname "$app")/hics-fm-preview" /hics-fm-preview \

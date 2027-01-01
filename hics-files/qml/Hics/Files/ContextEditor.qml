@@ -8,6 +8,7 @@ import "ContextLayout.js" as Layouts
 Dialog {
     id: editor
     required property var store
+    property var profileManager: null
     readonly property var kinds: ["background", "file", "folder", "mixed"]
     readonly property var names: [qsTr("Background"), qsTr("File"), qsTr("Folder"), qsTr("Multiple items")]
     readonly property var groups: ["", "paste", "transfer", "selection", "more"]
@@ -102,6 +103,10 @@ Dialog {
                 next[key] = []
             else
                 next[key] = draft[key]
+        }
+        if (profileManager?.layout) {
+            profileManager.saveEditor(editor, "menus", next)
+            return
         }
         if (!store.saveContextMenuProfile(JSON.stringify(next))) {
             failed = true

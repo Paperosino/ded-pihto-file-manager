@@ -8,6 +8,7 @@ import Hics.Native
 Dialog {
     id: editor
     required property var store
+    property var profileManager: null
     required property var registryModel
     required property Item strip
     required property Item navigationStrip
@@ -173,6 +174,10 @@ Dialog {
         list.positionViewAtIndex(to, ListView.Contain)
     }
     function apply(): void {
+        if (profileManager?.layout) {
+            profileManager.saveEditor(editor, "toolbar", draft)
+            return
+        }
         if (!store.saveToolbarProfile(JSON.stringify(draft))) {
             failed = true
             return

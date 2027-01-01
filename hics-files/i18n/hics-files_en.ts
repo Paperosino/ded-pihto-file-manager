@@ -3255,6 +3255,10 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
             <translation>Update stopped · %1</translation>
         </message>
         <message>
+            <source>Window profiles</source>
+            <translation>Window profiles</translation>
+        </message>
+        <message>
             <source>Settings…</source>
             <translation>Settings…</translation>
         </message>
@@ -11386,12 +11390,12 @@ Existing   %2</translation>
             <translation>All</translation>
         </message>
         <message>
-            <source>Controls</source>
-            <translation>Controls</translation>
-        </message>
-        <message>
             <source>Appearance</source>
             <translation>Appearance</translation>
+        </message>
+        <message>
+            <source>General</source>
+            <translation>General</translation>
         </message>
         <message>
             <source>Navigation</source>
@@ -11408,6 +11412,30 @@ Existing   %2</translation>
         <message>
             <source>Privacy and devices</source>
             <translation>Privacy and devices</translation>
+        </message>
+        <message>
+            <source>File operations</source>
+            <translation>File operations</translation>
+        </message>
+        <message>
+            <source>Toolbars and menus</source>
+            <translation>Toolbars and menus</translation>
+        </message>
+        <message>
+            <source>Search</source>
+            <translation>Search</translation>
+        </message>
+        <message>
+            <source>Shortcuts</source>
+            <translation>Shortcuts</translation>
+        </message>
+        <message>
+            <source>Advanced</source>
+            <translation>Advanced</translation>
+        </message>
+        <message>
+            <source>folders exclusions search data</source>
+            <translation>folders exclusions search data</translation>
         </message>
         <message>
             <source>Customize toolbar</source>
@@ -11440,6 +11468,14 @@ Existing   %2</translation>
         <message>
             <source>commands scripts</source>
             <translation>commands scripts</translation>
+        </message>
+        <message>
+            <source>Window profiles</source>
+            <translation>Window profiles</translation>
+        </message>
+        <message>
+            <source>standard extended professional custom</source>
+            <translation>standard extended professional custom</translation>
         </message>
         <message>
             <source>Transfer settings</source>
@@ -12399,6 +12435,166 @@ Existing   %2</translation>
         <message>
             <source>Show names</source>
             <translation>Show names</translation>
+        </message>
+    </context>
+    <context>
+        <name>WindowProfileDialog</name>
+        <message>
+            <source>Standard</source>
+            <translation>Standard</translation>
+        </message>
+        <message>
+            <source>Extended</source>
+            <translation>Extended</translation>
+        </message>
+        <message>
+            <source>Professional</source>
+            <translation>Professional</translation>
+        </message>
+        <message>
+            <source>Toolbar</source>
+            <translation>Toolbar</translation>
+        </message>
+        <message>
+            <source>Context menus</source>
+            <translation>Context menus</translation>
+        </message>
+        <message>
+            <source>Places</source>
+            <translation>Places</translation>
+        </message>
+        <message>
+            <source>Shortcuts</source>
+            <translation>Shortcuts</translation>
+        </message>
+        <message>
+            <source>Copy conflicts</source>
+            <translation>Copy conflicts</translation>
+        </message>
+        <message>
+            <source>New sessions</source>
+            <translation>New sessions</translation>
+        </message>
+        <message>
+            <source>Terminal</source>
+            <translation>Terminal</translation>
+        </message>
+        <message>
+            <source>Regular</source>
+            <translation>Regular</translation>
+        </message>
+        <message>
+            <source>Compact</source>
+            <translation>Compact</translation>
+        </message>
+        <message>
+            <source>Touch</source>
+            <translation>Touch</translation>
+        </message>
+        <message>
+            <source>Frequent</source>
+            <translation>Frequent</translation>
+        </message>
+        <message>
+            <source>All categories</source>
+            <translation>All categories</translation>
+        </message>
+        <message>
+            <source>One at a time</source>
+            <translation>One at a time</translation>
+        </message>
+        <message>
+            <source>Quick details</source>
+            <translation>Quick details</translation>
+        </message>
+        <message>
+            <source>Expanded plan</source>
+            <translation>Expanded plan</translation>
+        </message>
+        <message>
+            <source>Two panes</source>
+            <translation>Two panes</translation>
+        </message>
+        <message>
+            <source>On demand</source>
+            <translation>On demand</translation>
+        </message>
+        <message>
+            <source>Toolbar shortcut</source>
+            <translation>Toolbar shortcut</translation>
+        </message>
+        <message>
+            <source>Custom</source>
+            <translation>Custom</translation>
+        </message>
+        <message>
+            <source>Default</source>
+            <translation>Default</translation>
+        </message>
+        <message>
+            <source>This name is already in use.</source>
+            <translation>This name is already in use.</translation>
+        </message>
+        <message>
+            <source>Imported profile</source>
+            <translation>Imported profile</translation>
+        </message>
+        <message>
+            <source>Saved</source>
+            <translation>Saved</translation>
+        </message>
+        <message>
+            <source>Window profiles · %1</source>
+            <extracomment>%1 is the active window profile.</extracomment>
+            <translation>Window profiles · %1</translation>
+        </message>
+        <message>
+            <source>Folder profiles stay unchanged. Terminal access does not start a shell.</source>
+            <translation>Folder profiles stay unchanged. Terminal access does not start a shell.</translation>
+        </message>
+        <message>
+            <source>Keep current density</source>
+            <translation>Keep current density</translation>
+        </message>
+        <message>
+            <source>Keep current shortcuts</source>
+            <translation>Keep current shortcuts</translation>
+        </message>
+        <message>
+            <source>Finish editing the file name first.</source>
+            <translation>Finish editing the file name first.</translation>
+        </message>
+        <message>
+            <source>Profile name</source>
+            <translation>Profile name</translation>
+        </message>
+        <message>
+            <source>Save current</source>
+            <translation>Save current</translation>
+        </message>
+        <message>
+            <source>Remove saved profile</source>
+            <translation>Remove saved profile</translation>
+        </message>
+        <message>
+            <source>Export current</source>
+            <translation>Export current</translation>
+        </message>
+        <message>
+            <source>Import</source>
+            <translation>Import</translation>
+        </message>
+        <message>
+            <source>Restore previous</source>
+            <translation>Restore previous</translation>
+        </message>
+        <message>
+            <source>Close</source>
+            <translation>Close</translation>
+        </message>
+        <message>
+            <source>Apply</source>
+            <translation>Apply</translation>
         </message>
     </context>
 </TS>

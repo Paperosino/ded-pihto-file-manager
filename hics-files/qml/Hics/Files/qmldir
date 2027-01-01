@@ -87,6 +87,7 @@ CommandPalette 1.0 CommandPalette.qml
 CrashReportsDialog 1.0 CrashReportsDialog.qml
 TelemetryDialog 1.0 TelemetryDialog.qml
 KeyEditor 1.0 KeyEditor.qml
+WindowProfileDialog 1.0 WindowProfileDialog.qml
 SettingsCenter 1.0 SettingsCenter.qml
 SettingsTransfer 1.0 SettingsTransfer.qml
 StorageDialog 1.0 StorageDialog.qml

@@ -61,6 +61,9 @@ ApplicationWindow {
     property var tabLocations: []
     property int activeTab: 0
     property bool tabSessionReady: false
+    property bool freshWindowSession: false
+    readonly property bool windowProfileManaged: !!windowProfiles.layout
+    readonly property int windowConflictMode: windowProfiles.layout?.conflicts ?? -1
     property var startupTabView: null
     // A folder opens in the background. A file has a temporary preview tab
     // whose lifetime follows the existing safe viewer, never an external launch.
@@ -156,7 +159,7 @@ ApplicationWindow {
     readonly property bool unrelatedModalOpen: trashPanel.visible || nonTrashModalOpen
     readonly property bool nonTrashModalOpen: telemetryDialog.visible || collection.visible || workspacePicker.visible || tabFinder.visible
                                               || propertyChooserLoader.showing || tarDialog.visible
-                                              || batchExtraction.visible || archiveWork.visible || projectFiles.visible || photoReview.visible || imageActions.visible || clipboardDocument.visible || settingsCenter.visible || settingsTransfer.visible || keyEditor.visible || elementHelpDialog.visible
+                                              || batchExtraction.visible || archiveWork.visible || projectFiles.visible || photoReview.visible || imageActions.visible || clipboardDocument.visible || settingsCenter.visible || windowProfiles.visible || settingsTransfer.visible || keyEditor.visible || elementHelpDialog.visible
                                               || desktop.visible || pickerOpen
                                               || commandPalette.visible || patternDialog.visible || namedSets.visible || visitFinder.visible
                                               || undoConflict.visible || properties.visible
@@ -1295,6 +1298,7 @@ ApplicationWindow {
         syncWatchActivity();
         if (!saved)
             tabLocations = [primaryFolder.location];
+        freshWindowSession = !saved && !workspace && !secondaryLocation.length;
         tabSessionReady = true;
     }
     function operationCounts(total, processed, failed) {
@@ -1609,6 +1613,10 @@ ApplicationWindow {
             registry.dispatch(code);
     }
     function ensureOrthodoxLayout() {
+        // Managed layouts own startup splitting independently of the shortcut scheme.
+        if (!windowProfiles.state || windowProfileManaged || windowProfiles.request === "windowApply"
+                || windowProfiles.request === "windowUndo")
+            return;
         if (orthodoxLayout && !splitOpen && primaryFolder.location.length && !primaryFolder.busy)
             toggleSplit();
     }
@@ -4391,6 +4399,7 @@ ApplicationWindow {
             // Retain search and editing state after the first compact layout.
             onLoaded: active = true
             sourceComponent: PlacesSidebar {
+                presentation: windowProfiles.layout?.places ?? -1
                 onTagHit: hit => {
                     if (hit.parentUri !== currentUri)
                         return;
@@ -6032,10 +6041,12 @@ ApplicationWindow {
     }
     ContextEditor {
         id: contextEditor
+        profileManager: windowProfiles
         store: primaryFolder
     }
     ToolbarEditor {
         id: toolbarEditor
+        profileManager: windowProfiles
         store: primaryFolder
         registryModel: registry
         navigationStrip: navigationStripItem
@@ -6746,6 +6757,7 @@ ApplicationWindow {
             spacing: 0
             PlacesSidebar {
                 id: widePlaces
+                presentation: windowProfiles.layout?.places ?? -1
                 onRevealRequested: window.placesVisible = true
                 onTagHit: hit => {
                     if (hit.parentUri !== currentUri)
@@ -9337,6 +9349,10 @@ ApplicationWindow {
                 "fullscreen", window.fullscreenKeys, "", () => window.toggleFullScreen()), action(
                 "crashReports", qsTr("Show crash reports"), "info", [], "", () => Qt.callLater(() => crashReportsLoader.ensure(
                                                                                                          ).open())),
+            action("indexSettings", qsTranslate("SearchDialog", "Index settings"), "search", [], "",
+                   () => searchDialog.showIndexSettings(activeFileView)),
+            action("windowProfiles", qsTr("Window profiles"), "tune", [], preferencesReason,
+                   () => Qt.callLater(windowProfiles.open)),
             action("settingsCenter", qsTr("Settings…"), "settings", ["Ctrl+,"], "",
                    () => Qt.callLater(settingsCenter.open)),
             action("keyboardEdit", qsTr("Edit shortcuts"), "edit", [], "", () => Qt.callLater(()
@@ -10245,6 +10261,26 @@ ApplicationWindow {
         id: clipboardDocument
         owner: window.activeFolder
         reader: fileClipboardReader.document
+    }
+    WindowProfileDialog {
+        id: windowProfiles
+        host: window
+        toolbar: toolbarEditor
+        contexts: contextEditor
+        shortcuts: keyEditor
+        editing: view.newFolderEditing || !!secondaryLoader.item?.fileView?.newFolderEditing
+        readonly property bool canRestore: window.tabSessionReady && !!state
+        property bool considered: false
+        onCanRestoreChanged: {
+            if (canRestore && !considered) {
+                considered = true;
+                if (!state.managed)
+                    Qt.callLater(window.ensureOrthodoxLayout);
+                if (window.freshWindowSession && state.managed && state.current.layout.split_on_start && !window.splitOpen &&
+                    !window.secondaryCreated && !editing)
+                    window.toggleSplit();
+            }
+        }
     }
     SettingsCenter {
         id: settingsCenter

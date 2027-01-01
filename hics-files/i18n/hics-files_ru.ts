@@ -3280,6 +3280,10 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
             <translation>Обновление остановлено · %1</translation>
         </message>
         <message>
+            <source>Window profiles</source>
+            <translation>Профили окна</translation>
+        </message>
+        <message>
             <source>Settings…</source>
             <translation>Настройки…</translation>
         </message>
@@ -11433,12 +11437,12 @@ Existing   %2</source>
             <translation>Все</translation>
         </message>
         <message>
-            <source>Controls</source>
-            <translation>Управление</translation>
-        </message>
-        <message>
             <source>Appearance</source>
             <translation>Оформление</translation>
+        </message>
+        <message>
+            <source>General</source>
+            <translation>Основные</translation>
         </message>
         <message>
             <source>Navigation</source>
@@ -11455,6 +11459,30 @@ Existing   %2</source>
         <message>
             <source>Privacy and devices</source>
             <translation>Приватность и устройства</translation>
+        </message>
+        <message>
+            <source>File operations</source>
+            <translation>Файловые операции</translation>
+        </message>
+        <message>
+            <source>Toolbars and menus</source>
+            <translation>Панели и меню</translation>
+        </message>
+        <message>
+            <source>Search</source>
+            <translation>Поиск</translation>
+        </message>
+        <message>
+            <source>Shortcuts</source>
+            <translation>Сочетания клавиш</translation>
+        </message>
+        <message>
+            <source>Advanced</source>
+            <translation>Дополнительно</translation>
+        </message>
+        <message>
+            <source>folders exclusions search data</source>
+            <translation>папки исключения данные поиска</translation>
         </message>
         <message>
             <source>Customize toolbar</source>
@@ -11487,6 +11515,14 @@ Existing   %2</source>
         <message>
             <source>commands scripts</source>
             <translation>команды скрипты</translation>
+        </message>
+        <message>
+            <source>Window profiles</source>
+            <translation>Профили окна</translation>
+        </message>
+        <message>
+            <source>standard extended professional custom</source>
+            <translation>обычный расширенный профессиональный пользовательский</translation>
         </message>
         <message>
             <source>Transfer settings</source>
@@ -12446,6 +12482,166 @@ Existing   %2</source>
         <message>
             <source>Show names</source>
             <translation>Показать имена</translation>
+        </message>
+    </context>
+    <context>
+        <name>WindowProfileDialog</name>
+        <message>
+            <source>Standard</source>
+            <translation>Обычный</translation>
+        </message>
+        <message>
+            <source>Extended</source>
+            <translation>Расширенный</translation>
+        </message>
+        <message>
+            <source>Professional</source>
+            <translation>Профессиональный</translation>
+        </message>
+        <message>
+            <source>Toolbar</source>
+            <translation>Панель инструментов</translation>
+        </message>
+        <message>
+            <source>Context menus</source>
+            <translation>Контекстные меню</translation>
+        </message>
+        <message>
+            <source>Places</source>
+            <translation>Места</translation>
+        </message>
+        <message>
+            <source>Shortcuts</source>
+            <translation>Сочетания клавиш</translation>
+        </message>
+        <message>
+            <source>Copy conflicts</source>
+            <translation>Конфликты копирования</translation>
+        </message>
+        <message>
+            <source>New sessions</source>
+            <translation>Новые сеансы</translation>
+        </message>
+        <message>
+            <source>Terminal</source>
+            <translation>Терминал</translation>
+        </message>
+        <message>
+            <source>Regular</source>
+            <translation>Обычная</translation>
+        </message>
+        <message>
+            <source>Compact</source>
+            <translation>Компактная</translation>
+        </message>
+        <message>
+            <source>Touch</source>
+            <translation>Сенсорная</translation>
+        </message>
+        <message>
+            <source>Frequent</source>
+            <translation>Частые</translation>
+        </message>
+        <message>
+            <source>All categories</source>
+            <translation>Все категории</translation>
+        </message>
+        <message>
+            <source>One at a time</source>
+            <translation>По одному</translation>
+        </message>
+        <message>
+            <source>Quick details</source>
+            <translation>Быстрый доступ к деталям</translation>
+        </message>
+        <message>
+            <source>Expanded plan</source>
+            <translation>Раскрытый план</translation>
+        </message>
+        <message>
+            <source>Two panes</source>
+            <translation>Две панели</translation>
+        </message>
+        <message>
+            <source>On demand</source>
+            <translation>По запросу</translation>
+        </message>
+        <message>
+            <source>Toolbar shortcut</source>
+            <translation>Кнопка на панели</translation>
+        </message>
+        <message>
+            <source>Custom</source>
+            <translation>Пользовательский</translation>
+        </message>
+        <message>
+            <source>Default</source>
+            <translation>По умолчанию</translation>
+        </message>
+        <message>
+            <source>This name is already in use.</source>
+            <translation>Это имя уже занято.</translation>
+        </message>
+        <message>
+            <source>Imported profile</source>
+            <translation>Импортированный профиль</translation>
+        </message>
+        <message>
+            <source>Saved</source>
+            <translation>Сохранено</translation>
+        </message>
+        <message>
+            <source>Window profiles · %1</source>
+            <extracomment>%1 is the active window profile.</extracomment>
+            <translation>Профили окна · %1</translation>
+        </message>
+        <message>
+            <source>Folder profiles stay unchanged. Terminal access does not start a shell.</source>
+            <translation>Профили папок не изменятся. Кнопка терминала не запускает оболочку автоматически.</translation>
+        </message>
+        <message>
+            <source>Keep current density</source>
+            <translation>Оставить текущую плотность</translation>
+        </message>
+        <message>
+            <source>Keep current shortcuts</source>
+            <translation>Оставить текущие сочетания клавиш</translation>
+        </message>
+        <message>
+            <source>Finish editing the file name first.</source>
+            <translation>Сначала завершите редактирование имени файла.</translation>
+        </message>
+        <message>
+            <source>Profile name</source>
+            <translation>Название профиля</translation>
+        </message>
+        <message>
+            <source>Save current</source>
+            <translation>Сохранить текущий</translation>
+        </message>
+        <message>
+            <source>Remove saved profile</source>
+            <translation>Удалить сохранённый профиль</translation>
+        </message>
+        <message>
+            <source>Export current</source>
+            <translation>Экспортировать текущий</translation>
+        </message>
+        <message>
+            <source>Import</source>
+            <translation>Импортировать</translation>
+        </message>
+        <message>
+            <source>Restore previous</source>
+            <translation>Вернуть предыдущий</translation>
+        </message>
+        <message>
+            <source>Close</source>
+            <translation>Закрыть</translation>
+        </message>
+        <message>
+            <source>Apply</source>
+            <translation>Применить</translation>
         </message>
     </context>
 </TS>

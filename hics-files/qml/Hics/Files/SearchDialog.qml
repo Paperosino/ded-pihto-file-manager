@@ -176,6 +176,12 @@ Dialog {
         if (!opened)
             open();
     }
+    function showIndexSettings(view) {
+        everywhere = false;
+        showFor(view, "");
+        usageVisible = true;
+        search.inspect_usage();
+    }
     function showFor(view, query) {
         branchMode = false;
         recentMode = false;

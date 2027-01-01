@@ -43,6 +43,7 @@
 <file alias="ContextEditor.qml">Hics/Files/ContextEditor.qml</file>
 <file alias="ContextProjection.qml">Hics/Files/ContextProjection.qml</file>
 <file alias="ContextLayout.js">Hics/Files/ContextLayout.js</file>
+<file alias="WindowProfiles.js">Hics/Files/WindowProfiles.js</file>
 <file alias="ToolbarEditor.qml">Hics/Files/ToolbarEditor.qml</file>
 <file alias="SearchDialog.qml">Hics/Files/SearchDialog.qml</file>
 <file alias="SmartFolders.qml">Hics/Files/SmartFolders.qml</file>
@@ -50,6 +51,7 @@
 <file alias="CrashReportsDialog.qml">Hics/Files/CrashReportsDialog.qml</file>
 <file alias="TelemetryDialog.qml">Hics/Files/TelemetryDialog.qml</file>
 <file alias="KeyEditor.qml">Hics/Files/KeyEditor.qml</file>
+<file alias="WindowProfileDialog.qml">Hics/Files/WindowProfileDialog.qml</file>
 <file alias="SettingsCenter.qml">Hics/Files/SettingsCenter.qml</file>
 <file alias="SettingsTransfer.qml">Hics/Files/SettingsTransfer.qml</file>
 <file alias="StorageDialog.qml">Hics/Files/StorageDialog.qml</file>

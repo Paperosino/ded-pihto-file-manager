@@ -95,6 +95,7 @@ static void probe(QQuickWindow *w, QQmlEngine *) {
 #include "batch-extract.inc"
 #include "aes-tree.inc"
 #include "settings-transfer.inc"
+#include "window-profiles.inc"
 #include "settings-center.inc"
 #include "sort-keys.inc"
 #include "compact-grid.inc"

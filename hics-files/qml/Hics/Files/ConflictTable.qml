@@ -167,7 +167,13 @@ Dialog {
         close();
         applyPlan(encoded);
     }
-    onAvailableChanged: if (!available && visible) close()
+    readonly property int presentation: parent?.Window.window?.windowConflictMode ?? -1
+    onAvailableChanged: {
+        if (!available && visible)
+            close();
+        else if (available && presentation === 2)
+            Qt.callLater(() => { if (table.available && !table.visible) table.open(); });
+    }
     onAboutToShow: {
         marked = {};
         choices = {};
@@ -178,7 +184,11 @@ Dialog {
         review = false;
         job.reviewConflicts(true);
     }
-    onOpened: cancelButton.forceActiveFocus()
+    onOpened: {
+        cancelButton.forceActiveFocus();
+        if (presentation === 0 && filtered.length)
+            switchMode();
+    }
     onClosed: {
         searchPaste.invalidateScope();
         job.reviewConflicts(false);

@@ -12,6 +12,12 @@ import Hics.Native
 Rectangle {
     id: sidebar
     required property var places
+    property int presentation: -1
+    property var sectionChoices: ({})
+    onPresentationChanged: {
+        sectionChoices = {};
+        Qt.callLater(reconcile);
+    }
     property string currentUri: ""
     property string currentLocation: ""
     property Item returnFocusItem
@@ -181,6 +187,11 @@ Rectangle {
         return group === "tags" ? 8 : group === "places" ? 1 : group.startsWith("bookmarks") ? 2 : 4;
     }
     function collapsed(group) {
+        if (presentation >= 0 && !filterText.trim().length) {
+            if (sectionChoices[group] !== undefined)
+                return sectionChoices[group];
+            return presentation === 0 && (group === "devices" || group === "tags");
+        }
         if (group.startsWith("bookmarks/"))
             return !filterText.trim().length && places.collapsedBookmarkGroups.includes(group);
         if (group === "tags")
@@ -190,6 +201,11 @@ Rectangle {
     function toggle(group) {
         if (filterText.trim().length || reorderActive || places.busy)
             return;
+        if (presentation >= 0) {
+            sectionChoices = Object.assign({}, sectionChoices, {[group]: !collapsed(group)});
+            reconcile();
+            return;
+        }
         if (group.startsWith("bookmarks/")) {
             const hidden = places.collapsedBookmarkGroups;
             places.collapsedBookmarkGroups = hidden.includes(group) ? hidden.filter(key => key !== group) : hidden.concat(group);
@@ -1896,7 +1912,7 @@ Rectangle {
                         destinations.forceActiveFocus();
                         sidebar.choose(destination.record);
                     }
-                    implicitHeight: Math.max(Theme.placesHeight, contentItem.implicitHeight + Theme.spaceXS)
+                    implicitHeight: Math.max(sidebar.presentation === 2 ? Theme.controlHeight(28, 32, 48) : Theme.placesHeight, contentItem.implicitHeight + Theme.spaceXS)
                     objectName: destination.model.kind === "recent" ? "recentButton" : "place-"
                                                                       + destination.model.id
                     width: destination.combined ? Theme.touchTargetSize : parent.width
