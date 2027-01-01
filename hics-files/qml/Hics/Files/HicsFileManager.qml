@@ -2363,6 +2363,45 @@ ApplicationWindow {
                 Layout.preferredWidth: fullRowWidth
                 visible: commands.length > 0
                 implicitHeight: Math.max(Theme.touchTargetSize, Theme.scaled(40))
+                // Draw in existing gaps only. Keep the separators out of the
+                // command list, focus chain and overflow menu.
+                Item {
+                    objectName: "toolbarGroupLines"
+                    anchors.fill: parent
+                    Accessible.ignored: true
+                    readonly property var boundaries: {
+                        const positions = actionStrip.offsets
+                        const lines = []
+                        let previous = ""
+                        let groupChanged = false
+                        for (const key of toolbarEditor.layout.order) {
+                            if (key.startsWith("#")) {
+                                groupChanged = true
+                            } else if (positions.has(key)) {
+                                if (previous && groupChanged) {
+                                    const x = window.mirrored ? positions.get(previous) : positions.get(key)
+                                    lines.push(Math.round(x - actionStrip.spacing / 2))
+                                }
+                                previous = key
+                                groupChanged = false
+                            }
+                        }
+                        return lines
+                    }
+                    Repeater {
+                        model: parent.boundaries
+                        delegate: Rectangle {
+                            required property int modelData
+                            objectName: "toolbarGroupDivider"
+                            x: modelData
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 1
+                            height: Math.min(parent.height, Theme.scaled(22))
+                            color: Theme.outlineVariant
+                            Accessible.ignored: true
+                        }
+                    }
+                }
                 component PinnedCommand: ToolbarButton {
                     readonly property bool inNavigation: navigationStripItem.slots.includes(objectName)
                     parent: inNavigation ? navigationStripItem : actionStrip

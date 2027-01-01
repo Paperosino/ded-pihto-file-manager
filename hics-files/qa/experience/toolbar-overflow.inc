@@ -4,6 +4,46 @@ if (qgetenv("FOOTER_MODE") == "toolbar") {
   auto *journal = item("recoveryButton");
   auto *menu = w->findChild<QObject *>("toolbarMoreMenu");
   check(menu, "more menu");
+  const QList<QStringList> groups = {
+      {"selectionButton", "viewButton", "sortSlot", "openMenuButton"},
+      {"copyFilesButton", "copyToButton", "pasteFilesButton", "moveToButton", "renameButton"},
+      {"newFolderButton", "newFileButton", "globalSearchButton", "filterButton"},
+      {"splitPanelButton", "pairNavigationButton", "copyToOtherPanelButton", "propertiesButton"},
+      {"collectionButton", "trashButton", "recoveryButton", "refreshFilesButton"}};
+  auto *layer = item("toolbarGroupLines");
+  auto checkGroups = [&] {
+    QList<qreal> boundaries;
+    for (auto *line : layer->childItems()) {
+      if (line->objectName() != "toolbarGroupDivider" || !line->isVisible())
+        continue;
+      check(line->width() == 1 && line->height() > 0 && !line->activeFocusOnTab(),
+            "decorative separator");
+      boundaries.append(rect(line).center().x());
+    }
+    const auto actual = boundaries.size();
+    qreal previous = -1;
+    for (const auto &group : groups) {
+      bool first = true;
+      for (const auto &key : group) {
+        auto *button = strip->findChild<QQuickItem *>(key, Qt::FindDirectChildrenOnly);
+        if (!button || !button->isVisible())
+          continue;
+        const auto bounds = rect(button);
+        check(previous < bounds.left(), "toolbar command order");
+        if (first && previous >= 0) {
+          check(!boundaries.isEmpty() && boundaries.first() > previous &&
+                    boundaries.first() < bounds.left(), "missing or overlapping separator");
+          boundaries.removeFirst();
+        }
+        first = false;
+        previous = bounds.right();
+      }
+    }
+    check(boundaries.isEmpty(), "trailing separator or empty group");
+    if (w->width() == 2560)
+      check(actual == 4, "all five groups");
+    fprintf(stderr, "visible separators=%d\n", int(actual));
+  };
   for (int width : {1366, 1024, 800, 640, 480, 1100, 1916, 1920, 2560, 1024}) {
     w->resize(width, 760);
     frame();
@@ -11,6 +51,7 @@ if (qgetenv("FOOTER_MODE") == "toolbar") {
     fprintf(stderr, "window=%d path=%.1f\n", width, path->width());
     if (width >= 1400)
       check(path->width() >= 0.37 * width, "address squeezed by actions");
+    checkGroups();
     int hidden = 0;
     for (auto *button : strip->childItems()) {
       // Delegates are siblings of the non-rendering repeater.
