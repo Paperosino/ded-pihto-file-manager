@@ -10371,6 +10371,22 @@ Changed: %2. Errors: %3.</source>
     <context>
         <name>DiskUsage</name>
         <message>
+            <source>Dimmed area · Other pages</source>
+            <translation>Затемнено · Другие страницы</translation>
+        </message>
+        <message>
+            <source>Treemap</source>
+            <translation>Карта</translation>
+        </message>
+        <message>
+            <source>Ring</source>
+            <translation>Кольцо</translation>
+        </message>
+        <message>
+            <source>Table</source>
+            <translation>Таблица</translation>
+        </message>
+        <message>
             <source>Disk usage</source>
             <translation>Занятое место</translation>
         </message>

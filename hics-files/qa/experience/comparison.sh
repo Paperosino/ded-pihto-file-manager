@@ -52,12 +52,21 @@ for name in ("first", "nested/photo #1.PNG"):
 IMAGE
     touch -d @12345 "$base/home/first"
 fi
-if [[ ${3:-} == usage ]]; then
+if [[ ${3:-} == usage* ]]; then
     mv "$base/home" "$base/unused"
     mkdir -p "$base/home/"{closed,deep}
     truncate -s 64M "$base/home/deep/sparse"
     head -c 8192 /dev/urandom >"$base/home/real"
     ln "$base/home/real" "$base/home/deep/alias"
+    if [[ ${3:-} == usage-charts ]]; then
+        for name in alpha beta; do
+            head -c 4096 /dev/urandom >"$base/home/$name"
+        done
+    elif [[ ${3:-} == usage-pages ]]; then
+        for n in {1..100}; do
+            head -c 4096 /dev/urandom >"$base/home/part$n"
+        done
+    fi
     chmod 000 "$base/home/closed"
     trap 'chmod 600 "$base/right/denied"; chmod 700 "$base/home/closed"' EXIT
 fi

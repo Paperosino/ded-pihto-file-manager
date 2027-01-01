@@ -10324,6 +10324,22 @@ Changed: %2. Errors: %3.</translation>
     <context>
         <name>DiskUsage</name>
         <message>
+            <source>Dimmed area · Other pages</source>
+            <translation>Dimmed area · Other pages</translation>
+        </message>
+        <message>
+            <source>Treemap</source>
+            <translation>Treemap</translation>
+        </message>
+        <message>
+            <source>Ring</source>
+            <translation>Ring</translation>
+        </message>
+        <message>
+            <source>Table</source>
+            <translation>Table</translation>
+        </message>
+        <message>
             <source>Disk usage</source>
             <translation>Disk usage</translation>
         </message>

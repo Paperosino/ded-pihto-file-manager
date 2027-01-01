@@ -10371,6 +10371,22 @@ Changed: %2. Errors: %3.</source>
     <context>
         <name>DiskUsage</name>
         <message>
+            <source>Dimmed area · Other pages</source>
+            <translation>Ĥíĉš Fíĺéš: Đímméđ áŕéá · Óţĥéŕ ṕáĝéš········</translation>
+        </message>
+        <message>
+            <source>Treemap</source>
+            <translation>Ĥíĉš Fíĺéš: Ţŕéémáṕ··</translation>
+        </message>
+        <message>
+            <source>Ring</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕíńĝ·</translation>
+        </message>
+        <message>
+            <source>Table</source>
+            <translation>Ĥíĉš Fíĺéš: Ţáƀĺé·</translation>
+        </message>
+        <message>
             <source>Disk usage</source>
             <translation>Ĥíĉš Fíĺéš: Đíšķ úšáĝé···</translation>
         </message>

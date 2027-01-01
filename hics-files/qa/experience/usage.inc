@@ -1,4 +1,4 @@
-if (qgetenv("CHECK_MODE") == "usage") {
+if (qgetenv("CHECK_MODE").startsWith("usage")) {
   auto registry = w->findChild<QObject *>("actionRegistry");
   auto dialog = w->findChild<QObject *>("diskUsage");
   auto folder = w->findChild<QObject *>("folderModel");
@@ -11,6 +11,84 @@ if (qgetenv("CHECK_MODE") == "usage") {
           "usage command");
   auto page = [&] { return dialog->property("pageData").value<QJSValue>(); };
   auto row = [&](int i) { return page().property("rows").property(i); };
+  const auto mode = qgetenv("CHECK_MODE");
+  if (mode != "usage") {
+    const bool pages = mode == "usage-pages";
+    wait([&] { return page().property("total").toInt() == (pages ? 103 : 5); },
+         "chart scan");
+    frame();
+    click("usageMode1");
+    frame();
+    auto chart = visibleItem(w->contentItem(), "usageChart");
+    require(chart && chart->width() > 0 && chart->height() > 0, "ring area");
+    auto aligned = [&] {
+      auto name = visibleItem(w->contentItem(), "usageSort2");
+      auto rows = visibleItem(w->contentItem(), "usageRows");
+      require(name && rows && name->mapToScene(QPointF()).x() >=
+                  rows->mapToScene(QPointF()).x() &&
+                  qAbs(rows->mapToScene(QPointF()).x() -
+                       chart->mapToScene(QPointF(chart->width(), 0)).x()) < 16,
+              "header follows list beside chart");
+    };
+    aligned();
+    auto parts = [&] { return chart->property("parts").value<QJSValue>(); };
+    auto select = [&](double x, double y) {
+      auto pos = chart->mapToScene(QPointF(chart->width() * x, chart->height() * y));
+      QTest::mouseClick(w, Qt::LeftButton, Qt::NoModifier, pos.toPoint());
+      frame();
+    };
+    auto chosen = [&] {
+      return dialog->property("selected").value<QJSValue>().property("name").toString();
+    };
+    if (pages) {
+      auto checkRemainder = [&] {
+        auto sections = parts();
+        auto rest = sections.property(sections.property("length").toInt() - 1);
+        double total = 0;
+        auto rows = page().property("rows");
+        for (int i = 0; i < rows.property("length").toInt(); ++i)
+          total += rows.property(i).property("allocated").toString().toDouble();
+        double share = total / page().property("allocated").toString().toDouble();
+        require(rest.property("index").toInt() == -1 &&
+                    qAbs(share + rest.property("weight").toNumber() - 1) < 1e-10,
+                "other pages keep whole-folder denominator");
+      };
+      checkRemainder();
+      dialog->setProperty("offset", 100);
+      click("usageMode2");
+      frame();
+      checkRemainder();
+      auto before = chosen();
+      select(0.9, 0.9);
+      require(chosen() == before, "neutral region does not select a file");
+    } else {
+      require(parts().property("length").toInt() == 3 &&
+                  parts().property(0).property("weight").toNumber() == 0.5,
+              "half circle and two quarters");
+      select(0.24, 0.5 + 0.26 * chart->width() / chart->height());
+      require(chosen() == "alpha", "ring select second");
+      select(0.5, 0.5);
+      require(chosen() == "alpha", "ring center ignored");
+      require(w->grabWindow().save("/work/ring.png"), "ring frame");
+      click("usageMode2");
+      frame();
+      require(chosen() == "alpha", "retain selection across modes");
+      select(0.8, 0.8);
+      require(chosen() == "beta", "treemap select third");
+      require(w->grabWindow().save("/work/map.png"), "map frame");
+      w->resize(640, 480);
+      frame();
+      aligned();
+      require(w->grabWindow().save("/work/small.png"), "small map");
+      click("usageMode0");
+      frame();
+      require(chosen() == "beta" && !chart->isVisible(), "table restore");
+    }
+    click("usageClose");
+    fprintf(stderr, "PASS compare usage visual modes %s\n", mode.constData());
+    qApp->quit();
+    return;
+  }
   wait([&] { return page().property("total").toInt() == 3; }, "usage rows");
   frame();
   require(page().property("logical").toString() ==
