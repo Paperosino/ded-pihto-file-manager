@@ -163,6 +163,19 @@ static void run(QQuickWindow *w, QAbstractItemModel *) {
                     (row.property("linked").toBool() == newest),
                 "nanosecond order and aliases");
       }
+      QSet<QString> fills;
+      for (int i = 0; i < 3; ++i) {
+        auto line = visibleItem(w->contentItem(), "comparisonRow" + QString::number(i));
+        require(line, "visible review row");
+        auto badge = visibleItem(line, "comparisonState");
+        require(badge && badge->x() + badge->width() < line->width() &&
+                    badge->y() > 0 && badge->y() + badge->height() < line->height(),
+                "decision badge inset on all edges");
+        auto fill = badge->property("background").value<QObject *>();
+        require(fill, "decision surface");
+        fills.insert(fill->property("color").toString());
+      }
+      require(fills.size() == 2, "distinct keep and trash surfaces");
       require(w->grabWindow().save("/work/review.png"), "review frame");
       if (mode == "duplicates-stale") {
         QFile changed(copy);

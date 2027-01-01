@@ -113,7 +113,8 @@ Dialog {
     parent: Overlay.overlay
     anchors.centerIn: parent
     width: Math.min(Theme.scaled(820), (parent?.width || 0) - Theme.spaceL)
-    height: Math.min(Theme.scaled(620), (parent?.height || 0) - Theme.spaceL)
+    height: Math.min(reviewSet && pageData.total <= 5 && comparison.phase === 2
+                     ? Theme.scaled(250 + pageData.total * 48) : Theme.scaled(620), (parent?.height || 0) - Theme.spaceL)
     padding: Theme.spaceL
     modal: true
     focus: true
@@ -252,11 +253,14 @@ Dialog {
                 readonly property bool single: !!modelData.set
                 readonly property bool current: results.activeFocus && ListView.isCurrentItem
                 objectName: "comparisonRow" + index
-                color: current ? Theme.primaryContainer : index % 2 ? Theme.surfaceContainer : "transparent"
+                color: current ? Theme.primaryContainer : heading ? Theme.surfaceContainer :
+                       single ? "transparent" : index % 2 ? Theme.surfaceContainer : "transparent"
+                readonly property string decision: !single || heading || !dialog.reviewSet ? ""
+                    : modelData[dialog.keepNewest ? "newest" : "oldest"] ? "keep" : "trash"
                 radius: Theme.radiusSmall
                 readonly property bool heading: !!modelData.header
                 readonly property string detail: heading ? "" : dialog.reviewSet ?
-                        (modelData[dialog.keepNewest ? "newest" : "oldest"]
+                        (decision === "keep"
                          ? (modelData.linked ? qsTr("Keep hard link") : qsTr("Keep"))
                          : (modelData.linked ? qsTr("Move hard link to Trash") : qsTr("Move to Trash")))
                     : !single ? dialog.labels[modelData.state]
@@ -265,13 +269,13 @@ Dialog {
                     : Format.dataSizeText(modelData.size)
                 width: dialog.tableWidth
                 height: heading ? groupButton.implicitHeight + actions.height + Theme.spaceS :
-                        Math.max(Theme.scaled(40), badge.implicitHeight, leftName.implicitHeight,
+                        Math.max(Theme.scaled(40), badge.implicitHeight + (decision ? Theme.spaceS : 0), leftName.implicitHeight,
                                  updateChoice.visible ? updateChoice.implicitHeight : 0)
                 Accessible.role: Accessible.ListItem
                 Accessible.name: heading ? groupButton.text : modelData.path + " " + detail
                 ToolbarButton {
                     id: groupButton
-                    x: groupArt.width + Theme.spaceS
+                    x: groupArt.x + groupArt.width + Theme.spaceS
                     width: Math.max(0, parent.width - x)
                     visible: entryRow.heading
                     objectName: visible ? "duplicateGroup" + entryRow.modelData.set : ""
@@ -287,7 +291,9 @@ Dialog {
                     id: groupArt
                     active: entryRow.heading && dialog.visible && entryRow.y < results.contentY + results.height
                             && entryRow.y + height > results.contentY
-                    width: groupButton.height
+                    x: Theme.spaceS
+                    y: Theme.spaceXS
+                    width: groupButton.height - 2 * Theme.spaceXS
                     height: width
                     sourceComponent: Item {
                         readonly property string sourceUri: entryRow.modelData.preview || ""
@@ -321,8 +327,9 @@ Dialog {
                 }
                 Loader {
                     id: actions
+                    x: Theme.spaceS
                     y: groupButton.height
-                    width: parent.width
+                    width: parent.width - 2 * x
                     active: entryRow.heading && !groupButton.folded
                     height: item?.implicitHeight ?? 0
                     sourceComponent: Flow {
@@ -369,8 +376,8 @@ Dialog {
                     id: badge
                     visible: !entryRow.heading
                     objectName: "comparisonState"
-                    width: entryRow.single ? parent.width * 0.45 : dialog.middleWidth
-                    x: entryRow.single ? parent.width - width : dialog.sideWidth
+                    width: entryRow.single ? Math.min(implicitWidth, parent.width * 0.48) : dialog.middleWidth
+                    x: entryRow.single ? parent.width - width - Theme.spaceS : dialog.sideWidth
                     anchors.verticalCenter: parent.verticalCenter
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.Wrap
@@ -380,11 +387,15 @@ Dialog {
                     readonly property bool uncertain: entryRow.stateCode === "unknown"
                     readonly property bool neutral: entryRow.single || entryRow.stateCode === "metadata"
                     readonly property bool same: entryRow.stateCode === "equal"
-                    color: uncertain ? Theme.onErrorContainer : neutral ? Theme.onSurfaceVariant :
+                    color: entryRow.decision ? (entryRow.decision === "keep" ? Theme.onSecondaryContainer : Theme.onErrorContainer)
+                           : entryRow.single && entryRow.current ? Theme.onPrimaryContainer
+                           : uncertain ? Theme.onErrorContainer : neutral ? Theme.onSurfaceVariant :
                            same ? Theme.onPrimaryContainer : Theme.onTertiaryContainer
                     background: Rectangle {
                         radius: Theme.radiusSmall
-                        color: badge.uncertain ? Theme.errorContainer : badge.neutral ? Theme.surfaceContainerHigh :
+                        color: entryRow.decision ? (entryRow.decision === "keep" ? Theme.secondaryContainer : Theme.errorContainer)
+                               : entryRow.single ? "transparent"
+                               : badge.uncertain ? Theme.errorContainer : badge.neutral ? Theme.surfaceContainerHigh :
                                badge.same ? Theme.primaryContainer : Theme.tertiaryContainer
                     }
                 }
@@ -398,6 +409,12 @@ Dialog {
                     color: entryRow.current ? Theme.onPrimaryContainer : Theme.onSurface
                 }
             }
+        }
+        Rectangle {
+            Layout.fillWidth: true
+            implicitHeight: 1
+            color: Theme.outline
+            visible: dialog.duplicateMode
         }
         Flow {
             Layout.fillWidth: true
