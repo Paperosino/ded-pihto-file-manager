@@ -92,6 +92,8 @@ def main():
     exe = args.sample.resolve()
     digest = hashlib.sha256(exe.read_bytes()).hexdigest()
     info = {"reduced": args.reduced, "rehearsal": args.rehearse, "cold": args.cold, "diagnostic": args.diagnostic, "sha256": digest, "platform": os.getenv("QT_QPA_PLATFORM")}
+    if args.cold and not args.diagnostic:
+        info["boot_id"] = Path("/proc/sys/kernel/random/boot_id").read_text().strip()
     if args.high_refresh:
         info["high_refresh"] = True
     screens = set()

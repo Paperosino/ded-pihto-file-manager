@@ -126,3 +126,19 @@ in nanoseconds. Inspect each within_budget value separately. A successful
 command validates the dataset, not the physical setup or the 60 Hz budgets.
 reference_pass is always false for this report. For regression checks run
 `python3 -B -m unittest discover -s benchmarks -p 'test_*.py'`.
+
+### HM-PRF-001 cold evidence
+
+Capture each mode first after its own independent boot on the same host
+and 60 Hz display, using the same release binary as the paired run.
+Keep the boot conditions in the run log. Linux boot IDs distinguish boots
+but cannot prove that the sample was the first launch after login.
+
+```sh
+QT_QPA_PLATFORM=wayland python3 -B benchmarks/run.py build/sample cold-full --cold Full
+# After the next independent boot
+QT_QPA_PLATFORM=wayland python3 -B benchmarks/run.py build/sample cold-off --cold Off
+python3 -B benchmarks/cold.py paired cold-full cold-off
+```
+
+The report keeps main-to-first-submit nanoseconds separate from warm counts.
