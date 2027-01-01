@@ -20,6 +20,8 @@ FocusScope {
     // Qt disconnects destroyed receivers. Never retain a JS wrapper of a
     // pooled QObject across frames, even if it still compares truthy.
     property bool imagesPending: false
+    readonly property int gridPixels: compactGrid ? iconSize : Theme.scaled(Theme.gridIcons[zoomLevel])
+    readonly property bool tallCaption: !compactGrid && zoomLevel >= 4
     readonly property bool columnsActive: mode === "columns"
     readonly property var activeDirectoryModel: columnsActive && loader.item ? (
                                                                                    loader.item.activeDirectoryModel
@@ -731,11 +733,12 @@ FocusScope {
     readonly property int cursorRow: currentIndex >= 0 ? currentIndex : (activeDirectoryModel.count
                                                                          > 0 ? 0 : -1)
     readonly property Item currentItem: loader.item ? (loader.item.currentItem || null) : null
-    readonly property int columns: icons ? Math.max(1, Math.floor(width / (iconSize + 80))) : 1
+    readonly property int columns: icons ? Math.max(1, Math.floor(width / Theme.scaled(Theme.gridWidths[zoomLevel]))) : 1
     readonly property real cellWidth: compactGrid ? Math.max(1, Math.min(width, Theme.scaled(238))) :
                                                    Math.floor(width / columns)
     readonly property real cellHeight: compactGrid ? Math.max(Theme.touchRowMinimum + 2,
-        Theme.scaled(32), Theme.fontBodyLarge + Theme.scaled(14), iconSize + 4) : iconSize + Math.max(72, Theme.scaled(72)) + Theme.fontBodyLarge + Theme.spaceXS
+        Theme.scaled(32), Theme.fontBodyLarge + Theme.scaled(14), iconSize + 4) :
+        gridPixels + Theme.scaled(36) + (tallCaption ? 4 : 3) * Math.ceil(Theme.fontBodyLarge * 1.4)
     readonly property int pageStep: compactGrid ? compactRowsPerColumn * Math.max(1, Math.floor(width / cellWidth)) :
                                     Math.max(1, Math.floor((loader.item ? loader.item.height : height)
                                                            / (icons ? cellHeight : rowHeight + 2)))
@@ -5621,7 +5624,7 @@ FocusScope {
         anchors.bottom: parent.bottom
         padding: Theme.small
         //: %1 is a pixel measurement. Keep the unit separate.
-        text: qsTr("Icon size: %1 px").arg(Format.number(root.iconSize))
+        text: qsTr("Icon size: %1 px").arg(Format.number(root.icons && !root.compactGrid ? Theme.gridIcons[root.zoomLevel] : root.iconSize))
         color: Theme.mOnSurface
         background: Rectangle {
             color: Theme.surfaceContainerHigh

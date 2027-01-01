@@ -28,6 +28,28 @@ if (qgetenv("FOOTER_MODE").startsWith("ux-grid")) {
     check(w->grabWindow().save(QString("/work/grid-%1.png").arg(width)), "frame");
     check(captions.size() == 6, "distinct captions");
   }
+  w->resize(1366, 800);
+  frame();
+  auto *pane = item("folderView");
+  QTest::keyClick(w, Qt::Key_A, Qt::ControlModifier);
+  frame();
+  const auto current = grid->property("currentIndex").toInt();
+  const int pixels[] = {32, 44, 56, 72, 88, 128};
+  const int minimum[] = {88, 104, 120, 140, 160, 208};
+  for (int level : {1, 0, 1, 2, 3, 4, 5}) {
+    auto *button = item(level < pane->property("zoomLevel").toInt() ? "statusZoomOut" : "statusZoomIn");
+    check(button->isVisible() && button->isEnabled() && button->width() >= 24 &&
+          button->height() >= 24 && rect(button).left() >= 0 && rect(button).right() <= w->width(), "zoom target");
+    click(button);
+    frame();
+    fprintf(stderr, "zoom=%d icon=%d cell=%g selected=%d\n", level, pane->property("gridPixels").toInt(),
+            grid->property("cellWidth").toReal(), pane->property("selectionCount").toInt());
+    check(pane->property("gridPixels").toInt() == pixels[level] &&
+          grid->property("cellWidth").toReal() >= minimum[level] &&
+          grid->property("currentIndex").toInt() == current &&
+          pane->property("selectionCount").toInt() == 6, "grid scale and state");
+    check(w->grabWindow().save(QString("/work/zoom-%1.png").arg(level)), "zoom frame");
+  }
   fprintf(stderr, "PASS footer ux-grid\n");
   qApp->quit();
   return;

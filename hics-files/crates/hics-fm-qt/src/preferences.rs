@@ -296,7 +296,7 @@ enum SizeUnits {
     Bytes,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct DesktopPolicy {
     explicit_view_policy: i32,
     list_thumbnail_size: i32,
@@ -306,6 +306,21 @@ struct DesktopPolicy {
     qt_appearance: bool,
     telemetry: Option<bool>,
     auto_mount: bool,
+}
+
+impl Default for DesktopPolicy {
+    fn default() -> Self {
+        Self {
+            explicit_view_policy: 0,
+            list_thumbnail_size: 0,
+            row_rules: 0,
+            icon_caption: 5,
+            selection_boxes: false,
+            qt_appearance: false,
+            telemetry: None,
+            auto_mount: false,
+        }
+    }
 }
 
 type Policies =
@@ -357,7 +372,7 @@ impl Default for PreferencesModelRust {
             explicit_view_policy: 0,
             list_thumbnail_size: 0,
             row_rules: 0,
-            icon_caption: 0,
+            icon_caption: 5,
             selection_boxes: false,
             qt_appearance: false,
             rename_select_basename_only: true,
@@ -815,7 +830,7 @@ impl qobject::PreferencesModel {
                     self.as_mut().rust_mut().explicit_view_policy = 0;
                     self.as_mut().rust_mut().list_thumbnail_size = 0;
                     self.as_mut().rust_mut().row_rules = 0;
-                    self.as_mut().rust_mut().icon_caption = 0;
+                    self.as_mut().rust_mut().icon_caption = 5;
                     self.as_mut().rust_mut().selection_boxes = false;
                     self.as_mut().rust_mut().qt_appearance = false;
                     self.as_mut().rust_mut().rename_select_basename_only = true;

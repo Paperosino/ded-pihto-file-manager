@@ -7833,6 +7833,26 @@ ApplicationWindow {
                 Layout.fillWidth: true
             }
             ToolbarButton {
+                onClicked: registry.dispatch("zoomOut")
+                objectName: "statusZoomOut"
+                visible: window.activeFileView.icons && !window.activeFileView.compactGrid
+                enabled: window.activeFileView.zoomLevel > 0
+                implicitHeight: Theme.statusHeight
+                text: qsTr("Decrease icon size")
+                symbol: "zoom_out"
+                compact: true
+            }
+            ToolbarButton {
+                onClicked: registry.dispatch("zoomIn")
+                objectName: "statusZoomIn"
+                visible: window.activeFileView.icons && !window.activeFileView.compactGrid
+                enabled: window.activeFileView.zoomLevel < Theme.iconSizes.length - 1
+                implicitHeight: Theme.statusHeight
+                text: qsTr("Increase icon size")
+                symbol: "zoom_in"
+                compact: true
+            }
+            ToolbarButton {
                 onClicked: window.selectionStatusView.searchPrefix(false, true, true)
                 implicitHeight: Theme.statusHeight
                 objectName: "typeAheadPreviousMatch"

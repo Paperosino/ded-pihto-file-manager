@@ -81,7 +81,7 @@ Dialog {
                 ["SI", "IEC", qsTr("Exact bytes")]),
         setting(2, "listThumbnailSize", qsTr("List thumbnail size"), qsTr("images"), 0, [0, 32, 48, 64],
                 [qsTr("Default"), "32", "48", "64"]),
-        setting(2, "iconCaption", qsTr("Second line under icons"), qsTr("caption"), 0, [0, 1, 2, 3, 4, 5],
+        setting(2, "iconCaption", qsTr("Second line under icons"), qsTr("caption"), 5, [0, 1, 2, 3, 4, 5],
                 [qsTr("File or folder"), qsTr("File size"), qsTr("Modified"), qsTr("File type"),
                  qsTr("Image dimensions"), qsTr("No second line")]),
         setting(2, "age", qsTr("Highlight old documents"), qsTr("row rules"), 0, [0, 1, 2, 3],

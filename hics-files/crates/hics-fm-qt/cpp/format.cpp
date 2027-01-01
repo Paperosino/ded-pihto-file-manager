@@ -406,7 +406,7 @@ QString FormatHelper::elideToWidth(const QString& text, QVariantList prefixWidth
 // Limit name comparisons to the local model neighbourhood. Never look up
 // paths or modify the display role used for accessibility and file operations.
 QString FormatHelper::fileCaption(const QString& name, const QFont& font, qreal width,
-                                  const QJSValue& model, int row, int count, const QString& uri, bool twoLines) const
+                                  const QJSValue& model, int row, int count, const QString& uri, bool twoLines, bool thirdLine) const
 {
     if (!(width > 0)) return {};
     const QFontMetricsF metrics(font);
@@ -417,12 +417,14 @@ QString FormatHelper::fileCaption(const QString& name, const QFont& font, qreal 
             ? text.mid(1, text.size()-2) : text;
     };
     const auto body = bodyOf(name);
+    QString prefix;
+    qsizetype lineStart = 0;
     const auto lines = [&](QString first, QString last) {
         if (body != name) {
             first = QChar(0x2068) + first + QChar(0x2069);
             last = QChar(0x2068) + last + QChar(0x2069);
         }
-        return first + QChar(u'\n') + last;
+        return prefix + first + QChar(u'\n') + last;
     };
     // The model strips zero-width joiners. Project the original cluster
     // boundaries onto the safe label without reintroducing hidden controls.
@@ -451,6 +453,26 @@ QString FormatHelper::fileCaption(const QString& name, const QFont& font, qreal 
         }
         if (!split) return elideName(name, font, width);
         if (fits(body.mid(cuts[split]))) return lines(body.left(cuts[split]), body.mid(cuts[split]));
+    }
+
+    if (twoLines && thirdLine) {
+        const auto start = cuts[split];
+        auto high = cuts.size()-1;
+        auto next = split;
+        while (next < high) {
+            const auto middle = (next+high+1)/2;
+            if (fits(body.mid(start, cuts[middle]-start))) next = middle;
+            else high = middle-1;
+        }
+        if (next > split) {
+            lineStart = start;
+            prefix = body.left(start);
+            if (body != name) prefix = QChar(0x2068) + prefix + QChar(0x2069);
+            prefix += QChar(u'\n');
+            split = next;
+            if (fits(body.mid(cuts[split])))
+                return lines(body.mid(start, cuts[split]-start), body.mid(cuts[split]));
+        }
     }
 
     auto dot = body.lastIndexOf(u'.');
@@ -493,10 +515,10 @@ QString FormatHelper::fileCaption(const QString& name, const QFont& font, qreal 
         const auto text = body.left(cuts[prefix]) + fragment(first,last);
         return body == name ? text : QChar(0x2068) + text + QChar(0x2069);
     }
-    if (!fits(fragment(first,last))) return lines(body.left(cuts[split]), elideName(body.mid(cuts[split]), font, width));
-    while (first > 0 && fits(fragment(first-1,last))) --first;
+    if (!fits(fragment(first,last))) return lines(body.mid(lineStart, cuts[split]-lineStart), elideName(body.mid(cuts[split]), font, width));
+    while (first > 0 && cuts[first-1] >= lineStart && fits(fragment(first-1,last))) --first;
     while (last < end && fits(fragment(first,last+1))) ++last;
-    return lines(body.left(qMin(cuts[split], cuts[first])), fragment(first,last));
+    return lines(body.mid(lineStart, qMin(cuts[split], cuts[first])-lineStart), fragment(first,last));
 }
 
 QString FormatHelper::elideName(const QString& name, const QFont& font, qreal width) const

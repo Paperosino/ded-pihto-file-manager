@@ -56,8 +56,11 @@ if (qgetenv("FOOTER_MODE").startsWith("caption")) {
     bounds();
   };
   if (!restart) {
+    check(option(5)->property("checked").toBool() && caption("/folder").isEmpty() &&
+          caption("note.txt").isEmpty(), "clean profile hides redundant captions");
+    choose(0);
     check(option(0)->property("checked").toBool() && caption("/folder") != caption("note.txt"),
-          "default kind");
+          "explicit kind");
     choose(1);
     check(caption("/folder") == "—" && caption("note.txt").contains("4"), "size");
     choose(2);

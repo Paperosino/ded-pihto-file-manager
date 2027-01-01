@@ -120,6 +120,9 @@ QtObject {
     readonly property int blobSmoothing: 32
     readonly property int blobLargeRadius: 28
     readonly property int blobMaxShapes: 16
+    // Same persisted zoom steps as details mode, with room for larger artwork.
+    readonly property list<int> gridIcons: [32, 44, 56, 72, 88, 128]
+    readonly property list<int> gridWidths: [88, 104, 120, 140, 160, 208]
     readonly property list<int> iconSizes: [16, 24, 32, 40, 48, 64]
     // Lowest rows keep the mouse target minimum (24 px); icon zoom values stay stable
     // because view_store persists icon pixels, not scaled pixels.

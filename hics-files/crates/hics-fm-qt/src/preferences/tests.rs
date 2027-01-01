@@ -756,6 +756,7 @@ fn icon_caption_roundtrip_and_bounds() -> TestResult {
     let dir = tempfile::tempdir()?;
     let path = dir.path().join("config.toml");
     fs::write(&path, "version=1\n[view]\nselection_boxes=true\n")?;
+    assert_eq!(load_policies(&path).map_err(|e| e.details)?.11.icon_caption, 5);
     for choice in [1, 2, 3, 4, 5, 0] {
         save_setting(&path, Change::IconCaption(choice)).map_err(|e| e.details)?;
         let policy = load_policies(&path).map_err(|e| e.details)?;

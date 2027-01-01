@@ -274,7 +274,7 @@ pub(super) fn policies(document: &DocumentMut) -> Policies {
                 .and_then(|v| v.get("icon_caption"))
                 .and_then(toml_edit::Item::as_integer)
                 .and_then(|n| i32::try_from(n).ok())
-                .unwrap_or(0),
+                .unwrap_or(5),
             selection_boxes: document
                 .get("view")
                 .and_then(|v| v.get("selection_boxes"))

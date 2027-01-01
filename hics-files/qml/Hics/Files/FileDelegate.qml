@@ -718,13 +718,13 @@ Rectangle {
             id: gridIconSlot
             Layout.alignment: Qt.AlignHCenter
             Layout.fillHeight: true
-            Layout.preferredWidth: row.controller.compactGrid ? Math.min(row.controller.iconSize, row.height - 4) : row.controller.iconSize
-            Layout.preferredHeight: row.controller.compactGrid ? 0 : row.controller.iconSize
+            Layout.preferredWidth: row.controller.compactGrid ? Math.min(row.controller.gridPixels, row.height - 4) : row.controller.gridPixels
+            Layout.preferredHeight: row.controller.compactGrid ? 0 : row.controller.gridPixels
             MaterialIcon {
                 anchors.centerIn: parent
                 symbol: thumbnail.glyph
                 color: thumbnail.tint
-                font.pixelSize: Math.min(row.controller.iconSize, gridIconSlot.height)
+                font.pixelSize: Math.min(row.controller.gridPixels, gridIconSlot.height)
                 objectName: "thumbnailFallbackGlyph"
                 batchGlyphs: true
                 visible: !thumbnail.item?.ready
@@ -734,7 +734,7 @@ Rectangle {
             id: captionLabel
             readonly property string plainCaption: !visible || row.disposing ? "" : Format.fileCaption(
                     row.name, font, width, row.controller.directoryModel, row.index,
-                    row.controller.entryCount, row.entryUri, !row.controller.compactGrid)
+                    row.controller.entryCount, row.entryUri, !row.controller.compactGrid, row.controller.tallCaption)
             readonly property string highlighted: visible ? row.marked(plainCaption) : ""
             // REQ-A11Y-012: the caption is the row's name drawn again under the icon.
             Accessible.ignored: true
@@ -758,7 +758,7 @@ Rectangle {
             Accessible.ignored: true
             Layout.minimumWidth: 0
             Layout.preferredWidth: 0
-            Layout.minimumHeight: captionLabel.implicitHeight
+            Layout.minimumHeight: Math.ceil(Theme.fontBodyLarge * 1.4)
             textFormat: Text.PlainText
             elide: Text.ElideRight
             maximumLineCount: 1
