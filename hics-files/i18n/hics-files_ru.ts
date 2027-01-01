@@ -3088,6 +3088,10 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
             <translation>История навигации</translation>
         </message>
         <message>
+            <source>Settings…</source>
+            <translation>Настройки…</translation>
+        </message>
+        <message>
             <source>No navigation history</source>
             <translation>Нет истории навигации</translation>
         </message>
@@ -10742,6 +10746,421 @@ Changed: %2. Errors: %3.</source>
         <message>
             <source>Apply</source>
             <translation>Применить</translation>
+        </message>
+    </context>
+    <context>
+        <name>SettingsCenter</name>
+        <message>
+            <source>All</source>
+            <translation>Все</translation>
+        </message>
+        <message>
+            <source>Controls</source>
+            <translation>Управление</translation>
+        </message>
+        <message>
+            <source>Appearance</source>
+            <translation>Оформление</translation>
+        </message>
+        <message>
+            <source>Navigation</source>
+            <translation>Навигация</translation>
+        </message>
+        <message>
+            <source>Accessibility</source>
+            <translation>Специальные возможности</translation>
+        </message>
+        <message>
+            <source>Current folder</source>
+            <translation>Текущая папка</translation>
+        </message>
+        <message>
+            <source>Privacy and devices</source>
+            <translation>Приватность и устройства</translation>
+        </message>
+        <message>
+            <source>Customize toolbar</source>
+            <translation>Настроить панель инструментов</translation>
+        </message>
+        <message>
+            <source>buttons address bar layout</source>
+            <translation>кнопки адресная строка компоновка</translation>
+        </message>
+        <message>
+            <source>Customize context menus</source>
+            <translation>Настроить контекстные меню</translation>
+        </message>
+        <message>
+            <source>right click menu</source>
+            <translation>правая кнопка мыши меню</translation>
+        </message>
+        <message>
+            <source>Edit shortcuts</source>
+            <translation>Изменить сочетания клавиш</translation>
+        </message>
+        <message>
+            <source>keyboard bindings keys</source>
+            <translation>клавиатура привязки горячие клавиши</translation>
+        </message>
+        <message>
+            <source>Custom actions</source>
+            <translation>Пользовательские действия</translation>
+        </message>
+        <message>
+            <source>commands scripts</source>
+            <translation>команды скрипты</translation>
+        </message>
+        <message>
+            <source>Transfer settings</source>
+            <translation>Перенос настроек</translation>
+        </message>
+        <message>
+            <source>export import rollback backup</source>
+            <translation>экспорт импорт откат резервная копия</translation>
+        </message>
+        <message>
+            <source>Open with a single click</source>
+            <translation>Открывать одним щелчком</translation>
+        </message>
+        <message>
+            <source>one click double click mouse</source>
+            <translation>один клик двойной щелчок мышь</translation>
+        </message>
+        <message>
+            <source>Selection checkboxes</source>
+            <translation>Флажки выделения</translation>
+        </message>
+        <message>
+            <source>tick marks selection</source>
+            <translation>галочки выделение</translation>
+        </message>
+        <message>
+            <source>Preview on hover</source>
+            <translation>Предпросмотр при наведении</translation>
+        </message>
+        <message>
+            <source>tooltip</source>
+            <translation>подсказка</translation>
+        </message>
+        <message>
+            <source>Select only the name when renaming files</source>
+            <translation>При переименовании выделять только имя</translation>
+        </message>
+        <message>
+            <source>extension</source>
+            <translation>расширение</translation>
+        </message>
+        <message>
+            <source>Open folders on drag (ms)</source>
+            <translation>Открытие папки при перетаскивании (мс)</translation>
+        </message>
+        <message>
+            <source>delay</source>
+            <translation>задержка</translation>
+        </message>
+        <message>
+            <source>Autoscroll speed (px/s)</source>
+            <translation>Скорость автопрокрутки (пикс/с)</translation>
+        </message>
+        <message>
+            <source>drag</source>
+            <translation>перетаскивание</translation>
+        </message>
+        <message>
+            <source>Use Qt system appearance</source>
+            <translation>Системное оформление Qt</translation>
+        </message>
+        <message>
+            <source>desktop icons</source>
+            <translation>значки рабочего стола</translation>
+        </message>
+        <message>
+            <source>Color scheme</source>
+            <translation>Цветовая схема</translation>
+        </message>
+        <message>
+            <source>theme dark light</source>
+            <translation>тема тёмная светлая</translation>
+        </message>
+        <message>
+            <source>System</source>
+            <translation>Системная</translation>
+        </message>
+        <message>
+            <source>Light</source>
+            <translation>Светлая</translation>
+        </message>
+        <message>
+            <source>Dark</source>
+            <translation>Тёмная</translation>
+        </message>
+        <message>
+            <source>Compact rows</source>
+            <translation>Компактные строки</translation>
+        </message>
+        <message>
+            <source>density</source>
+            <translation>плотность</translation>
+        </message>
+        <message>
+            <source>File size units</source>
+            <translation>Единицы размера файлов</translation>
+        </message>
+        <message>
+            <source>bytes</source>
+            <translation>байты</translation>
+        </message>
+        <message>
+            <source>Exact bytes</source>
+            <translation>Точно в байтах</translation>
+        </message>
+        <message>
+            <source>List thumbnail size</source>
+            <translation>Размер миниатюр списка</translation>
+        </message>
+        <message>
+            <source>images</source>
+            <translation>изображения</translation>
+        </message>
+        <message>
+            <source>Default</source>
+            <translation>По умолчанию</translation>
+        </message>
+        <message>
+            <source>Second line under icons</source>
+            <translation>Вторая строка под значками</translation>
+        </message>
+        <message>
+            <source>caption</source>
+            <translation>подпись</translation>
+        </message>
+        <message>
+            <source>File or folder</source>
+            <translation>Файл или папка</translation>
+        </message>
+        <message>
+            <source>File size</source>
+            <translation>Размер файла</translation>
+        </message>
+        <message>
+            <source>Modified</source>
+            <translation>Изменён</translation>
+        </message>
+        <message>
+            <source>File type</source>
+            <translation>Тип файла</translation>
+        </message>
+        <message>
+            <source>Image dimensions</source>
+            <translation>Разрешение изображения</translation>
+        </message>
+        <message>
+            <source>No second line</source>
+            <translation>Без второй строки</translation>
+        </message>
+        <message>
+            <source>Highlight old documents</source>
+            <translation>Подсветка старых документов</translation>
+        </message>
+        <message>
+            <source>row rules</source>
+            <translation>правила строк</translation>
+        </message>
+        <message>
+            <source>Off</source>
+            <translation>Выкл.</translation>
+        </message>
+        <message>
+            <source>30 days</source>
+            <translation>30 дней</translation>
+        </message>
+        <message>
+            <source>90 days</source>
+            <translation>90 дней</translation>
+        </message>
+        <message>
+            <source>365 days</source>
+            <translation>365 дней</translation>
+        </message>
+        <message>
+            <source>Highlight large files</source>
+            <translation>Подсветка больших файлов</translation>
+        </message>
+        <message>
+            <source>100 MiB</source>
+            <translation>100 МиБ</translation>
+        </message>
+        <message>
+            <source>1 GiB</source>
+            <translation>1 ГиБ</translation>
+        </message>
+        <message>
+            <source>10 GiB</source>
+            <translation>10 ГиБ</translation>
+        </message>
+        <message>
+            <source>Highlight executable files</source>
+            <translation>Подсветка исполняемых файлов</translation>
+        </message>
+        <message>
+            <source>On</source>
+            <translation>Вкл.</translation>
+        </message>
+        <message>
+            <source>Interface scale (%)</source>
+            <translation>Масштаб интерфейса (%)</translation>
+        </message>
+        <message>
+            <source>zoom text</source>
+            <translation>увеличение текст</translation>
+        </message>
+        <message>
+            <source>Reduce motion</source>
+            <translation>Уменьшить движение</translation>
+        </message>
+        <message>
+            <source>animations</source>
+            <translation>анимации</translation>
+        </message>
+        <message>
+            <source>High contrast</source>
+            <translation>Высокий контраст</translation>
+        </message>
+        <message>
+            <source>visibility</source>
+            <translation>видимость</translation>
+        </message>
+        <message>
+            <source>Mount removable drives automatically</source>
+            <translation>Автоматически подключать съёмные диски</translation>
+        </message>
+        <message>
+            <source>USB</source>
+            <translation>USB</translation>
+        </message>
+        <message>
+            <source>Telemetry</source>
+            <translation>Телеметрия</translation>
+        </message>
+        <message>
+            <source>diagnostics</source>
+            <translation>диагностика</translation>
+        </message>
+        <message>
+            <source>Folder profile</source>
+            <translation>Профиль папки</translation>
+        </message>
+        <message>
+            <source>view columns</source>
+            <translation>вид столбцы</translation>
+        </message>
+        <message>
+            <source>Photos</source>
+            <translation>Фото</translation>
+        </message>
+        <message>
+            <source>Downloads</source>
+            <translation>Загрузки</translation>
+        </message>
+        <message>
+            <source>Code</source>
+            <translation>Код</translation>
+        </message>
+        <message>
+            <source>Documents</source>
+            <translation>Документы</translation>
+        </message>
+        <message>
+            <source>Appearance of this folder</source>
+            <translation>Оформление этой папки</translation>
+        </message>
+        <message>
+            <source>cover icon color</source>
+            <translation>обложка значок цвет</translation>
+        </message>
+        <message>
+            <source>Primary color</source>
+            <translation>Основной цвет</translation>
+        </message>
+        <message>
+            <source>Secondary color</source>
+            <translation>Дополнительный цвет</translation>
+        </message>
+        <message>
+            <source>Tertiary color</source>
+            <translation>Третичный цвет</translation>
+        </message>
+        <message>
+            <source>Neutral color</source>
+            <translation>Нейтральный цвет</translation>
+        </message>
+        <message>
+            <source>Folder icon</source>
+            <translation>Значок папки</translation>
+        </message>
+        <message>
+            <source>Folder with star</source>
+            <translation>Папка со звездой</translation>
+        </message>
+        <message>
+            <source>Open folder icon</source>
+            <translation>Открытая папка</translation>
+        </message>
+        <message>
+            <source>Use selected image as cover</source>
+            <translation>Сделать выбранное изображение обложкой</translation>
+        </message>
+        <message>
+            <source>Reset folder appearance</source>
+            <translation>Сбросить оформление папки</translation>
+        </message>
+        <message>
+            <source>Sorting…</source>
+            <translation>Сортировка…</translation>
+        </message>
+        <message>
+            <source>multi-level grouping</source>
+            <translation>многоуровневая группировка</translation>
+        </message>
+        <message>
+            <source>Settings</source>
+            <translation>Настройки</translation>
+        </message>
+        <message>
+            <source>Close</source>
+            <translation>Закрыть</translation>
+        </message>
+        <message>
+            <source>Find a setting</source>
+            <translation>Найти настройку</translation>
+        </message>
+        <message>
+            <source>Changed only</source>
+            <translation>Только изменённые</translation>
+        </message>
+        <message>
+            <source>No matching settings</source>
+            <translation>Подходящих настроек нет</translation>
+        </message>
+        <message>
+            <source>This folder</source>
+            <translation>Эта папка</translation>
+        </message>
+        <message>
+            <source>All windows</source>
+            <translation>Все окна</translation>
+        </message>
+        <message>
+            <source>Open</source>
+            <translation>Открыть</translation>
+        </message>
+        <message>
+            <source>Custom</source>
+            <translation>Своё</translation>
+        </message>
+        <message>
+            <source>Reset</source>
+            <translation>Сбросить</translation>
         </message>
     </context>
 </TS>

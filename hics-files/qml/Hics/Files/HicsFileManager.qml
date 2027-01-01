@@ -139,7 +139,7 @@ ApplicationWindow {
     readonly property bool unrelatedModalOpen: trashPanel.visible || nonTrashModalOpen
     readonly property bool nonTrashModalOpen: telemetryDialog.visible || collection.visible || workspacePicker.visible || tabFinder.visible
                                               || propertyChooserLoader.showing || tarDialog.visible
-                                              || settingsTransfer.visible || keyEditor.visible || elementHelpDialog.visible
+                                              || settingsCenter.visible || settingsTransfer.visible || keyEditor.visible || elementHelpDialog.visible
                                               || desktop.visible || pickerOpen
                                               || commandPalette.visible || patternDialog.visible || namedSets.visible || visitFinder.visible
                                               || undoConflict.visible || properties.visible
@@ -1784,6 +1784,10 @@ ApplicationWindow {
                                 if (code.length)
                                     registry.dispatch(code);
                             }
+                            ApplicationCommand {
+                                objectName: "settingsMenuEntry"
+                                actionId: "settingsCenter"
+                            }
                             HicsMenu {
                                 title: qsTr("File")
                                 objectName: "applicationFileMenu"
@@ -2855,6 +2859,7 @@ ApplicationWindow {
                                 }
                             }
                             HicsMenu {
+                                id: folderArtSettings
                                 objectName: "folderArtMenu"
                                 title: qsTr("Appearance of this folder")
                                 enabled: window.activeFileView.zoomFolder.startsWith("file:///") && !folder.busy
@@ -8920,6 +8925,8 @@ ApplicationWindow {
                 "fullscreen", window.fullscreenKeys, "", () => window.toggleFullScreen()), action(
                 "crashReports", qsTr("Show crash reports"), "info", [], "", () => Qt.callLater(() => crashReportsLoader.ensure(
                                                                                                          ).open())),
+            action("settingsCenter", qsTr("Settings…"), "settings", ["Ctrl+,"], "",
+                   () => Qt.callLater(settingsCenter.open)),
             action("keyboardEdit", qsTr("Edit shortcuts"), "edit", [], "", () => Qt.callLater(()
                                                                                               => keyEditor.open(
                                                                                                      ))), action(
@@ -9761,6 +9768,37 @@ ApplicationWindow {
                 objectName: "elementHelpClose"
                 text: qsTr("Close")
             }
+        }
+    }
+    Shortcut {
+        onActivated: registry.dispatch("settingsCenter")
+        sequences: window.keysFor("settingsCenter", ["Ctrl+,"])
+        autoRepeat: false
+        enabled: !window.anyModalOpen && !activeFileView.contextMenuShowing &&
+                 !address.inputMethodComposing && !activeFileView.typeAheadComposing
+    }
+    SettingsCenter {
+        id: settingsCenter
+        canEditArt: folderArtSettings.enabled
+        host: window
+        toolbarCustom: {
+            const defaults = toolbarEditor.initial();
+            const current = toolbarEditor.current;
+            return !current.compact || !!current.presets?.length || ["small", "full"].some(key => {
+                const layout = current[key];
+                return layout.labels !== defaults[key].labels || !!layout.hidden.length ||
+                       layout.order.join() !== defaults[key].order.join() ||
+                       (layout.navigation && (layout.navigation.order.join() !== toolbarEditor.defaultNavigation.order.join() ||
+                         !!layout.navigation.hidden.length || layout.navigation.rows !== toolbarEditor.defaultNavigation.rows ||
+                         layout.navigation.percent !== toolbarEditor.defaultNavigation.percent));
+            });
+        }
+        contextCustom: contextEditor.kinds.some(key => !!contextEditor.profile?.[key]?.length)
+        onLaunch: code => {
+            if (code === "transfer")
+                settingsTransfer.open();
+            else
+                registry.dispatch(code);
         }
     }
     SettingsTransfer {

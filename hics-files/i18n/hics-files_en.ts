@@ -3063,6 +3063,10 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
             <translation>Navigation history</translation>
         </message>
         <message>
+            <source>Settings…</source>
+            <translation>Settings…</translation>
+        </message>
+        <message>
             <source>No navigation history</source>
             <translation>No navigation history</translation>
         </message>
@@ -10695,6 +10699,421 @@ Changed: %2. Errors: %3.</translation>
         <message>
             <source>Apply</source>
             <translation>Apply</translation>
+        </message>
+    </context>
+    <context>
+        <name>SettingsCenter</name>
+        <message>
+            <source>All</source>
+            <translation>All</translation>
+        </message>
+        <message>
+            <source>Controls</source>
+            <translation>Controls</translation>
+        </message>
+        <message>
+            <source>Appearance</source>
+            <translation>Appearance</translation>
+        </message>
+        <message>
+            <source>Navigation</source>
+            <translation>Navigation</translation>
+        </message>
+        <message>
+            <source>Accessibility</source>
+            <translation>Accessibility</translation>
+        </message>
+        <message>
+            <source>Current folder</source>
+            <translation>Current folder</translation>
+        </message>
+        <message>
+            <source>Privacy and devices</source>
+            <translation>Privacy and devices</translation>
+        </message>
+        <message>
+            <source>Customize toolbar</source>
+            <translation>Customize toolbar</translation>
+        </message>
+        <message>
+            <source>buttons address bar layout</source>
+            <translation>buttons address bar layout</translation>
+        </message>
+        <message>
+            <source>Customize context menus</source>
+            <translation>Customize context menus</translation>
+        </message>
+        <message>
+            <source>right click menu</source>
+            <translation>right click menu</translation>
+        </message>
+        <message>
+            <source>Edit shortcuts</source>
+            <translation>Edit shortcuts</translation>
+        </message>
+        <message>
+            <source>keyboard bindings keys</source>
+            <translation>keyboard bindings keys</translation>
+        </message>
+        <message>
+            <source>Custom actions</source>
+            <translation>Custom actions</translation>
+        </message>
+        <message>
+            <source>commands scripts</source>
+            <translation>commands scripts</translation>
+        </message>
+        <message>
+            <source>Transfer settings</source>
+            <translation>Transfer settings</translation>
+        </message>
+        <message>
+            <source>export import rollback backup</source>
+            <translation>export import rollback backup</translation>
+        </message>
+        <message>
+            <source>Open with a single click</source>
+            <translation>Open with a single click</translation>
+        </message>
+        <message>
+            <source>one click double click mouse</source>
+            <translation>one click double click mouse</translation>
+        </message>
+        <message>
+            <source>Selection checkboxes</source>
+            <translation>Selection checkboxes</translation>
+        </message>
+        <message>
+            <source>tick marks selection</source>
+            <translation>tick marks selection</translation>
+        </message>
+        <message>
+            <source>Preview on hover</source>
+            <translation>Preview on hover</translation>
+        </message>
+        <message>
+            <source>tooltip</source>
+            <translation>tooltip</translation>
+        </message>
+        <message>
+            <source>Select only the name when renaming files</source>
+            <translation>Select only the name when renaming files</translation>
+        </message>
+        <message>
+            <source>extension</source>
+            <translation>extension</translation>
+        </message>
+        <message>
+            <source>Open folders on drag (ms)</source>
+            <translation>Open folders on drag (ms)</translation>
+        </message>
+        <message>
+            <source>delay</source>
+            <translation>delay</translation>
+        </message>
+        <message>
+            <source>Autoscroll speed (px/s)</source>
+            <translation>Autoscroll speed (px/s)</translation>
+        </message>
+        <message>
+            <source>drag</source>
+            <translation>drag</translation>
+        </message>
+        <message>
+            <source>Use Qt system appearance</source>
+            <translation>Use Qt system appearance</translation>
+        </message>
+        <message>
+            <source>desktop icons</source>
+            <translation>desktop icons</translation>
+        </message>
+        <message>
+            <source>Color scheme</source>
+            <translation>Color scheme</translation>
+        </message>
+        <message>
+            <source>theme dark light</source>
+            <translation>theme dark light</translation>
+        </message>
+        <message>
+            <source>System</source>
+            <translation>System</translation>
+        </message>
+        <message>
+            <source>Light</source>
+            <translation>Light</translation>
+        </message>
+        <message>
+            <source>Dark</source>
+            <translation>Dark</translation>
+        </message>
+        <message>
+            <source>Compact rows</source>
+            <translation>Compact rows</translation>
+        </message>
+        <message>
+            <source>density</source>
+            <translation>density</translation>
+        </message>
+        <message>
+            <source>File size units</source>
+            <translation>File size units</translation>
+        </message>
+        <message>
+            <source>bytes</source>
+            <translation>bytes</translation>
+        </message>
+        <message>
+            <source>Exact bytes</source>
+            <translation>Exact bytes</translation>
+        </message>
+        <message>
+            <source>List thumbnail size</source>
+            <translation>List thumbnail size</translation>
+        </message>
+        <message>
+            <source>images</source>
+            <translation>images</translation>
+        </message>
+        <message>
+            <source>Default</source>
+            <translation>Default</translation>
+        </message>
+        <message>
+            <source>Second line under icons</source>
+            <translation>Second line under icons</translation>
+        </message>
+        <message>
+            <source>caption</source>
+            <translation>caption</translation>
+        </message>
+        <message>
+            <source>File or folder</source>
+            <translation>File or folder</translation>
+        </message>
+        <message>
+            <source>File size</source>
+            <translation>File size</translation>
+        </message>
+        <message>
+            <source>Modified</source>
+            <translation>Modified</translation>
+        </message>
+        <message>
+            <source>File type</source>
+            <translation>File type</translation>
+        </message>
+        <message>
+            <source>Image dimensions</source>
+            <translation>Image dimensions</translation>
+        </message>
+        <message>
+            <source>No second line</source>
+            <translation>No second line</translation>
+        </message>
+        <message>
+            <source>Highlight old documents</source>
+            <translation>Highlight old documents</translation>
+        </message>
+        <message>
+            <source>row rules</source>
+            <translation>row rules</translation>
+        </message>
+        <message>
+            <source>Off</source>
+            <translation>Off</translation>
+        </message>
+        <message>
+            <source>30 days</source>
+            <translation>30 days</translation>
+        </message>
+        <message>
+            <source>90 days</source>
+            <translation>90 days</translation>
+        </message>
+        <message>
+            <source>365 days</source>
+            <translation>365 days</translation>
+        </message>
+        <message>
+            <source>Highlight large files</source>
+            <translation>Highlight large files</translation>
+        </message>
+        <message>
+            <source>100 MiB</source>
+            <translation>100 MiB</translation>
+        </message>
+        <message>
+            <source>1 GiB</source>
+            <translation>1 GiB</translation>
+        </message>
+        <message>
+            <source>10 GiB</source>
+            <translation>10 GiB</translation>
+        </message>
+        <message>
+            <source>Highlight executable files</source>
+            <translation>Highlight executable files</translation>
+        </message>
+        <message>
+            <source>On</source>
+            <translation>On</translation>
+        </message>
+        <message>
+            <source>Interface scale (%)</source>
+            <translation>Interface scale (%)</translation>
+        </message>
+        <message>
+            <source>zoom text</source>
+            <translation>zoom text</translation>
+        </message>
+        <message>
+            <source>Reduce motion</source>
+            <translation>Reduce motion</translation>
+        </message>
+        <message>
+            <source>animations</source>
+            <translation>animations</translation>
+        </message>
+        <message>
+            <source>High contrast</source>
+            <translation>High contrast</translation>
+        </message>
+        <message>
+            <source>visibility</source>
+            <translation>visibility</translation>
+        </message>
+        <message>
+            <source>Mount removable drives automatically</source>
+            <translation>Mount removable drives automatically</translation>
+        </message>
+        <message>
+            <source>USB</source>
+            <translation>USB</translation>
+        </message>
+        <message>
+            <source>Telemetry</source>
+            <translation>Telemetry</translation>
+        </message>
+        <message>
+            <source>diagnostics</source>
+            <translation>diagnostics</translation>
+        </message>
+        <message>
+            <source>Folder profile</source>
+            <translation>Folder profile</translation>
+        </message>
+        <message>
+            <source>view columns</source>
+            <translation>view columns</translation>
+        </message>
+        <message>
+            <source>Photos</source>
+            <translation>Photos</translation>
+        </message>
+        <message>
+            <source>Downloads</source>
+            <translation>Downloads</translation>
+        </message>
+        <message>
+            <source>Code</source>
+            <translation>Code</translation>
+        </message>
+        <message>
+            <source>Documents</source>
+            <translation>Documents</translation>
+        </message>
+        <message>
+            <source>Appearance of this folder</source>
+            <translation>Appearance of this folder</translation>
+        </message>
+        <message>
+            <source>cover icon color</source>
+            <translation>cover icon color</translation>
+        </message>
+        <message>
+            <source>Primary color</source>
+            <translation>Primary color</translation>
+        </message>
+        <message>
+            <source>Secondary color</source>
+            <translation>Secondary color</translation>
+        </message>
+        <message>
+            <source>Tertiary color</source>
+            <translation>Tertiary color</translation>
+        </message>
+        <message>
+            <source>Neutral color</source>
+            <translation>Neutral color</translation>
+        </message>
+        <message>
+            <source>Folder icon</source>
+            <translation>Folder icon</translation>
+        </message>
+        <message>
+            <source>Folder with star</source>
+            <translation>Folder with star</translation>
+        </message>
+        <message>
+            <source>Open folder icon</source>
+            <translation>Open folder icon</translation>
+        </message>
+        <message>
+            <source>Use selected image as cover</source>
+            <translation>Use selected image as cover</translation>
+        </message>
+        <message>
+            <source>Reset folder appearance</source>
+            <translation>Reset folder appearance</translation>
+        </message>
+        <message>
+            <source>Sorting…</source>
+            <translation>Sorting…</translation>
+        </message>
+        <message>
+            <source>multi-level grouping</source>
+            <translation>multi-level grouping</translation>
+        </message>
+        <message>
+            <source>Settings</source>
+            <translation>Settings</translation>
+        </message>
+        <message>
+            <source>Close</source>
+            <translation>Close</translation>
+        </message>
+        <message>
+            <source>Find a setting</source>
+            <translation>Find a setting</translation>
+        </message>
+        <message>
+            <source>Changed only</source>
+            <translation>Changed only</translation>
+        </message>
+        <message>
+            <source>No matching settings</source>
+            <translation>No matching settings</translation>
+        </message>
+        <message>
+            <source>This folder</source>
+            <translation>This folder</translation>
+        </message>
+        <message>
+            <source>All windows</source>
+            <translation>All windows</translation>
+        </message>
+        <message>
+            <source>Open</source>
+            <translation>Open</translation>
+        </message>
+        <message>
+            <source>Custom</source>
+            <translation>Custom</translation>
+        </message>
+        <message>
+            <source>Reset</source>
+            <translation>Reset</translation>
         </message>
     </context>
 </TS>

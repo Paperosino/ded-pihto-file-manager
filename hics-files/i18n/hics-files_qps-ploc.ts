@@ -3088,6 +3088,10 @@ Méŕĝé ĉómƀíńéš áĺĺ ƒóĺđéŕ ṕáíŕš áńđ áđđš óńĺ
             <translation>Ĥíĉš Fíĺéš: Ńáṽíĝáţíóń ĥíšţóŕý······</translation>
         </message>
         <message>
+            <source>Settings…</source>
+            <translation>Ĥíĉš Fíĺéš: Šéţţíńĝš…···</translation>
+        </message>
+        <message>
             <source>No navigation history</source>
             <translation>Ĥíĉš Fíĺéš: Ńó ńáṽíĝáţíóń ĥíšţóŕý·······</translation>
         </message>
@@ -10742,6 +10746,421 @@ Changed: %2. Errors: %3.</source>
         <message>
             <source>Apply</source>
             <translation>Ĥíĉš Fíĺéš: Áṕṕĺý·</translation>
+        </message>
+    </context>
+    <context>
+        <name>SettingsCenter</name>
+        <message>
+            <source>All</source>
+            <translation>Ĥíĉš Fíĺéš: Áĺĺ·</translation>
+        </message>
+        <message>
+            <source>Controls</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóńţŕóĺš··</translation>
+        </message>
+        <message>
+            <source>Appearance</source>
+            <translation>Ĥíĉš Fíĺéš: Áṕṕéáŕáńĉé···</translation>
+        </message>
+        <message>
+            <source>Navigation</source>
+            <translation>Ĥíĉš Fíĺéš: Ńáṽíĝáţíóń···</translation>
+        </message>
+        <message>
+            <source>Accessibility</source>
+            <translation>Ĥíĉš Fíĺéš: Áĉĉéššíƀíĺíţý····</translation>
+        </message>
+        <message>
+            <source>Current folder</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉúŕŕéńţ ƒóĺđéŕ····</translation>
+        </message>
+        <message>
+            <source>Privacy and devices</source>
+            <translation>Ĥíĉš Fíĺéš: Ṕŕíṽáĉý áńđ đéṽíĉéš······</translation>
+        </message>
+        <message>
+            <source>Customize toolbar</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉúšţómížé ţóóĺƀáŕ·····</translation>
+        </message>
+        <message>
+            <source>buttons address bar layout</source>
+            <translation>Ĥíĉš Fíĺéš: ƀúţţóńš áđđŕéšš ƀáŕ ĺáýóúţ·········</translation>
+        </message>
+        <message>
+            <source>Customize context menus</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉúšţómížé ĉóńţéẋţ méńúš········</translation>
+        </message>
+        <message>
+            <source>right click menu</source>
+            <translation>Ĥíĉš Fíĺéš: ŕíĝĥţ ĉĺíĉķ méńú·····</translation>
+        </message>
+        <message>
+            <source>Edit shortcuts</source>
+            <translation>Ĥíĉš Fíĺéš: Éđíţ šĥóŕţĉúţš····</translation>
+        </message>
+        <message>
+            <source>keyboard bindings keys</source>
+            <translation>Ĥíĉš Fíĺéš: ķéýƀóáŕđ ƀíńđíńĝš ķéýš·······</translation>
+        </message>
+        <message>
+            <source>Custom actions</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉúšţóm áĉţíóńš····</translation>
+        </message>
+        <message>
+            <source>commands scripts</source>
+            <translation>Ĥíĉš Fíĺéš: ĉómmáńđš šĉŕíṕţš·····</translation>
+        </message>
+        <message>
+            <source>Transfer settings</source>
+            <translation>Ĥíĉš Fíĺéš: Ţŕáńšƒéŕ šéţţíńĝš·····</translation>
+        </message>
+        <message>
+            <source>export import rollback backup</source>
+            <translation>Ĥíĉš Fíĺéš: éẋṕóŕţ ímṕóŕţ ŕóĺĺƀáĉķ ƀáĉķúṕ··········</translation>
+        </message>
+        <message>
+            <source>Open with a single click</source>
+            <translation>Ĥíĉš Fíĺéš: Óṕéń ŵíţĥ á šíńĝĺé ĉĺíĉķ········</translation>
+        </message>
+        <message>
+            <source>one click double click mouse</source>
+            <translation>Ĥíĉš Fíĺéš: óńé ĉĺíĉķ đóúƀĺé ĉĺíĉķ móúšé·········</translation>
+        </message>
+        <message>
+            <source>Selection checkboxes</source>
+            <translation>Ĥíĉš Fíĺéš: Šéĺéĉţíóń ĉĥéĉķƀóẋéš·······</translation>
+        </message>
+        <message>
+            <source>tick marks selection</source>
+            <translation>Ĥíĉš Fíĺéš: ţíĉķ máŕķš šéĺéĉţíóń·······</translation>
+        </message>
+        <message>
+            <source>Preview on hover</source>
+            <translation>Ĥíĉš Fíĺéš: Ṕŕéṽíéŵ óń ĥóṽéŕ·····</translation>
+        </message>
+        <message>
+            <source>tooltip</source>
+            <translation>Ĥíĉš Fíĺéš: ţóóĺţíṕ··</translation>
+        </message>
+        <message>
+            <source>Select only the name when renaming files</source>
+            <translation>Ĥíĉš Fíĺéš: Šéĺéĉţ óńĺý ţĥé ńámé ŵĥéń ŕéńámíńĝ ƒíĺéš··············</translation>
+        </message>
+        <message>
+            <source>extension</source>
+            <translation>Ĥíĉš Fíĺéš: éẋţéńšíóń···</translation>
+        </message>
+        <message>
+            <source>Open folders on drag (ms)</source>
+            <translation>Ĥíĉš Fíĺéš: Óṕéń ƒóĺđéŕš óń đŕáĝ (mš)········</translation>
+        </message>
+        <message>
+            <source>delay</source>
+            <translation>Ĥíĉš Fíĺéš: đéĺáý·</translation>
+        </message>
+        <message>
+            <source>Autoscroll speed (px/s)</source>
+            <translation>Ĥíĉš Fíĺéš: Áúţóšĉŕóĺĺ šṕééđ (ṕẋ/š)········</translation>
+        </message>
+        <message>
+            <source>drag</source>
+            <translation>Ĥíĉš Fíĺéš: đŕáĝ·</translation>
+        </message>
+        <message>
+            <source>Use Qt system appearance</source>
+            <translation>Ĥíĉš Fíĺéš: Úšé Qţ šýšţém áṕṕéáŕáńĉé········</translation>
+        </message>
+        <message>
+            <source>desktop icons</source>
+            <translation>Ĥíĉš Fíĺéš: đéšķţóṕ íĉóńš····</translation>
+        </message>
+        <message>
+            <source>Color scheme</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóĺóŕ šĉĥémé····</translation>
+        </message>
+        <message>
+            <source>theme dark light</source>
+            <translation>Ĥíĉš Fíĺéš: ţĥémé đáŕķ ĺíĝĥţ·····</translation>
+        </message>
+        <message>
+            <source>System</source>
+            <translation>Ĥíĉš Fíĺéš: Šýšţém··</translation>
+        </message>
+        <message>
+            <source>Light</source>
+            <translation>Ĥíĉš Fíĺéš: Ĺíĝĥţ·</translation>
+        </message>
+        <message>
+            <source>Dark</source>
+            <translation>Ĥíĉš Fíĺéš: Đáŕķ·</translation>
+        </message>
+        <message>
+            <source>Compact rows</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉómṕáĉţ ŕóŵš····</translation>
+        </message>
+        <message>
+            <source>density</source>
+            <translation>Ĥíĉš Fíĺéš: đéńšíţý··</translation>
+        </message>
+        <message>
+            <source>File size units</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒíĺé šížé úńíţš·····</translation>
+        </message>
+        <message>
+            <source>bytes</source>
+            <translation>Ĥíĉš Fíĺéš: ƀýţéš·</translation>
+        </message>
+        <message>
+            <source>Exact bytes</source>
+            <translation>Ĥíĉš Fíĺéš: Éẋáĉţ ƀýţéš···</translation>
+        </message>
+        <message>
+            <source>List thumbnail size</source>
+            <translation>Ĥíĉš Fíĺéš: Ĺíšţ ţĥúmƀńáíĺ šížé······</translation>
+        </message>
+        <message>
+            <source>images</source>
+            <translation>Ĥíĉš Fíĺéš: ímáĝéš··</translation>
+        </message>
+        <message>
+            <source>Default</source>
+            <translation>Ĥíĉš Fíĺéš: Đéƒáúĺţ··</translation>
+        </message>
+        <message>
+            <source>Second line under icons</source>
+            <translation>Ĥíĉš Fíĺéš: Šéĉóńđ ĺíńé úńđéŕ íĉóńš········</translation>
+        </message>
+        <message>
+            <source>caption</source>
+            <translation>Ĥíĉš Fíĺéš: ĉáṕţíóń··</translation>
+        </message>
+        <message>
+            <source>File or folder</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒíĺé óŕ ƒóĺđéŕ····</translation>
+        </message>
+        <message>
+            <source>File size</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒíĺé šížé···</translation>
+        </message>
+        <message>
+            <source>Modified</source>
+            <translation>Ĥíĉš Fíĺéš: Móđíƒíéđ··</translation>
+        </message>
+        <message>
+            <source>File type</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒíĺé ţýṕé···</translation>
+        </message>
+        <message>
+            <source>Image dimensions</source>
+            <translation>Ĥíĉš Fíĺéš: Ímáĝé đíméńšíóńš·····</translation>
+        </message>
+        <message>
+            <source>No second line</source>
+            <translation>Ĥíĉš Fíĺéš: Ńó šéĉóńđ ĺíńé····</translation>
+        </message>
+        <message>
+            <source>Highlight old documents</source>
+            <translation>Ĥíĉš Fíĺéš: Ĥíĝĥĺíĝĥţ óĺđ đóĉúméńţš········</translation>
+        </message>
+        <message>
+            <source>row rules</source>
+            <translation>Ĥíĉš Fíĺéš: ŕóŵ ŕúĺéš···</translation>
+        </message>
+        <message>
+            <source>Off</source>
+            <translation>Ĥíĉš Fíĺéš: Óƒƒ·</translation>
+        </message>
+        <message>
+            <source>30 days</source>
+            <translation>Ĥíĉš Fíĺéš: 30 đáýš··</translation>
+        </message>
+        <message>
+            <source>90 days</source>
+            <translation>Ĥíĉš Fíĺéš: 90 đáýš··</translation>
+        </message>
+        <message>
+            <source>365 days</source>
+            <translation>Ĥíĉš Fíĺéš: 365 đáýš··</translation>
+        </message>
+        <message>
+            <source>Highlight large files</source>
+            <translation>Ĥíĉš Fíĺéš: Ĥíĝĥĺíĝĥţ ĺáŕĝé ƒíĺéš·······</translation>
+        </message>
+        <message>
+            <source>100 MiB</source>
+            <translation>Ĥíĉš Fíĺéš: 100 MíƁ··</translation>
+        </message>
+        <message>
+            <source>1 GiB</source>
+            <translation>Ĥíĉš Fíĺéš: 1 ĜíƁ·</translation>
+        </message>
+        <message>
+            <source>10 GiB</source>
+            <translation>Ĥíĉš Fíĺéš: 10 ĜíƁ··</translation>
+        </message>
+        <message>
+            <source>Highlight executable files</source>
+            <translation>Ĥíĉš Fíĺéš: Ĥíĝĥĺíĝĥţ éẋéĉúţáƀĺé ƒíĺéš·········</translation>
+        </message>
+        <message>
+            <source>On</source>
+            <translation>Ĥíĉš Fíĺéš: Óń</translation>
+        </message>
+        <message>
+            <source>Interface scale (%)</source>
+            <translation>Ĥíĉš Fíĺéš: Íńţéŕƒáĉé šĉáĺé (%)······</translation>
+        </message>
+        <message>
+            <source>zoom text</source>
+            <translation>Ĥíĉš Fíĺéš: žóóm ţéẋţ···</translation>
+        </message>
+        <message>
+            <source>Reduce motion</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéđúĉé móţíóń····</translation>
+        </message>
+        <message>
+            <source>animations</source>
+            <translation>Ĥíĉš Fíĺéš: áńímáţíóńš···</translation>
+        </message>
+        <message>
+            <source>High contrast</source>
+            <translation>Ĥíĉš Fíĺéš: Ĥíĝĥ ĉóńţŕášţ····</translation>
+        </message>
+        <message>
+            <source>visibility</source>
+            <translation>Ĥíĉš Fíĺéš: ṽíšíƀíĺíţý···</translation>
+        </message>
+        <message>
+            <source>Mount removable drives automatically</source>
+            <translation>Ĥíĉš Fíĺéš: Móúńţ ŕémóṽáƀĺé đŕíṽéš áúţómáţíĉáĺĺý············</translation>
+        </message>
+        <message>
+            <source>USB</source>
+            <translation>Ĥíĉš Fíĺéš: ÚŠƁ·</translation>
+        </message>
+        <message>
+            <source>Telemetry</source>
+            <translation>Ĥíĉš Fíĺéš: Ţéĺéméţŕý···</translation>
+        </message>
+        <message>
+            <source>diagnostics</source>
+            <translation>Ĥíĉš Fíĺéš: đíáĝńóšţíĉš···</translation>
+        </message>
+        <message>
+            <source>Folder profile</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒóĺđéŕ ṕŕóƒíĺé····</translation>
+        </message>
+        <message>
+            <source>view columns</source>
+            <translation>Ĥíĉš Fíĺéš: ṽíéŵ ĉóĺúmńš····</translation>
+        </message>
+        <message>
+            <source>Photos</source>
+            <translation>Ĥíĉš Fíĺéš: Ṕĥóţóš··</translation>
+        </message>
+        <message>
+            <source>Downloads</source>
+            <translation>Ĥíĉš Fíĺéš: Đóŵńĺóáđš···</translation>
+        </message>
+        <message>
+            <source>Code</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóđé·</translation>
+        </message>
+        <message>
+            <source>Documents</source>
+            <translation>Ĥíĉš Fíĺéš: Đóĉúméńţš···</translation>
+        </message>
+        <message>
+            <source>Appearance of this folder</source>
+            <translation>Ĥíĉš Fíĺéš: Áṕṕéáŕáńĉé óƒ ţĥíš ƒóĺđéŕ········</translation>
+        </message>
+        <message>
+            <source>cover icon color</source>
+            <translation>Ĥíĉš Fíĺéš: ĉóṽéŕ íĉóń ĉóĺóŕ·····</translation>
+        </message>
+        <message>
+            <source>Primary color</source>
+            <translation>Ĥíĉš Fíĺéš: Ṕŕímáŕý ĉóĺóŕ····</translation>
+        </message>
+        <message>
+            <source>Secondary color</source>
+            <translation>Ĥíĉš Fíĺéš: Šéĉóńđáŕý ĉóĺóŕ·····</translation>
+        </message>
+        <message>
+            <source>Tertiary color</source>
+            <translation>Ĥíĉš Fíĺéš: Ţéŕţíáŕý ĉóĺóŕ····</translation>
+        </message>
+        <message>
+            <source>Neutral color</source>
+            <translation>Ĥíĉš Fíĺéš: Ńéúţŕáĺ ĉóĺóŕ····</translation>
+        </message>
+        <message>
+            <source>Folder icon</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒóĺđéŕ íĉóń···</translation>
+        </message>
+        <message>
+            <source>Folder with star</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒóĺđéŕ ŵíţĥ šţáŕ·····</translation>
+        </message>
+        <message>
+            <source>Open folder icon</source>
+            <translation>Ĥíĉš Fíĺéš: Óṕéń ƒóĺđéŕ íĉóń·····</translation>
+        </message>
+        <message>
+            <source>Use selected image as cover</source>
+            <translation>Ĥíĉš Fíĺéš: Úšé šéĺéĉţéđ ímáĝé áš ĉóṽéŕ·········</translation>
+        </message>
+        <message>
+            <source>Reset folder appearance</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéšéţ ƒóĺđéŕ áṕṕéáŕáńĉé········</translation>
+        </message>
+        <message>
+            <source>Sorting…</source>
+            <translation>Ĥíĉš Fíĺéš: Šóŕţíńĝ…··</translation>
+        </message>
+        <message>
+            <source>multi-level grouping</source>
+            <translation>Ĥíĉš Fíĺéš: múĺţí-ĺéṽéĺ ĝŕóúṕíńĝ·······</translation>
+        </message>
+        <message>
+            <source>Settings</source>
+            <translation>Ĥíĉš Fíĺéš: Šéţţíńĝš··</translation>
+        </message>
+        <message>
+            <source>Close</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĺóšé·</translation>
+        </message>
+        <message>
+            <source>Find a setting</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒíńđ á šéţţíńĝ····</translation>
+        </message>
+        <message>
+            <source>Changed only</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĥáńĝéđ óńĺý····</translation>
+        </message>
+        <message>
+            <source>No matching settings</source>
+            <translation>Ĥíĉš Fíĺéš: Ńó máţĉĥíńĝ šéţţíńĝš·······</translation>
+        </message>
+        <message>
+            <source>This folder</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥíš ƒóĺđéŕ···</translation>
+        </message>
+        <message>
+            <source>All windows</source>
+            <translation>Ĥíĉš Fíĺéš: Áĺĺ ŵíńđóŵš···</translation>
+        </message>
+        <message>
+            <source>Open</source>
+            <translation>Ĥíĉš Fíĺéš: Óṕéń·</translation>
+        </message>
+        <message>
+            <source>Custom</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉúšţóm··</translation>
+        </message>
+        <message>
+            <source>Reset</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéšéţ·</translation>
         </message>
     </context>
 </TS>
