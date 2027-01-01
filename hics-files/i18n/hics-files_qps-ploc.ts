@@ -10094,6 +10094,26 @@ Changed: %2. Errors: %3.</source>
     <context>
         <name>ToolbarEditor</name>
         <message>
+            <source>Saved layouts</source>
+            <translation>Ĥíĉš Fíĺéš: Šáṽéđ ĺáýóúţš····</translation>
+        </message>
+        <message>
+            <source>Layout name</source>
+            <translation>Ĥíĉš Fíĺéš: Ĺáýóúţ ńámé···</translation>
+        </message>
+        <message>
+            <source>Save layout</source>
+            <translation>Ĥíĉš Fíĺéš: Šáṽé ĺáýóúţ···</translation>
+        </message>
+        <message>
+            <source>Use layout</source>
+            <translation>Ĥíĉš Fíĺéš: Úšé ĺáýóúţ···</translation>
+        </message>
+        <message>
+            <source>Each layout includes both toolbar variants. Apply to keep changes.</source>
+            <translation>Ĥíĉš Fíĺéš: Éáĉĥ ĺáýóúţ íńĉĺúđéš ƀóţĥ ţóóĺƀáŕ ṽáŕíáńţš. Áṕṕĺý ţó ķééṕ ĉĥáńĝéš.·······················</translation>
+        </message>
+        <message>
             <source>Address bar</source>
             <translation>Ĥíĉš Fíĺéš: Áđđŕéšš ƀáŕ···</translation>
         </message>

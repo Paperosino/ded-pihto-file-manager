@@ -10094,6 +10094,26 @@ Changed: %2. Errors: %3.</source>
     <context>
         <name>ToolbarEditor</name>
         <message>
+            <source>Saved layouts</source>
+            <translation>Мои панели</translation>
+        </message>
+        <message>
+            <source>Layout name</source>
+            <translation>Название профиля</translation>
+        </message>
+        <message>
+            <source>Save layout</source>
+            <translation>Сохранить</translation>
+        </message>
+        <message>
+            <source>Use layout</source>
+            <translation>Выбрать</translation>
+        </message>
+        <message>
+            <source>Each layout includes both toolbar variants. Apply to keep changes.</source>
+            <translation>В профиль входят компактный и полный варианты панели. Чтобы сохранить изменения, нажмите «Применить».</translation>
+        </message>
+        <message>
             <source>Address bar</source>
             <translation>Адресная строка</translation>
         </message>

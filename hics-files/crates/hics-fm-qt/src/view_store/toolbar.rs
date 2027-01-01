@@ -8,6 +8,17 @@ use std::collections::BTreeSet;
 #[serde(deny_unknown_fields)]
 struct Profile {
     version: u8,
+    #[serde(default)]
+    presets: Vec<Preset>,
+    compact: bool,
+    small: Layout,
+    full: Layout,
+}
+
+#[derive(Deserialize, serde::Serialize)]
+#[serde(deny_unknown_fields)]
+struct Preset {
+    name: String,
     compact: bool,
     small: Layout,
     full: Layout,
@@ -83,8 +94,23 @@ impl Layout {
 }
 
 pub(super) fn valid(value: &Value) -> bool {
-    serde_json::from_value::<Profile>(value.clone())
-        .is_ok_and(|p| p.version == 1 && p.small.valid() && p.full.valid())
+    serde_json::from_value::<Profile>(value.clone()).is_ok_and(|p| {
+        let mut names = BTreeSet::new();
+        p.version == 1
+            && p.small.valid()
+            && p.full.valid()
+            && p.presets.len() <= 16
+            && p.presets.iter().all(|preset| {
+                let name = &preset.name;
+                !name.is_empty()
+                    && name.trim() == name
+                    && name.chars().count() <= 48
+                    && !name.chars().any(char::is_control)
+                    && names.insert(name)
+                    && preset.small.valid()
+                    && preset.full.valid()
+            })
+    })
 }
 
 pub(crate) fn load() -> String {

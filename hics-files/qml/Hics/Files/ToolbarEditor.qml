@@ -3,6 +3,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import Hics.Files 1.0
+import Hics.Native
 
 Dialog {
     id: editor
@@ -34,6 +35,23 @@ Dialog {
     property var profile: null
     property var draft: null
     property bool catalog: false
+    property bool managing: false
+    readonly property var presets: draft?.presets || []
+    function savePreset(): void {
+        const name = presetName.text.trim()
+        if (!name || presets.length >= 16 || presets.some(p => p.name === name)) return
+        const saved = {name, compact:draft.compact, small:draft.small, full:draft.full}
+        draft = Object.assign({}, draft, {presets:presets.concat(saved)})
+        presetName.clear()
+    }
+    function loadPreset(saved: var): void {
+        draft = Object.assign({}, draft, {compact:saved.compact, small:saved.small, full:saved.full})
+        managing = false
+        catalog = false
+        editingNavigation = false
+        list.currentIndex = 0
+        list.positionViewAtBeginning()
+    }
     property bool failed: false
     readonly property var current: profile || initial()
     readonly property var layout: current.compact ? current.small : current.full
@@ -57,6 +75,8 @@ Dialog {
                 full:{labels:true, order:defaults.slice(), hidden:[]}}
     }
     function showEditor(): void {
+        managing = false
+        presetName.clear()
         editingNavigation = false
         draft = JSON.parse(JSON.stringify(current))
         failed = false
@@ -162,14 +182,108 @@ Dialog {
     }
     contentItem: ColumnLayout {
         spacing: Theme.spaceS
-        Label {
-            Layout.fillWidth: true
-            text: qsTr("Customize toolbar")
-            color: Theme.onSurface
-            font.pixelSize: Theme.iconStandard
-            wrapMode: Text.Wrap
+        RowLayout {
+            Label {
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                text: editor.managing ? qsTr("Saved layouts") : qsTr("Customize toolbar")
+                color: Theme.onSurface
+                font.pixelSize: Theme.iconStandard
+                wrapMode: Text.Wrap
+            }
+            ToolbarButton {
+                objectName: "toolbarPresets"
+                text: editor.managing ? qsTr("Back") : qsTr("Saved layouts")
+                symbol: editor.managing ? "arrow_back" : "bookmarks"
+                compact: editor.width < Theme.scaled(560)
+                onClicked: {
+                    editor.managing = !editor.managing
+                    if (editor.managing) presetName.forceActiveFocus()
+                    else list.forceActiveFocus()
+                }
+            }
         }
         RowLayout {
+            visible: editor.managing
+            TextField {
+                objectName: "toolbarPresetName"
+                placeholderText: qsTr("Layout name")
+                id: presetName
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                maximumLength: 48
+                Accessible.name: placeholderText
+                color: Theme.onSurface
+                placeholderTextColor: Theme.onSurfaceVariant
+                leftPadding: Theme.padM
+                rightPadding: Theme.padM
+                background: Rectangle {
+                    implicitHeight: Theme.rowHeights[3]
+                    radius: Theme.radiusMedium
+                    color: Theme.surfaceContainerLow
+                    border.width: presetName.activeFocus ? Theme.focusStrokeWidth : 1
+                    border.color: presetName.activeFocus ? Theme.focusRingColor : Theme.outline
+                }
+                ContextMenu.menu: TextPasteMenu { editor: presetName; policy: pastePolicy }
+                FilenamePastePolicy { id: pastePolicy; target: presetName; plainText: true }
+            }
+            ToolbarButton {
+                objectName: "toolbarPresetSave"
+                text: qsTr("Save layout")
+                symbol: "save"
+                enabled: presetName.text.trim().length > 0 && editor.presets.length < 16
+                    && !editor.presets.some(p => p.name === presetName.text.trim())
+                onClicked: editor.savePreset()
+            }
+        }
+        TextPasteStatus { policy: pastePolicy }
+        Label {
+            visible: editor.managing
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            color: Theme.onSurfaceVariant
+            text: qsTr("Each layout includes both toolbar variants. Apply to keep changes.")
+        }
+        ListView {
+            visible: editor.managing
+            Layout.fillHeight: true
+            Layout.fillWidth: true
+            Layout.minimumHeight: 0
+            clip: true
+            model: editor.presets
+            ScrollBar.vertical: ScrollBar {}
+            delegate: RowLayout {
+                id: preset
+                required property var modelData
+                required property int index
+                width: ListView.view.width - Theme.spaceL
+                Label {
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    text: preset.modelData.name
+                    textFormat: Text.PlainText
+                    color: Theme.onSurface
+                    elide: Text.ElideRight
+                }
+                ToolbarButton {
+                    objectName: "toolbarLoad-" + preset.index
+                    text: qsTr("Use layout")
+                    Accessible.name: text + " " + preset.modelData.name
+                    onClicked: editor.loadPreset(preset.modelData)
+                }
+                ToolbarButton {
+                    objectName: "toolbarRemove-" + preset.index
+                    text: qsTr("Remove")
+                    symbol: "delete"
+                    compact: true
+                    Accessible.name: text + " " + preset.modelData.name
+                    onClicked: editor.draft = Object.assign({}, editor.draft,
+                        {presets:editor.presets.filter(p => p.name !== preset.modelData.name)})
+                }
+            }
+        }
+        RowLayout {
+            visible: !editor.managing
             ToolbarButton {
                 onClicked: editor.selectCompact(true)
                 objectName: "toolbarCompact"
@@ -207,6 +321,7 @@ Dialog {
             }
         }
         RowLayout {
+            visible: !editor.managing
             ToolbarButton {
                 visible: editor.editingNavigation
                 objectName: "toolbarRowsMode"
@@ -261,6 +376,7 @@ Dialog {
         }
         ListView {
             id: list
+            visible: !editor.managing
             objectName: "toolbarRows"
             Layout.fillWidth: true
             Layout.fillHeight: true
@@ -357,8 +473,9 @@ Dialog {
             ToolbarButton {
                 onClicked: {
                     editor.catalog = false
-                    editor.draft = editor.initial()
+                    editor.draft = Object.assign(editor.initial(), {presets:editor.presets})
                 }
+                visible: !editor.managing
                 objectName: "toolbarReset"
                 text: qsTr("Reset both layouts")
                 symbol: "restart_alt"

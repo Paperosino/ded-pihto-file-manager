@@ -86,6 +86,56 @@ if (qgetenv("FOOTER_MODE").startsWith("toolbar-")) {
                 select->x() - view->x() - view->width() > 50,
             "real ordered buttons and flexible space");
   };
+  if (qgetenv("FOOTER_MODE").startsWith("toolbar-preset")) {
+    const bool restart = qgetenv("FOOTER_MODE") == "toolbar-preset-restart";
+    auto presetButton = [&](const QString &key) {
+      auto walk = [&](auto &&self, QQuickItem *node) -> QQuickItem * {
+        if (node->isVisible() && node->objectName() == key) return node;
+        for (auto *child : node->childItems())
+          if (auto *result = self(self, child)) return result;
+        return nullptr;
+      };
+      auto *button = walk(walk, w->contentItem());
+      require(button, qPrintable(key));
+      return button;
+    };
+    open();
+    if (!restart) {
+      click(find("toolbarToggle-#edit"));
+      click(item("toolbarNavigation"));
+      click(find("toolbarToggle-placesButton"));
+      click(item("toolbarPresets"));
+      auto *field = item("toolbarPresetName");
+      auto *save = item("toolbarPresetSave");
+      require(!save->isEnabled(), "empty name");
+      field->setProperty("text", QString("  Работа  "));
+      frame();
+      click(save);
+      field->setProperty("text", QString("Работа"));
+      frame();
+      require(!save->isEnabled(), "duplicate name");
+      require(w->grabWindow().save("/work/presets.png"), "profiles frame");
+      click(item("toolbarPresets"));
+      click(item("toolbarReset"));
+      apply();
+      require(copy->isVisible() && item("placesButton")->isVisible(), "default restored");
+      require(saved()["presets"].toArray().size() == 1, "saved snapshot");
+    } else {
+      click(item("toolbarPresets"));
+      click(presetButton("toolbarLoad-0"));
+      apply();
+      require(!copy->isVisible() && !item("placesButton")->isVisible(), "load both panels");
+      open();
+      click(item("toolbarPresets"));
+      click(presetButton("toolbarRemove-0"));
+      apply();
+      require(saved()["presets"].toArray().isEmpty() && !item("placesButton")->isVisible(),
+              "remove without resetting active layout");
+    }
+    fprintf(stderr, "PASS footer named layouts restart=%d\n", restart);
+    qApp->quit();
+    return;
+  }
   if (qgetenv("FOOTER_MODE").startsWith("toolbar-nav")) {
     w->resize(1920, 900);
     frame();

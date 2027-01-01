@@ -10047,6 +10047,26 @@ Changed: %2. Errors: %3.</translation>
     <context>
         <name>ToolbarEditor</name>
         <message>
+            <source>Saved layouts</source>
+            <translation>Saved layouts</translation>
+        </message>
+        <message>
+            <source>Layout name</source>
+            <translation>Layout name</translation>
+        </message>
+        <message>
+            <source>Save layout</source>
+            <translation>Save layout</translation>
+        </message>
+        <message>
+            <source>Use layout</source>
+            <translation>Use layout</translation>
+        </message>
+        <message>
+            <source>Each layout includes both toolbar variants. Apply to keep changes.</source>
+            <translation>Each layout includes both toolbar variants. Apply to keep changes.</translation>
+        </message>
+        <message>
             <source>Address bar</source>
             <translation>Address bar</translation>
         </message>

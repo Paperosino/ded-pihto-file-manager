@@ -87,11 +87,12 @@ g++ -shared -fPIC -o "$base/probe.so" "$probe" $(pkg-config --cflags --libs Qt6Q
 modes=("$3")
 if [[ $3 == builder-edit ]]; then modes+=(builder-restart); fi
 if [[ $3 == context-edit ]]; then modes+=(context-restart); fi
+if [[ $3 == toolbar-preset ]]; then modes+=(toolbar-preset-restart); fi
 if [[ $3 == toolbar-nav ]]; then modes+=(toolbar-nav-restart); fi
 if [[ $3 == toolbar-edit ]]; then modes+=(toolbar-restart); fi
 for mode in "${modes[@]}"; do
 log="$base/preview.log"
-if [[ $mode == toolbar-nav-restart || $mode == toolbar-restart || $mode == context-restart || $mode == builder-restart ]]; then log="$base/restart.log"; fi
+if [[ $mode == toolbar-preset-restart || $mode == toolbar-nav-restart || $mode == toolbar-restart || $mode == context-restart || $mode == builder-restart ]]; then log="$base/restart.log"; fi
 timeout 90 bwrap 9>&- --die-with-parent --unshare-all --new-session --ro-bind /usr /usr --ro-bind-try /var/cache/fontconfig /var/cache/fontconfig \
     --symlink usr/lib /lib --symlink usr/lib /lib64 --ro-bind /etc /etc --proc /proc --dev /dev \
     --ro-bind "$app" /app --ro-bind "$(dirname "$app")/hics-fm-preview" /hics-fm-preview \
