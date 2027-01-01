@@ -14,7 +14,7 @@ QT = ROOT / "crates/hics-fm-qt"
 UI = ROOT / "qml/Hics/Files"
 RUST = set("""BatchRenameModel SearchModel StorageModel DetailColumns PropertiesModel
 FolderModel TrashModel PreferencesModel RecoveryModel PlacesModel PasteJob PreviewModel
-FileActivation CopyJob""".split())
+FileActivation CopyJob FolderComparison""".split())
 BLOBS = {"BlobGroup", "BlobShape", "BlobInvertedRect"}
 NATIVE = {"OwnershipClient", "ThumbnailItem", "MenuControl", "PassiveTapObserver", "FilenamePastePolicy"}
 ALIASES = {"BatchRenameModel", "SearchModel", "StorageModel"}
