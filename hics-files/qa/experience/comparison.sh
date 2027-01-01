@@ -107,6 +107,9 @@ if [[ ${3:-} == update* ]]; then
         update-text)
             printf 'one\n<em>two</em>\nend' >"$base/home/change"
             printf 'one\nend' >"$base/right/change" ;;
+        update-edits)
+            printf 'title\nprice: 121 EUR\ncommon\n<img src="x">\nend' >"$base/home/change"
+            printf 'title\nprice: 135 EUR\ncommon\nnew text\nend' >"$base/right/change" ;;
         update-binary)
             printf 'abc\0binary' >"$base/home/change"
             printf 'abc\0' >"$base/right/change" ;;

@@ -10562,12 +10562,16 @@ Changed: %2. Errors: %3.</source>
     <context>
         <name>ConflictPreview</name>
         <message>
-            <source>Loading previews…</source>
-            <translation>Загрузка предпросмотра…</translation>
+            <source>Next change</source>
+            <translation>Следующее изменение</translation>
         </message>
         <message>
-            <source>− Incoming   + Existing</source>
-            <translation>− Копируемый файл   + Существующий файл</translation>
+            <source>Previous change</source>
+            <translation>Предыдущее изменение</translation>
+        </message>
+        <message>
+            <source>Loading previews…</source>
+            <translation>Загрузка предпросмотра…</translation>
         </message>
         <message>
             <source>Image overlay</source>

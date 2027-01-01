@@ -44,9 +44,96 @@ Dialog {
         }
         return rows;
     }
+    readonly property var aligned: align(lines)
+    property int change: -1
+    function align(script) {
+        const rows = [];
+        const starts = [];
+        let left = 1;
+        let right = 1;
+        for (let i = 0; i < script.length;) {
+            if (script[i].mark === " ") {
+                const value = script[i++].line;
+                rows.push({a: value, b: value, l: left++, r: right++, group: -1});
+                continue;
+            }
+            const minus = [];
+            const plus = [];
+            starts.push(rows.length);
+            while (i < script.length && script[i].mark !== " ") {
+                const op = script[i++];
+                (op.mark === "−" ? minus : plus).push(op.line);
+            }
+            for (let k = 0; k < Math.max(minus.length, plus.length); ++k)
+                rows.push({a: minus[k] ?? "", b: plus[k] ?? "",
+                           l: k < minus.length ? left++ : 0, r: k < plus.length ? right++ : 0,
+                           group: starts.length - 1});
+        }
+        return {rows, starts};
+    }
+    function escaped(value) {
+        return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+                    .replace(/ /g, "&nbsp;").replace(/\t/g, "&nbsp;&nbsp;&nbsp;&nbsp;");
+    }
+    function marked(value, peer) {
+        if (value === peer || !peer.length)
+            return escaped(value);
+        const a = Array.from(value);
+        const b = Array.from(peer);
+        const limit = Math.min(a.length, b.length);
+        let prefix = 0;
+        let suffix = 0;
+        while (prefix < limit && a[prefix] === b[prefix])
+            ++prefix;
+        while (suffix < limit - prefix && a[a.length - suffix - 1] === b[b.length - suffix - 1])
+            ++suffix;
+        const end = a.length - suffix;
+        return escaped(a.slice(0, prefix).join("")) + "<b><u>" +
+               escaped(a.slice(prefix, end).join("")) + "</u></b>" + escaped(a.slice(end).join(""));
+    }
+    function jump(delta) {
+        const count = aligned.starts.length;
+        if (!count)
+            return;
+        change = change < 0 ? (delta > 0 ? 0 : count - 1) : (change + delta + count) % count;
+        diff.positionViewAtIndex(aligned.starts[change], ListView.Beginning);
+    }
+    component Side: Rectangle {
+        required property var entry
+        required property bool leftSide
+        readonly property int number: leftSide ? entry.l : entry.r
+        readonly property bool changed: entry.group >= 0 && number > 0
+        implicitHeight: Math.max(numberLabel.implicitHeight, content.implicitHeight) + Theme.spaceM
+        color: !changed ? Theme.surfaceContainer : leftSide ? Theme.errorContainer : Theme.successContainer
+        border.width: changed && entry.group === root.change ? 2 : 0
+        border.color: content.color
+        Label {
+            id: numberLabel
+            anchors.left: parent.left
+            anchors.top: parent.top
+            padding: Theme.spaceS
+            width: Theme.scaled(54)
+            text: parent.number ? (parent.changed ? (parent.leftSide ? "−" : "+") : "") + parent.number : ""
+            color: content.color
+            horizontalAlignment: Text.AlignRight
+        }
+        Label {
+            id: content
+            anchors.left: numberLabel.right
+            anchors.right: parent.right
+            anchors.top: parent.top
+            padding: Theme.spaceS
+            textFormat: Text.StyledText
+            wrapMode: Text.WrapAnywhere
+            text: parent.leftSide ? root.marked(parent.entry.a, parent.entry.b)
+                                  : root.marked(parent.entry.b, parent.entry.a)
+            color: !parent.changed ? Theme.onSurface : parent.leftSide ? Theme.onErrorContainer : Theme.onSuccessContainer
+        }
+    }
     onPairChanged: if (visible) close()
     onOpened: dismiss.forceActiveFocus()
     onAboutToShow: {
+        change = -1;
         blend = 0.5;
         incoming.inspect(pair.left.uri);
         existing.inspect(pair.right.uri);
@@ -72,8 +159,8 @@ Dialog {
         Label {
             Layout.fillWidth: true
             color: Theme.onSurface
-            text: root.loading ? qsTr("Loading previews…") : root.texts ? qsTr("− Incoming   + Existing")
-                : root.pictures ? qsTr("Image overlay") : qsTr("No safe preview for this pair.")
+            visible: !root.texts
+            text: root.loading ? qsTr("Loading previews…") : root.pictures ? qsTr("Image overlay") : qsTr("No safe preview for this pair.")
             font.bold: true
             wrapMode: Text.Wrap
         }
@@ -84,23 +171,52 @@ Dialog {
             text: qsTr("Partial preview. Differences may exist beyond this excerpt.")
             wrapMode: Text.Wrap
         }
+        Row {
+            visible: root.texts
+            Layout.fillWidth: true
+            Repeater {
+                model: [qsTr("Incoming"), qsTr("Existing")]
+                delegate: Label {
+                    required property string modelData
+                    width: (diff.width - Theme.spaceL) / 2
+                    text: modelData
+                    font.bold: true
+                    color: Theme.onSurface
+                }
+            }
+        }
         Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
             ListView {
+                id: diff
                 anchors.fill: parent
                 visible: root.texts
-                model: root.lines
+                model: root.aligned.rows
                 ScrollBar.vertical: ScrollBar {}
-                delegate: Label {
+                delegate: Row {
                     required property var modelData
-                    width: ListView.view.width - Theme.spaceL
-                    text: modelData.mark + "  " + modelData.line
-                    textFormat: Text.PlainText
-                    color: modelData.mark === "−" ? Theme.error : modelData.mark === "+" ? Theme.primary : Theme.onSurface
-                    font.family: Theme.fontFamily
-                    wrapMode: Text.WrapAnywhere
+                    required property int index
+                    width: diff.width - Theme.spaceL
+                    height: Math.max(leftCell.implicitHeight, rightCell.implicitHeight)
+                    spacing: Theme.spaceXS
+                    Side {
+                        id: leftCell
+                        objectName: "incomingLine" + parent.index
+                        width: (parent.width - parent.spacing) / 2
+                        height: parent.height
+                        leftSide: true
+                        entry: parent.modelData
+                    }
+                    Side {
+                        id: rightCell
+                        objectName: "existingLine" + parent.index
+                        width: leftCell.width
+                        height: parent.height
+                        leftSide: false
+                        entry: parent.modelData
+                    }
                 }
             }
             Image {
@@ -153,6 +269,20 @@ Dialog {
                 visible: root.pictures
                 checked: root.blend === 1
                 text: qsTr("Existing")
+            }
+            ToolbarButton {
+                visible: root.texts
+                enabled: root.aligned.starts.length > 0
+                objectName: "previousDifference"
+                text: qsTr("Previous change")
+                onClicked: root.jump(-1)
+            }
+            ToolbarButton {
+                visible: root.texts
+                enabled: root.aligned.starts.length > 0
+                objectName: "nextDifference"
+                text: qsTr("Next change")
+                onClicked: root.jump(1)
             }
             ToolbarButton {
                 id: dismiss

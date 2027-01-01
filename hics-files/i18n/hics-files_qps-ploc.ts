@@ -10562,12 +10562,16 @@ Changed: %2. Errors: %3.</source>
     <context>
         <name>ConflictPreview</name>
         <message>
-            <source>Loading previews…</source>
-            <translation>Ĥíĉš Fíĺéš: Ĺóáđíńĝ ṕŕéṽíéŵš…·····</translation>
+            <source>Next change</source>
+            <translation>Ĥíĉš Fíĺéš: Ńéẋţ ĉĥáńĝé···</translation>
         </message>
         <message>
-            <source>− Incoming   + Existing</source>
-            <translation>Ĥíĉš Fíĺéš: − Íńĉómíńĝ   + Éẋíšţíńĝ········</translation>
+            <source>Previous change</source>
+            <translation>Ĥíĉš Fíĺéš: Ṕŕéṽíóúš ĉĥáńĝé·····</translation>
+        </message>
+        <message>
+            <source>Loading previews…</source>
+            <translation>Ĥíĉš Fíĺéš: Ĺóáđíńĝ ṕŕéṽíéŵš…·····</translation>
         </message>
         <message>
             <source>Image overlay</source>

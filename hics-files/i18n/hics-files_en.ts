@@ -10515,12 +10515,16 @@ Changed: %2. Errors: %3.</translation>
     <context>
         <name>ConflictPreview</name>
         <message>
-            <source>Loading previews…</source>
-            <translation>Loading previews…</translation>
+            <source>Next change</source>
+            <translation>Next change</translation>
         </message>
         <message>
-            <source>− Incoming   + Existing</source>
-            <translation>− Incoming   + Existing</translation>
+            <source>Previous change</source>
+            <translation>Previous change</translation>
+        </message>
+        <message>
+            <source>Loading previews…</source>
+            <translation>Loading previews…</translation>
         </message>
         <message>
             <source>Image overlay</source>

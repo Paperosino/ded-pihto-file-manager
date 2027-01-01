@@ -1,5 +1,5 @@
 const auto mode = qgetenv("CHECK_MODE");
-if (mode == "update-text" || mode == "update-image" ||
+if (mode == "update-text" || mode == "update-edits" || mode == "update-image" ||
     mode == "update-binary") {
   auto preview = w->findChild<QObject *>("conflictPreview");
   require(preview, "preview dialog");
@@ -20,6 +20,35 @@ if (mode == "update-text" || mode == "update-image" ||
                     "<em>two</em>" &&
                 lines.property(2).property("mark").toString() == " ",
             "text alignment");
+    require(item("incomingLine1") && item("existingLine1") &&
+                item("incomingLine1")->property("number").toInt() == 2 &&
+                item("existingLine1")->property("number").toInt() == 0 &&
+                item("existingLine2")->property("number").toInt() == 2,
+            "independent numbering after deletion");
+  } else if (mode == "update-edits") {
+    auto left = item("incomingLine1");
+    auto right = item("existingLine1");
+    require(left && right && left->property("changed").toBool() &&
+                right->property("changed").toBool() &&
+                left->property("color") != right->property("color") &&
+                left->mapToScene(QPointF()).y() == right->mapToScene(QPointF()).y(),
+            "aligned colored replacements");
+    auto rendered = [](QQuickItem *cell) {
+      QString text;
+      for (auto *child : cell->childItems())
+        text += child->property("text").toString();
+      return text;
+    };
+    require(rendered(left).contains("<b><u>21</u></b>") &&
+                rendered(right).contains("<b><u>35</u></b>") &&
+                item("incomingLine3") && !rendered(item("incomingLine3")).contains("<img"),
+            "inline changes and escaped markup");
+    click("nextDifference");
+    require(preview->property("change").toInt() == 0, "first edit");
+    click("nextDifference");
+    require(preview->property("change").toInt() == 1, "second edit");
+    click("previousDifference");
+    require(preview->property("change").toInt() == 0, "previous edit");
   } else if (mode == "update-image") {
     wait(
         [&] {
