@@ -103,7 +103,7 @@ impl Layout {
     }
 }
 
-pub(super) fn valid(value: &Value) -> bool {
+pub(crate) fn valid(value: &Value) -> bool {
     serde_json::from_value::<Profile>(value.clone()).is_ok_and(|p| {
         let mut names = BTreeSet::new();
         p.version == 1

@@ -67,6 +67,8 @@ Dialog {
     Connections {
         target: hicsPreferences
         function onTransferFinished(operation, ok, result) {
+            if (operation.startsWith("window"))
+                return;
             panel.failed = !ok;
             if (!ok) {
                 panel.status = result === "version" ? qsTr("Unsupported settings version")

@@ -40,7 +40,7 @@ fn valid_layout(entries: &[Entry]) -> bool {
         })
 }
 
-pub(super) fn valid(value: &Value) -> bool {
+pub(crate) fn valid(value: &Value) -> bool {
     value.to_string().len() <= MAX_BYTES
         && serde_json::from_value::<Profile>(value.clone()).is_ok_and(|p| {
             p.version == 1

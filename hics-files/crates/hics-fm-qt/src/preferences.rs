@@ -190,6 +190,7 @@ mod qobject {
 
 mod keyboard;
 mod transfer;
+mod window_profiles;
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
 use decode::*;

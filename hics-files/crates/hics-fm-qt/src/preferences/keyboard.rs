@@ -2,9 +2,9 @@
 use super::*;
 use std::collections::BTreeMap;
 
-#[derive(serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Profile {
+pub(super) struct Profile {
     version: u8,
     scheme: String,
     bindings: BTreeMap<String, Vec<String>>,
@@ -49,7 +49,7 @@ impl qobject::PreferencesModel {
 fn invalid() -> Failure {
     Failure::new("invalid", "invalid keyboard profile")
 }
-fn validate(p: &Profile) -> Result<(), Failure> {
+pub(super) fn validate(p: &Profile) -> Result<(), Failure> {
     if p.version != 1
         || !matches!(
             p.scheme.as_str(),
@@ -162,6 +162,30 @@ fn transact(path: &Path, op: &str, data: &str) -> Result<String, Failure> {
         None => DocumentMut::new(),
     };
     doc.insert("version", value(1));
+    let result = install(&mut doc, profile)?;
+    transaction.publish(doc.to_string().as_bytes()).map_err(io)?;
+    Ok(result)
+}
+
+pub(super) fn snapshot(doc: &DocumentMut) -> Result<Profile, Failure> {
+    let mut keys: serde_json::Value =
+        serde_json::from_str(&bindings(doc)?).map_err(|_| invalid())?;
+    let scheme = keys
+        .as_object_mut()
+        .ok_or_else(invalid)?
+        .remove("_scheme")
+        .unwrap_or_else(|| serde_json::json!("default"));
+    let profile = Profile {
+        version: 1,
+        scheme: serde_json::from_value(scheme).map_err(|_| invalid())?,
+        bindings: serde_json::from_value(keys).map_err(|_| invalid())?,
+    };
+    validate(&profile)?;
+    Ok(profile)
+}
+
+pub(super) fn install(doc: &mut DocumentMut, profile: Profile) -> Result<String, Failure> {
+    validate(&profile)?;
     if doc.get("kbd").is_some_and(|k| k.as_table_like().is_none()) {
         return Err(invalid());
     }
@@ -197,7 +221,6 @@ fn transact(path: &Path, op: &str, data: &str) -> Result<String, Failure> {
     {
         return Err(invalid());
     }
-    transaction.publish(bytes.as_bytes()).map_err(io)?;
     Ok(result)
 }
 #[cfg(test)]

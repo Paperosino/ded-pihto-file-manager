@@ -61,6 +61,9 @@ fn project(doc: &DocumentMut, mask: i32) -> Result<DocumentMut, Failure> {
 }
 
 fn transact(path: &Path, op: &str, mask: i32, expected: &str) -> Result<String, Failure> {
+    if mask == 8 {
+        return super::window_profiles::transact(path, op, expected);
+    }
     if !(1..=7).contains(&mask) {
         return Err(invalid());
     }
@@ -111,10 +114,11 @@ fn transact(path: &Path, op: &str, mask: i32, expected: &str) -> Result<String, 
         let Some(next) = after.get(section) else { continue };
         let dest = settings_table(&mut current, &[section])?;
         // A legacy-only destination needs canonicalization even on an equivalent import.
-        if *section == "a11y" && dest.remove("compact_rows").is_some() {
-            if let Some(item) = next.get("density") {
-                dest.insert("density", item.clone());
-            }
+        if *section == "a11y"
+            && dest.remove("compact_rows").is_some()
+            && let Some(item) = next.get("density")
+        {
+            dest.insert("density", item.clone());
         }
         for &key in *keys {
             let old = before.get(section).and_then(|s| s.get(key)).map(ToString::to_string);
@@ -178,7 +182,11 @@ impl qobject::PreferencesModel {
                 let text = QString::from(&result.unwrap_or_else(|e| e.code.to_string()));
                 model.as_mut().rust_mut().busy = false;
                 model.as_mut().busy_changed();
-                let refresh = ok && matches!(operation.to_string().as_str(), "apply" | "rollback");
+                let refresh = ok
+                    && matches!(
+                        operation.to_string().as_str(),
+                        "apply" | "rollback" | "windowApply" | "windowUndo"
+                    );
                 model.as_mut().transfer_finished(operation, ok, text);
                 if refresh {
                     model.as_mut().start(None);
