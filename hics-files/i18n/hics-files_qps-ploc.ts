@@ -10562,6 +10562,37 @@ Changed: %2. Errors: %3.</source>
     <context>
         <name>ConflictPreview</name>
         <message>
+            <source>Incoming   %1
+Existing   %2</source>
+            <extracomment>%1 and %2 are preview dimensions, size and timestamp of each version.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Íńĉómíńĝ   %1
+Éẋíšţíńĝ   %2·········</translation>
+        </message>
+        <message>
+            <source>Preview difference · Black means equal, white includes missing pixels</source>
+            <translation>Ĥíĉš Fíĺéš: Ṕŕéṽíéŵ đíƒƒéŕéńĉé · Ɓĺáĉķ méáńš éqúáĺ, ŵĥíţé íńĉĺúđéš míššíńĝ ṕíẋéĺš························</translation>
+        </message>
+        <message>
+            <source>Preview dimensions · File size · Modified</source>
+            <translation>Ĥíĉš Fíĺéš: Ṕŕéṽíéŵ đíméńšíóńš · Ƒíĺé šížé · Móđíƒíéđ··············</translation>
+        </message>
+        <message>
+            <source>Zoom both images</source>
+            <translation>Ĥíĉš Fíĺéš: Žóóm ƀóţĥ ímáĝéš·····</translation>
+        </message>
+        <message>
+            <source>Opacity</source>
+            <translation>Ĥíĉš Fíĺéš: Óṕáĉíţý··</translation>
+        </message>
+        <message>
+            <source>Difference</source>
+            <translation>Ĥíĉš Fíĺéš: Đíƒƒéŕéńĉé···</translation>
+        </message>
+        <message>
+            <source>Divider</source>
+            <translation>Ĥíĉš Fíĺéš: Đíṽíđéŕ··</translation>
+        </message>
+        <message>
             <source>Next change</source>
             <translation>Ĥíĉš Fíĺéš: Ńéẋţ ĉĥáńĝé···</translation>
         </message>
@@ -10572,10 +10603,6 @@ Changed: %2. Errors: %3.</source>
         <message>
             <source>Loading previews…</source>
             <translation>Ĥíĉš Fíĺéš: Ĺóáđíńĝ ṕŕéṽíéŵš…·····</translation>
-        </message>
-        <message>
-            <source>Image overlay</source>
-            <translation>Ĥíĉš Fíĺéš: Ímáĝé óṽéŕĺáý····</translation>
         </message>
         <message>
             <source>No safe preview for this pair.</source>

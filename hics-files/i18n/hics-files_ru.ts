@@ -10562,6 +10562,37 @@ Changed: %2. Errors: %3.</source>
     <context>
         <name>ConflictPreview</name>
         <message>
+            <source>Incoming   %1
+Existing   %2</source>
+            <extracomment>%1 and %2 are preview dimensions, size and timestamp of each version.</extracomment>
+            <translation>Копируемый   %1
+Существующий   %2</translation>
+        </message>
+        <message>
+            <source>Preview difference · Black means equal, white includes missing pixels</source>
+            <translation>Разница эскизов · Чёрный — совпадение, белый также отмечает отсутствующие пиксели</translation>
+        </message>
+        <message>
+            <source>Preview dimensions · File size · Modified</source>
+            <translation>Разрешение эскиза · Размер файла · Изменён</translation>
+        </message>
+        <message>
+            <source>Zoom both images</source>
+            <translation>Масштаб обеих версий</translation>
+        </message>
+        <message>
+            <source>Opacity</source>
+            <translation>Прозрачность</translation>
+        </message>
+        <message>
+            <source>Difference</source>
+            <translation>Разница</translation>
+        </message>
+        <message>
+            <source>Divider</source>
+            <translation>Разделитель</translation>
+        </message>
+        <message>
             <source>Next change</source>
             <translation>Следующее изменение</translation>
         </message>
@@ -10572,10 +10603,6 @@ Changed: %2. Errors: %3.</source>
         <message>
             <source>Loading previews…</source>
             <translation>Загрузка предпросмотра…</translation>
-        </message>
-        <message>
-            <source>Image overlay</source>
-            <translation>Наложение изображений</translation>
         </message>
         <message>
             <source>No safe preview for this pair.</source>

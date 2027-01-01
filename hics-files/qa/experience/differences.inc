@@ -77,6 +77,57 @@ if (mode == "update-text" || mode == "update-edits" || mode == "update-image" ||
     require(pixel().blue() > 250 && pixel().red() < 5, "existing only");
     click("showOverlay");
     require(overlay(), "overlay again");
+    auto facts = item("imageFacts")->property("text").toString();
+    require(facts.contains("32 × 32") && facts.contains("80 × 80") &&
+                !facts.contains("undefined"), "preview facts");
+    auto adjust = [&](QString name, double position) {
+      auto slider = item(name);
+      require(slider, "slider visible");
+      QTest::mouseClick(w, Qt::LeftButton, Qt::NoModifier,
+                        slider->mapToScene(QPointF(slider->width() * position,
+                                                   slider->height() / 2)).toPoint());
+      frame();
+    };
+    adjust("imageMix", 0.3);
+    auto mixed = pixel();
+    require(mixed.red() > 150 && mixed.blue() > 30 && mixed.blue() < 100,
+            "adjusted overlay");
+    click("showSplit");
+    frame();
+    auto sample = [&](double x, double y) {
+      auto view = item("imageViewport");
+      auto pt = view->mapToScene(QPointF(view->width() / 2 + (x - 0.5) * view->height(),
+                                         y * view->height()));
+      auto image = w->grabWindow();
+      return image.pixelColor((pt * image.devicePixelRatio()).toPoint());
+    };
+    require(sample(0.3, 0.5).red() > 250 && sample(0.7, 0.5).blue() > 250,
+            "split pixels");
+    adjust("imageMix", 0.6);
+    require(sample(0.55, 0.5).red() > 250, "divider moved");
+    adjust("imageZoom", 0.4);
+    require(preview->property("zoom").toDouble() > 1.5 &&
+                item("incomingPreview")->width() == item("existingPreview")->width() &&
+                item("incomingPreview")->width() > item("imageViewport")->width() * 1.5,
+            "zoom both previews");
+    require(w->grabWindow().save("/work/split.png"), "split frame");
+    auto zoom = item("imageZoom");
+    zoom->forceActiveFocus();
+    QTest::keyClick(w, Qt::Key_Home);
+    wait([&] { return preview->property("zoom").toDouble() == 1; }, "reset zoom");
+    click("showDelta");
+    wait([&] { return item("differencePreview") &&
+                      item("differencePreview")->property("status").toInt() == 1; },
+         "difference texture");
+    frame();
+    auto common = sample(0.2, 0.2);
+    auto missing = sample(0.8, 0.8);
+    require(common.red() > 250 && common.blue() > 250 && common.green() < 5 &&
+                missing.red() > 250 && missing.blue() > 250 && missing.green() > 250,
+            "absolute channel differences and missing extent");
+    require(w->grabWindow().save("/work/delta.png"), "delta frame");
+    click("showOverlay");
+    require(overlay(), "overlay after difference");
   } else {
     require(!preview->property("texts").toBool() &&
                 !preview->property("pictures").toBool() &&

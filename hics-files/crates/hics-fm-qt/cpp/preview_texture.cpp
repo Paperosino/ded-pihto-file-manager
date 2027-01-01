@@ -1,5 +1,7 @@
 #include "preview_texture.h"
+#include <algorithm>
 #include <array>
+#include <cstdlib>
 #include <atomic>
 #include <cstdint>
 #include <memory>
@@ -50,6 +52,38 @@ static std::shared_ptr<const PreviewFrame> lookup(const QString& key) {
 QImage preview_pixels(const QString& key) {
     auto frame = lookup(key);
     return frame ? frame->pixels : QImage{};
+}
+
+// Only the asynchronous texture provider calls this. Align decoded pixels at
+// the top left without resampling. Missing coverage is distinct from black.
+QImage preview_difference(const QString& key) {
+    const auto parts = key.split(QLatin1Char('/'));
+    if (parts.size() != 3 || parts.front() != QLatin1String("diff")) return {};
+    const auto left = lookup(parts.at(1));
+    const auto right = lookup(parts.at(2));
+    if (!left || !right) return {};
+    const auto size = left->pixels.size().expandedTo(right->pixels.size());
+    if (qint64(size.width()) * size.height() > 4096 * 4096) return {};
+    const auto a = left->pixels.convertToFormat(QImage::Format_ARGB32);
+    const auto b = right->pixels.convertToFormat(QImage::Format_ARGB32);
+    QImage output(size, QImage::Format_RGB32);
+    if (a.isNull() || b.isNull() || output.isNull()) return {};
+    for (int y = 0; y < size.height(); ++y) {
+        auto* dst = reinterpret_cast<QRgb*>(output.scanLine(y));
+        for (int x = 0; x < size.width(); ++x) {
+            if (!a.valid(x, y) || !b.valid(x, y)) {
+                dst[x] = a.valid(x, y) != b.valid(x, y) ? qRgb(255, 255, 255) : qRgb(0, 0, 0);
+                continue;
+            }
+            const auto one = a.pixel(x, y);
+            const auto two = b.pixel(x, y);
+            const int alpha = std::abs(qAlpha(one) - qAlpha(two));
+            dst[x] = qRgb(std::max(alpha, std::abs(qRed(one) - qRed(two))),
+                          std::max(alpha, std::abs(qGreen(one) - qGreen(two))),
+                          std::max(alpha, std::abs(qBlue(one) - qBlue(two))));
+        }
+    }
+    return output;
 }
 
 DeferredPreview* preview_offer(const QString& source) {

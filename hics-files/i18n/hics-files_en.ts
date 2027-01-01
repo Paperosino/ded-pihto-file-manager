@@ -10515,6 +10515,37 @@ Changed: %2. Errors: %3.</translation>
     <context>
         <name>ConflictPreview</name>
         <message>
+            <source>Incoming   %1
+Existing   %2</source>
+            <extracomment>%1 and %2 are preview dimensions, size and timestamp of each version.</extracomment>
+            <translation>Incoming   %1
+Existing   %2</translation>
+        </message>
+        <message>
+            <source>Preview difference · Black means equal, white includes missing pixels</source>
+            <translation>Preview difference · Black means equal, white includes missing pixels</translation>
+        </message>
+        <message>
+            <source>Preview dimensions · File size · Modified</source>
+            <translation>Preview dimensions · File size · Modified</translation>
+        </message>
+        <message>
+            <source>Zoom both images</source>
+            <translation>Zoom both images</translation>
+        </message>
+        <message>
+            <source>Opacity</source>
+            <translation>Opacity</translation>
+        </message>
+        <message>
+            <source>Difference</source>
+            <translation>Difference</translation>
+        </message>
+        <message>
+            <source>Divider</source>
+            <translation>Divider</translation>
+        </message>
+        <message>
             <source>Next change</source>
             <translation>Next change</translation>
         </message>
@@ -10525,10 +10556,6 @@ Changed: %2. Errors: %3.</translation>
         <message>
             <source>Loading previews…</source>
             <translation>Loading previews…</translation>
-        </message>
-        <message>
-            <source>Image overlay</source>
-            <translation>Image overlay</translation>
         </message>
         <message>
             <source>No safe preview for this pair.</source>

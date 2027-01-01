@@ -33,11 +33,14 @@ private:
 };
 DeferredPreview* preview_offer(const QString& source);
 
+QImage preview_difference(const QString& key);
+
 class PreviewTextures final : public QQuickImageProvider {
 public:
     PreviewTextures() : QQuickImageProvider(Texture, ForceAsynchronousImageLoading) {}
     QQuickTextureFactory* requestTexture(const QString& id, QSize* size, const QSize&) override {
-        const QImage image = preview_pixels(id);
+        const QImage image = id.startsWith(QLatin1String("diff/"))
+            ? preview_difference(id) : preview_pixels(id);
         if (size) *size = image.size();
         return image.isNull() ? nullptr : QQuickTextureFactory::textureFactoryForImage(image);
     }

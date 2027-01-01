@@ -8,6 +8,20 @@ import Hics.Native
 Dialog {
     id: root
     required property var pair
+    property int pictureMode: 0
+    property real split: 0.5
+    property real zoom: 1
+    function overlay(alpha) {
+        pictureMode = 0;
+        blend = alpha;
+    }
+    function facts(side, image) {
+        if (!side || image.status !== Image.Ready)
+            return "—";
+        return image.sourceSize.width + " × " + image.sourceSize.height + " · "
+            + Format.dataSizeText(side.size) + " · "
+            + (side.seconds ? Format.exactTimeText(side.seconds, side.nanos) : "—");
+    }
     property real blend: 0.5
     readonly property bool loading: incoming.busy || existing.busy
     readonly property bool pictures: !loading && incoming.kind === "image" && existing.kind === "image"
@@ -134,7 +148,11 @@ Dialog {
     onOpened: dismiss.forceActiveFocus()
     onAboutToShow: {
         change = -1;
-        blend = 0.5;
+        overlay(0.5);
+        split = 0.5;
+        zoom = 1;
+        viewport.contentX = 0;
+        viewport.contentY = 0;
         incoming.inspect(pair.left.uri);
         existing.inspect(pair.right.uri);
     }
@@ -160,7 +178,7 @@ Dialog {
             Layout.fillWidth: true
             color: Theme.onSurface
             visible: !root.texts
-            text: root.loading ? qsTr("Loading previews…") : root.pictures ? qsTr("Image overlay") : qsTr("No safe preview for this pair.")
+            text: root.loading ? qsTr("Loading previews…") : root.pictures ? (root.pictureMode === 2 ? qsTr("Preview difference · Black means equal, white includes missing pixels") : qsTr("Preview dimensions · File size · Modified")) : qsTr("No safe preview for this pair.")
             font.bold: true
             wrapMode: Text.Wrap
         }
@@ -184,6 +202,16 @@ Dialog {
                     color: Theme.onSurface
                 }
             }
+        }
+        Label {
+            Layout.fillWidth: true
+            visible: root.pictures
+            textFormat: Text.PlainText
+            color: Theme.onSurface
+            objectName: "imageFacts"
+            //: %1 and %2 are preview dimensions, size and timestamp of each version.
+            text: !visible ? "" : qsTr("Incoming   %1\nExisting   %2").arg(root.facts(root.pair?.left, front)).arg(root.facts(root.pair?.right, back))
+            wrapMode: Text.Wrap
         }
         Item {
             Layout.fillWidth: true
@@ -219,56 +247,167 @@ Dialog {
                     }
                 }
             }
-            Image {
-                id: front
-                objectName: "incomingPreview"
+            Flickable {
+                id: viewport
+                objectName: "imageViewport"
+                visible: root.pictures
                 anchors.fill: parent
-                source: root.pictures ? incoming.imageSource : ""
-                cache: false
-                asynchronous: true
-                fillMode: Image.PreserveAspectFit
-                opacity: root.blend === 1 ? 0 : 1
+                contentWidth: width * root.zoom
+                contentHeight: height * root.zoom
+                boundsBehavior: Flickable.StopAtBounds
+                clip: true
+                Item {
+                    width: root.pictureMode === 1 ? viewport.contentX + viewport.width * root.split : viewport.contentWidth
+                    height: viewport.contentHeight
+                    clip: true
+                    visible: root.pictureMode !== 2
+                    opacity: root.pictureMode === 0 && root.blend === 1 ? 0 : 1
+                    Image {
+                        id: front
+                        objectName: "incomingPreview"
+                        width: viewport.contentWidth
+                        height: viewport.contentHeight
+                        source: root.pictures ? incoming.imageSource : ""
+                        cache: false
+                        asynchronous: true
+                        fillMode: Image.PreserveAspectFit
+                    }
+                }
+                Item {
+                    x: root.pictureMode === 1 ? viewport.contentX + viewport.width * root.split : 0
+                    width: Math.max(0, viewport.contentWidth - x)
+                    height: viewport.contentHeight
+                    clip: true
+                    visible: root.pictureMode !== 2
+                    Image {
+                        id: back
+                        objectName: "existingPreview"
+                        x: -parent.x
+                        width: viewport.contentWidth
+                        height: viewport.contentHeight
+                        source: root.pictures ? existing.imageSource : ""
+                        cache: false
+                        asynchronous: true
+                        fillMode: Image.PreserveAspectFit
+                        opacity: root.pictureMode === 1 ? 1 : root.blend
+                    }
+                }
+                Image {
+                    id: delta
+                    objectName: "differencePreview"
+                    width: viewport.contentWidth
+                    height: viewport.contentHeight
+                    visible: root.pictureMode === 2
+                    source: visible && root.pictures ? "image://hics/diff/" +
+                        incoming.imageSource.split("/").pop() + "/" + existing.imageSource.split("/").pop() : ""
+                    cache: false
+                    asynchronous: true
+                    smooth: false
+                    fillMode: Image.PreserveAspectFit
+                }
             }
-            Image {
-                id: back
-                objectName: "existingPreview"
-                anchors.fill: parent
-                source: root.pictures ? existing.imageSource : ""
-                cache: false
-                asynchronous: true
-                fillMode: Image.PreserveAspectFit
-                opacity: root.blend
+            Rectangle {
+                visible: root.pictures && root.pictureMode === 1
+                x: parent.width * root.split - width / 2
+                width: 2
+                height: parent.height
+                color: Theme.onSurface
             }
             Label {
                 anchors.centerIn: parent
-                visible: root.pictures && (front.status === Image.Error || back.status === Image.Error)
+                visible: root.pictures && (front.status === Image.Error || back.status === Image.Error || delta.status === Image.Error)
                 color: Theme.error
                 text: qsTr("No safe preview for this pair.")
+            }
+        }
+        RowLayout {
+            Layout.fillWidth: true
+            visible: root.pictures
+            Label {
+                visible: root.pictureMode !== 2
+                text: root.pictureMode === 1 ? qsTr("Divider") : qsTr("Opacity")
+                color: Theme.onSurface
+            }
+            Slider {
+                objectName: "imageMix"
+                visible: root.pictureMode !== 2
+                Layout.fillWidth: true
+                Accessible.name: root.pictureMode === 1 ? qsTr("Divider") : qsTr("Opacity")
+                value: root.pictureMode === 1 ? root.split : root.blend
+                onMoved: {
+                    if (root.pictureMode === 1)
+                        root.split = value;
+                    else
+                        root.blend = value;
+                }
+            }
+            Label {
+                text: Math.round(root.zoom * 100) + "%"
+                color: Theme.onSurface
+            }
+            Slider {
+                objectName: "imageZoom"
+                Layout.fillWidth: true
+                from: 1
+                to: 4
+                Keys.onPressed: event => {
+                    if (event.key === Qt.Key_Home) {
+                        viewport.cancelFlick();
+                        root.zoom = 1;
+                        viewport.contentX = 0;
+                        viewport.contentY = 0;
+                        event.accepted = true;
+                    }
+                }
+                value: root.zoom
+                Accessible.name: qsTr("Zoom both images")
+                onMoved: {
+                    const x = (viewport.contentX + viewport.width / 2) / viewport.contentWidth;
+                    const y = (viewport.contentY + viewport.height / 2) / viewport.contentHeight;
+                    root.zoom = value;
+                    viewport.contentX = x * viewport.contentWidth - viewport.width / 2;
+                    viewport.contentY = y * viewport.contentHeight - viewport.height / 2;
+                    viewport.returnToBounds();
+                }
             }
         }
         Flow {
             Layout.fillWidth: true
             Layout.preferredHeight: implicitHeight
             ToolbarButton {
-                onClicked: root.blend = 0
+                onClicked: root.overlay(0)
                 objectName: "showIncoming"
                 visible: root.pictures
-                checked: root.blend === 0
+                checked: root.pictureMode === 0 && root.blend === 0
                 text: qsTr("Incoming")
             }
             ToolbarButton {
-                onClicked: root.blend = 0.5
+                onClicked: root.overlay(0.5)
                 objectName: "showOverlay"
                 visible: root.pictures
-                checked: root.blend === 0.5
+                checked: root.pictureMode === 0 && root.blend === 0.5
                 text: qsTr("Overlay")
             }
             ToolbarButton {
-                onClicked: root.blend = 1
+                onClicked: root.overlay(1)
                 objectName: "showExisting"
                 visible: root.pictures
-                checked: root.blend === 1
+                checked: root.pictureMode === 0 && root.blend === 1
                 text: qsTr("Existing")
+            }
+            ToolbarButton {
+                onClicked: root.pictureMode = 1
+                visible: root.pictures
+                objectName: "showSplit"
+                checked: root.pictureMode === 1
+                text: qsTr("Divider")
+            }
+            ToolbarButton {
+                onClicked: root.pictureMode = 2
+                visible: root.pictures
+                objectName: "showDelta"
+                checked: root.pictureMode === 2
+                text: qsTr("Difference")
             }
             ToolbarButton {
                 visible: root.texts
