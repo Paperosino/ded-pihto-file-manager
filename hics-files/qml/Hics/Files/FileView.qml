@@ -5,6 +5,7 @@ import QtQuick.Window
 import Hics.Files 1.0
 import Hics.Native
 import Hics.Motion 1.0 as HM
+import "ContextLayout.js" as Layouts
 
 FocusScope {
     id: root
@@ -197,6 +198,10 @@ FocusScope {
     property bool dropAvailable: !!activeDirectoryModel
     property bool pasteReadPending: false
     property var contextCommands: ({})
+    property var menuProfile: null
+    readonly property ContextProjection contextProjection: ContextProjection {
+        profile: root.menuProfile
+    }
     property bool pasteEnabled: true
     // Capture the next entry before the mutation can move the edited row in
     // sort order. Receipts bind URI and identity; row indices are never retained.
@@ -1467,7 +1472,9 @@ FocusScope {
             forceActiveFocus();
             entryMenu.item?.close();
             treeMenu.item?.close();
-            backgroundMenu.active = true;
+            contextProjection.prepare(backgroundMenu, "background")
+            if (!backgroundMenu.item.count)
+                return;
             backgroundMenu.item.popup(x, y);
             return;
         }
@@ -1480,7 +1487,10 @@ FocusScope {
             activeDirectoryModel.moveSelectionCursor(row);
         backgroundMenu.item?.close();
         treeMenu.item?.close();
-        entryMenu.active = true;
+        contextProjection.prepare(entryMenu, Layouts.context(activeDirectoryModel.selectedCount,
+                                                            activeDirectoryModel.isDirectoryRow(row)))
+        if (!entryMenu.item.count)
+            return;
         const menu = entryMenu.item;
         menu.targetUri = activeDirectoryModel.rowUri(row);
         menu.targetIdentity = activeDirectoryModel.rowIdentity(row);
@@ -1489,6 +1499,8 @@ FocusScope {
     }
     Loader {
         id: backgroundMenu
+        property string layoutKey: ""
+        property var sourceMenus: []
         active: false
         sourceComponent: root.backgroundMenuFactory
     }
@@ -1561,6 +1573,8 @@ FocusScope {
     }
     Loader {
         id: entryMenu
+        property string layoutKey: ""
+        property var sourceMenus: []
         active: false
         sourceComponent: root.entryMenuFactory
     }

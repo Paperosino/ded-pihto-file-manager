@@ -1518,6 +1518,10 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
     <context>
         <name>HicsFileManager</name>
         <message>
+            <source>Customize context menus</source>
+            <translation>Настроить контекстные меню</translation>
+        </message>
+        <message>
             <source>Customize toolbar</source>
             <translation>Настроить панель инструментов</translation>
         </message>
@@ -10164,6 +10168,116 @@ Changed: %2. Errors: %3.</source>
         <message>
             <source>Apply</source>
             <translation>Применить</translation>
+        </message>
+    </context>
+    <context>
+        <name>ContextEditor</name>
+        <message>
+            <source>Apply</source>
+            <translation>Применить</translation>
+        </message>
+        <message>
+            <source>Background</source>
+            <translation>Фон</translation>
+        </message>
+        <message>
+            <source>Cancel</source>
+            <translation>Отмена</translation>
+        </message>
+        <message>
+            <source>Cannot save this layout.</source>
+            <translation>Не удалось сохранить настройки меню.</translation>
+        </message>
+        <message>
+            <source>Customize context menus</source>
+            <translation>Настроить контекстные меню</translation>
+        </message>
+        <message>
+            <source>File</source>
+            <translation>Файл</translation>
+        </message>
+        <message>
+            <source>File actions</source>
+            <translation>Действия с файлами</translation>
+        </message>
+        <message>
+            <source>Folder</source>
+            <translation>Папка</translation>
+        </message>
+        <message>
+            <source>Hide</source>
+            <translation>Скрыть</translation>
+        </message>
+        <message>
+            <source>More</source>
+            <translation>Ещё</translation>
+        </message>
+        <message>
+            <source>Move down</source>
+            <translation>Переместить вниз</translation>
+        </message>
+        <message>
+            <source>Move up</source>
+            <translation>Переместить вверх</translation>
+        </message>
+        <message>
+            <source>Multiple items</source>
+            <translation>Несколько объектов</translation>
+        </message>
+        <message>
+            <source>Next context</source>
+            <translation>Следующий контекст</translation>
+        </message>
+        <message>
+            <source>No visible commands</source>
+            <translation>Нет видимых команд</translation>
+        </message>
+        <message>
+            <source>Paste as</source>
+            <translation>Вставить как</translation>
+        </message>
+        <message>
+            <source>Preview</source>
+            <translation>Предпросмотр</translation>
+        </message>
+        <message>
+            <source>Previous context</source>
+            <translation>Предыдущий контекст</translation>
+        </message>
+        <message>
+            <source>Reset this context</source>
+            <translation>Сбросить это меню</translation>
+        </message>
+        <message>
+            <source>Selection</source>
+            <translation>Выделение</translation>
+        </message>
+        <message>
+            <source>Show</source>
+            <translation>Показать</translation>
+        </message>
+        <message>
+            <source>Top level</source>
+            <translation>Основное меню</translation>
+        </message>
+    </context>
+    <context>
+        <name>ContextProjection</name>
+        <message>
+            <source>File actions</source>
+            <translation>Действия с файлами</translation>
+        </message>
+        <message>
+            <source>More</source>
+            <translation>Ещё</translation>
+        </message>
+        <message>
+            <source>Paste as</source>
+            <translation>Вставить как</translation>
+        </message>
+        <message>
+            <source>Selection</source>
+            <translation>Выделение</translation>
         </message>
     </context>
 </TS>

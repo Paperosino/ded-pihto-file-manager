@@ -1505,6 +1505,10 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
     <context>
         <name>HicsFileManager</name>
         <message>
+            <source>Customize context menus</source>
+            <translation>Customize context menus</translation>
+        </message>
+        <message>
             <source>Customize toolbar</source>
             <translation>Customize toolbar</translation>
         </message>
@@ -10117,6 +10121,116 @@ Changed: %2. Errors: %3.</translation>
         <message>
             <source>Apply</source>
             <translation>Apply</translation>
+        </message>
+    </context>
+    <context>
+        <name>ContextEditor</name>
+        <message>
+            <source>Apply</source>
+            <translation>Apply</translation>
+        </message>
+        <message>
+            <source>Background</source>
+            <translation>Background</translation>
+        </message>
+        <message>
+            <source>Cancel</source>
+            <translation>Cancel</translation>
+        </message>
+        <message>
+            <source>Cannot save this layout.</source>
+            <translation>Cannot save this layout.</translation>
+        </message>
+        <message>
+            <source>Customize context menus</source>
+            <translation>Customize context menus</translation>
+        </message>
+        <message>
+            <source>File</source>
+            <translation>File</translation>
+        </message>
+        <message>
+            <source>File actions</source>
+            <translation>File actions</translation>
+        </message>
+        <message>
+            <source>Folder</source>
+            <translation>Folder</translation>
+        </message>
+        <message>
+            <source>Hide</source>
+            <translation>Hide</translation>
+        </message>
+        <message>
+            <source>More</source>
+            <translation>More</translation>
+        </message>
+        <message>
+            <source>Move down</source>
+            <translation>Move down</translation>
+        </message>
+        <message>
+            <source>Move up</source>
+            <translation>Move up</translation>
+        </message>
+        <message>
+            <source>Multiple items</source>
+            <translation>Multiple items</translation>
+        </message>
+        <message>
+            <source>Next context</source>
+            <translation>Next context</translation>
+        </message>
+        <message>
+            <source>No visible commands</source>
+            <translation>No visible commands</translation>
+        </message>
+        <message>
+            <source>Paste as</source>
+            <translation>Paste as</translation>
+        </message>
+        <message>
+            <source>Preview</source>
+            <translation>Preview</translation>
+        </message>
+        <message>
+            <source>Previous context</source>
+            <translation>Previous context</translation>
+        </message>
+        <message>
+            <source>Reset this context</source>
+            <translation>Reset this context</translation>
+        </message>
+        <message>
+            <source>Selection</source>
+            <translation>Selection</translation>
+        </message>
+        <message>
+            <source>Show</source>
+            <translation>Show</translation>
+        </message>
+        <message>
+            <source>Top level</source>
+            <translation>Top level</translation>
+        </message>
+    </context>
+    <context>
+        <name>ContextProjection</name>
+        <message>
+            <source>File actions</source>
+            <translation>File actions</translation>
+        </message>
+        <message>
+            <source>More</source>
+            <translation>More</translation>
+        </message>
+        <message>
+            <source>Paste as</source>
+            <translation>Paste as</translation>
+        </message>
+        <message>
+            <source>Selection</source>
+            <translation>Selection</translation>
         </message>
     </context>
 </TS>

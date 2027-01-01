@@ -116,7 +116,7 @@ ApplicationWindow {
                                               || moveDialogLoader.showing || pastePicker.visible
                                               || quickView.visible || widePlaces.editorOpen || (
                                                   narrowPlacesSidebar?.editorOpen ?? false)
-    readonly property bool otherModalOpen: checksums.visible || diskUsage.visible || compareFolders.visible || unrelatedModalOpen || copyDialog.visible
+    readonly property bool otherModalOpen: contextEditor.visible || checksums.visible || diskUsage.visible || compareFolders.visible || unrelatedModalOpen || copyDialog.visible
                                            || operations.visible || operations.extraModal
                                            || copyReportLoader.showing
                                            || batchRenameDialogLoader.showing
@@ -1811,6 +1811,9 @@ ApplicationWindow {
                                 }
                                 ApplicationCommand {
                                     actionId: "split"
+                                }
+                                ApplicationCommand {
+                                    actionId: "editContextMenus"
                                 }
                                 ApplicationCommand {
                                     actionId: "editToolbar"
@@ -5332,6 +5335,10 @@ ApplicationWindow {
         }
         target: window.selectionStatusModel
     }
+    ContextEditor {
+        id: contextEditor
+        store: primaryFolder
+    }
     ToolbarEditor {
         id: toolbarEditor
         store: primaryFolder
@@ -6200,6 +6207,7 @@ ApplicationWindow {
                 directoryModel: primaryFolder
                 externalModalOpen: window.anyModalOpen
                 contextCommands: window.contextCommands
+                menuProfile: contextEditor.profile
                 pasteEnabled: writableLocation && window.canPasteFiles &&
                               !activeDirectoryModel.busy && !activeDirectoryModel.trashing
                 pasteReadPending: window.pasteView === view
@@ -6351,6 +6359,7 @@ ApplicationWindow {
                         directoryModel: secondaryFolder
                         externalModalOpen: window.anyModalOpen
                         contextCommands: window.contextCommands
+                        menuProfile: contextEditor.profile
                         pasteEnabled: writableLocation && window.canPasteFiles &&
                                       !activeDirectoryModel.busy && !activeDirectoryModel.trashing
                         pasteReadPending: window.pasteView === secondaryView
@@ -8642,6 +8651,7 @@ ApplicationWindow {
                 }), action(
                 "split", qsTr("Split view"), "view_column", ["Ctrl+Alt+E"], "", () => window.toggleSplit(
                                                                                           )), action(
+                "editContextMenus", qsTr("Customize context menus"), "edit", [], "", () => contextEditor.showEditor()), action(
                 "editToolbar", qsTr("Customize toolbar"), "edit", [], "", () => toolbarEditor.showEditor()), action(
                 "pairNavigation", pairedNavigation.commandText, "link", [],
                 pairedNavigation.linked || pairedNavigation.available ? "" : unavailable,

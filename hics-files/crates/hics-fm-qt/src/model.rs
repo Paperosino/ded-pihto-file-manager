@@ -390,6 +390,12 @@ pub(crate) mod qobject {
         #[cxx_name = "saveToolbarProfile"]
         fn save_toolbar_profile(self: &FolderModel, profile: &QString) -> bool;
         #[qinvokable]
+        #[cxx_name = "contextMenuProfile"]
+        fn context_menu_profile(self: &FolderModel) -> QString;
+        #[qinvokable]
+        #[cxx_name = "saveContextMenuProfile"]
+        fn save_context_menu_profile(self: &FolderModel, profile: &QString) -> bool;
+        #[qinvokable]
         #[cxx_name = "primaryPercent"]
         fn primary_percent(self: &FolderModel) -> i32;
         #[qinvokable]

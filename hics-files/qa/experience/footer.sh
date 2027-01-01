@@ -30,6 +30,7 @@ names-exfat|names-smbnetfs|names-unknown|names-paste)
     test "$base/out/sample" -ef "$base/out/Sample"
     ;;
 esac
+if [[ $3 == context-edit ]]; then mkdir "$base/home/folder"; fi
 if [[ $3 == pair ]]; then
     for side in home right; do mkdir -p "$base/$side/same/100% A" "$base/$side/return"; done
     mkdir -p "$base/home/missing/leaf" "$base/home/blocked" "$base/home/skip" "$base/outside"
@@ -59,10 +60,11 @@ for n in {001..080}; do echo abc >"$base/home/file$n"; done
 fi
 g++ -shared -fPIC -o "$base/probe.so" "$probe" $(pkg-config --cflags --libs Qt6Quick Qt6Test)
 modes=("$3")
+if [[ $3 == context-edit ]]; then modes+=(context-restart); fi
 if [[ $3 == toolbar-edit ]]; then modes+=(toolbar-restart); fi
 for mode in "${modes[@]}"; do
 log="$base/preview.log"
-if [[ $mode == toolbar-restart ]]; then log="$base/restart.log"; fi
+if [[ $mode == toolbar-restart || $mode == context-restart ]]; then log="$base/restart.log"; fi
 timeout 90 bwrap 9>&- --die-with-parent --unshare-all --new-session --ro-bind /usr /usr --ro-bind-try /var/cache/fontconfig /var/cache/fontconfig \
     --symlink usr/lib /lib --symlink usr/lib /lib64 --ro-bind /etc /etc --proc /proc --dev /dev \
     --ro-bind "$app" /app --ro-bind "$(dirname "$app")/hics-fm-preview" /hics-fm-preview \

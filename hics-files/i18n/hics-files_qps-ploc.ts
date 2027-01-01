@@ -1518,6 +1518,10 @@ Méŕĝé ĉómƀíńéš áĺĺ ƒóĺđéŕ ṕáíŕš áńđ áđđš óńĺ
     <context>
         <name>HicsFileManager</name>
         <message>
+            <source>Customize context menus</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉúšţómížé ĉóńţéẋţ méńúš········</translation>
+        </message>
+        <message>
             <source>Customize toolbar</source>
             <translation>Ĥíĉš Fíĺéš: Ĉúšţómížé ţóóĺƀáŕ·····</translation>
         </message>
@@ -10164,6 +10168,116 @@ Changed: %2. Errors: %3.</source>
         <message>
             <source>Apply</source>
             <translation>Ĥíĉš Fíĺéš: Áṕṕĺý·</translation>
+        </message>
+    </context>
+    <context>
+        <name>ContextEditor</name>
+        <message>
+            <source>Apply</source>
+            <translation>Ĥíĉš Fíĺéš: Áṕṕĺý·</translation>
+        </message>
+        <message>
+            <source>Background</source>
+            <translation>Ĥíĉš Fíĺéš: Ɓáĉķĝŕóúńđ···</translation>
+        </message>
+        <message>
+            <source>Cancel</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉáńĉéĺ··</translation>
+        </message>
+        <message>
+            <source>Cannot save this layout.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉáńńóţ šáṽé ţĥíš ĺáýóúţ.········</translation>
+        </message>
+        <message>
+            <source>Customize context menus</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉúšţómížé ĉóńţéẋţ méńúš········</translation>
+        </message>
+        <message>
+            <source>File</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒíĺé·</translation>
+        </message>
+        <message>
+            <source>File actions</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒíĺé áĉţíóńš····</translation>
+        </message>
+        <message>
+            <source>Folder</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒóĺđéŕ··</translation>
+        </message>
+        <message>
+            <source>Hide</source>
+            <translation>Ĥíĉš Fíĺéš: Ĥíđé·</translation>
+        </message>
+        <message>
+            <source>More</source>
+            <translation>Ĥíĉš Fíĺéš: Móŕé·</translation>
+        </message>
+        <message>
+            <source>Move down</source>
+            <translation>Ĥíĉš Fíĺéš: Móṽé đóŵń···</translation>
+        </message>
+        <message>
+            <source>Move up</source>
+            <translation>Ĥíĉš Fíĺéš: Móṽé úṕ··</translation>
+        </message>
+        <message>
+            <source>Multiple items</source>
+            <translation>Ĥíĉš Fíĺéš: Múĺţíṕĺé íţémš····</translation>
+        </message>
+        <message>
+            <source>Next context</source>
+            <translation>Ĥíĉš Fíĺéš: Ńéẋţ ĉóńţéẋţ····</translation>
+        </message>
+        <message>
+            <source>No visible commands</source>
+            <translation>Ĥíĉš Fíĺéš: Ńó ṽíšíƀĺé ĉómmáńđš······</translation>
+        </message>
+        <message>
+            <source>Paste as</source>
+            <translation>Ĥíĉš Fíĺéš: Ṕášţé áš··</translation>
+        </message>
+        <message>
+            <source>Preview</source>
+            <translation>Ĥíĉš Fíĺéš: Ṕŕéṽíéŵ··</translation>
+        </message>
+        <message>
+            <source>Previous context</source>
+            <translation>Ĥíĉš Fíĺéš: Ṕŕéṽíóúš ĉóńţéẋţ·····</translation>
+        </message>
+        <message>
+            <source>Reset this context</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéšéţ ţĥíš ĉóńţéẋţ······</translation>
+        </message>
+        <message>
+            <source>Selection</source>
+            <translation>Ĥíĉš Fíĺéš: Šéĺéĉţíóń···</translation>
+        </message>
+        <message>
+            <source>Show</source>
+            <translation>Ĥíĉš Fíĺéš: Šĥóŵ·</translation>
+        </message>
+        <message>
+            <source>Top level</source>
+            <translation>Ĥíĉš Fíĺéš: Ţóṕ ĺéṽéĺ···</translation>
+        </message>
+    </context>
+    <context>
+        <name>ContextProjection</name>
+        <message>
+            <source>File actions</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒíĺé áĉţíóńš····</translation>
+        </message>
+        <message>
+            <source>More</source>
+            <translation>Ĥíĉš Fíĺéš: Móŕé·</translation>
+        </message>
+        <message>
+            <source>Paste as</source>
+            <translation>Ĥíĉš Fíĺéš: Ṕášţé áš··</translation>
+        </message>
+        <message>
+            <source>Selection</source>
+            <translation>Ĥíĉš Fíĺéš: Šéĺéĉţíóń···</translation>
         </message>
     </context>
 </TS>

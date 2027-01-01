@@ -165,6 +165,12 @@ impl qobject::FolderModel {
     pub fn save_toolbar_profile(&self, profile: &QString) -> bool {
         crate::view_store::toolbar::save(&profile.to_string())
     }
+    pub fn context_menu_profile(&self) -> QString {
+        QString::from(&crate::view_store::context_menus::load())
+    }
+    pub fn save_context_menu_profile(&self, profile: &QString) -> bool {
+        crate::view_store::context_menus::save(&profile.to_string())
+    }
     pub fn primary_percent(&self) -> i32 {
         crate::view_store::primary_percent()
     }
