@@ -1505,6 +1505,14 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
     <context>
         <name>HicsFileManager</name>
         <message>
+            <source>The system could not open the file. Check the default application and access permissions.</source>
+            <translation>The system could not open the file. Check the default application and access permissions.</translation>
+        </message>
+        <message>
+            <source>Show selection checkboxes</source>
+            <translation>Show selection checkboxes</translation>
+        </message>
+        <message>
             <source>Custom actions</source>
             <translation>Custom actions</translation>
         </message>

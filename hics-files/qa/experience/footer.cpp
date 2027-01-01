@@ -62,6 +62,49 @@ static void probe(QQuickWindow *w, QQmlEngine *) {
   bool fixed = qgetenv("FOOTER_MODE") == "fixed";
   check(QTest::qWaitFor([&] { return v->property("count").toInt() == 80; }),
         "file count");
+  if (qgetenv("FOOTER_MODE") == "classic" || qgetenv("FOOTER_MODE") == "boxes") {
+    const bool boxes = qgetenv("FOOTER_MODE") == "boxes";
+    w->resize(1366, 768);
+    frame();
+    auto row = [&](int index) -> QQuickItem * {
+      for (auto c : v->property("contentItem").value<QQuickItem *>()->childItems())
+        if (c->property("name").isValid() && c->property("index").toInt() == index)
+          return c;
+      return nullptr;
+    };
+    auto choose = [&](int index, Qt::KeyboardModifiers modifiers, int mask) {
+      check(row(index), "target row");
+      const auto pos = rect(row(index)).center().toPoint();
+      QTest::mouseMove(w, pos);
+      frame();
+      QTest::mouseClick(w, Qt::LeftButton, modifiers, pos);
+      frame();
+      int actual = 0;
+      for (int i = 0; i < 6; ++i)
+        if (row(i) && row(i)->property("isSelected").toBool()) actual |= (1 << i);
+      fprintf(stderr, "index=%d expected=%d actual=%d\n", index, mask, actual);
+      for (int i = 0; i < 6; ++i) {
+        auto *r = row(i);
+        check(r && r->property("isSelected").toBool() == bool(mask & (1 << i)),
+              "selection membership");
+      }
+      auto *box = row(index)->findChild<QQuickItem *>("rowSelectionBox");
+      check(bool(box && box->isVisible()) == boxes, "checkbox policy");
+      auto *mark = row(index)->findChild<QQuickItem *>("selectionMark");
+      check(mark && !mark->isVisible(), "redundant vertical mark");
+    };
+    choose(1, Qt::NoModifier, 2);
+    choose(5, Qt::ControlModifier, 34);
+    // Ctrl toggles membership while keeping the plain click anchor at 1.
+    choose(3, Qt::ControlModifier | Qt::ShiftModifier, 46);
+    choose(1, Qt::NoModifier, 2);
+    choose(3, Qt::ShiftModifier, 14);
+    choose(2, Qt::ControlModifier, 10);
+    check(w->grabWindow().save("/work/selected.png"), "selection image");
+    fprintf(stderr, "PASS footer selection boxes=%d\n", boxes);
+    qApp->quit();
+    return;
+  }
   for (auto size : {QSize(1024, 600), QSize(1366, 768)}) {
     w->resize(size);
     frame();

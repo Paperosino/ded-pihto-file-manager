@@ -4,9 +4,13 @@ if (qgetenv("FOOTER_MODE") == "toolbar") {
   auto *journal = item("recoveryButton");
   auto *menu = w->findChild<QObject *>("toolbarMoreMenu");
   check(menu, "more menu");
-  for (int width : {1366, 1024, 800, 640, 480, 1100, 1920, 1024}) {
+  for (int width : {1366, 1024, 800, 640, 480, 1100, 1916, 1920, 2560, 1024}) {
     w->resize(width, 760);
     frame();
+    auto *path = item("navigationPathBar");
+    fprintf(stderr, "window=%d path=%.1f\n", width, path->width());
+    if (width >= 1400)
+      check(path->width() >= 0.37 * width, "address squeezed by actions");
     int hidden = 0;
     for (auto *button : strip->childItems()) {
       // Delegates are siblings of the non-rendering repeater.

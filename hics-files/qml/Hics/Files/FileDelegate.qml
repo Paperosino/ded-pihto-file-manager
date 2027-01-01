@@ -153,7 +153,7 @@ Rectangle {
         }
     }
     SelectionMark {
-        selected: row.isSelected
+        selected: row.isSelected && row.controller.icons
         horizontal: row.controller.icons
     }
     Item {
@@ -196,7 +196,8 @@ Rectangle {
             anchors.centerIn: iconSlot
             width: Math.max(24, iconSlot.width)
             height: Math.min(width, row.height)
-            active: !row.disposing && !row.controller.icons && (pointer.hovered || row.isSelected)
+            active: !row.disposing && !row.controller.icons && hicsPreferences.selectionBoxes
+                    && (pointer.hovered || row.isSelected)
                     && row.controller.inlineRenameUri !== row.entryUri
             sourceComponent: Rectangle {
                 objectName: "rowSelectionBox"

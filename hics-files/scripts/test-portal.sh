@@ -30,3 +30,4 @@ else
     exec_sandbox=()
 fi
 "${exec_sandbox[@]}" dbus-run-session --config-file="$task_build/bus.conf" -- "$task_build/test-portal"
+HICS_TEST_PROTECTED=1 "${exec_sandbox[@]}" dbus-run-session --config-file="$task_build/bus.conf" -- "$task_build/test-portal"

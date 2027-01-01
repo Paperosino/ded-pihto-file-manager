@@ -1966,10 +1966,11 @@ ApplicationWindow {
                 }
                 Item {
                     id: pathBar
+                    objectName: "navigationPathBar"
                     readonly property bool editing: address.activeFocus || address.text
                                                     !== folder.location
                     readonly property string location: activeFileView.activeLocation
-                    Layout.minimumWidth: Theme.scaled(140)
+                    Layout.minimumWidth: headerGrid.columns === 2 ? Math.round(headerGrid.width * 0.39) : Theme.scaled(140)
                     Layout.fillWidth: true
                     implicitHeight: Math.max(address.implicitHeight, editPath.implicitHeight)
                     LayoutMirroring.enabled: false
@@ -2762,6 +2763,20 @@ ApplicationWindow {
                                 symbol: "touch_app"
                                 checkable: true
                                 checked: hicsPreferences.singleClickOpen
+                                enabled: hicsPreferences.ready && !hicsPreferences.busy
+                            }
+                            HicsMenuItem {
+                                onTriggered: {
+                                    hicsPreferences.requestSelectionBoxes(
+                                                !hicsPreferences.selectionBoxes);
+                                    // MenuItem toggles optimistically; only a successful write commits policy.
+                                    checked = Qt.binding(() => hicsPreferences.selectionBoxes);
+                                }
+                                objectName: "selectionBoxesAction"
+                                text: qsTr("Show selection checkboxes")
+                                symbol: "check_box"
+                                checkable: true
+                                checked: hicsPreferences.selectionBoxes
                                 enabled: hicsPreferences.ready && !hicsPreferences.busy
                             }
                             HicsMenuItem {
@@ -4141,7 +4156,9 @@ ApplicationWindow {
             window.announceError(activation.preparationError);
         }
         function onPortalErrorChanged() {
-            window.announceError(activation.portalError);
+            portalDetails.checked = false;
+            if (activation.portalError.length)
+                window.announceError(qsTr("The system could not open the file. Check the default application and access permissions."));
         }
         target: activation
     }
@@ -6958,11 +6975,28 @@ ApplicationWindow {
             text: activation.associationFailed ? qsTr(
                                                      "Application started, but the default could not be saved.") :
                                                  activation.preparationError
-                                                 || activation.portalError
+                                                 || qsTr("The system could not open the file. Check the default application and access permissions.")
             textFormat: Text.PlainText
             wrapMode: Text.Wrap
             color: Theme.error
             Accessible.role: Accessible.AlertMessage
+        }
+        ToolbarButton {
+            id: portalDetails
+            visible: activation.portalError.length > 0
+            text: qsTranslate("CopyReportDialog", "Details")
+            checkable: true
+            compact: true
+        }
+        Label {
+            Layout.fillWidth: true
+            visible: portalDetails.visible && portalDetails.checked
+            text: activation.portalError
+            textFormat: Text.PlainText
+            wrapMode: Text.WrapAnywhere
+            maximumLineCount: 4
+            elide: Text.ElideRight
+            color: Theme.onSurface
         }
         RowLayout {
             visible: activation.preparing || activation.portalBusy

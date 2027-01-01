@@ -7,6 +7,7 @@ use cxx_qt_lib::QString;
 use hics_fm_backend_local::{LocalBackend, PreparedFile, PreparedOpen};
 
 mod desktop;
+pub use qobject::portal_worker;
 #[cxx_qt::bridge(namespace = "hics")]
 mod qobject {
     #[namespace = ""]
@@ -17,6 +18,7 @@ mod qobject {
     unsafe extern "C++" {
         include!("portal_client.h");
         type PortalClient;
+        fn portal_worker(ask: bool, writable: bool) -> i32;
     }
     extern "RustQt" {
         #[qobject]

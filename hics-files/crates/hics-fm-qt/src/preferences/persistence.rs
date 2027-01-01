@@ -91,7 +91,7 @@ pub(super) fn preserve_unknown(
         ("telemetry", &["enabled", "consent_version"]),
         ("ops", &["copy", "rename_presets"]),
         ("search", &["respect_gitignore", "index"]),
-        ("view", &["size_units", "single_click_open", "hover_preview"]),
+        ("view", &["size_units", "single_click_open", "hover_preview", "selection_boxes"]),
         (
             "interaction",
             &["autoscroll_max_px_s", "rename_select_basename_only", "drag_open_folder_ms"],

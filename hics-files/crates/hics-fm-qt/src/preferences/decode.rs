@@ -74,6 +74,9 @@ pub(super) fn decode(bytes: &[u8]) -> Result<DocumentMut, Failure> {
         if table.get("hover_preview").is_some_and(|item| item.as_bool().is_none()) {
             return Err(Failure::new("invalid", "view.hover_preview must be a boolean"));
         }
+        if table.get("selection_boxes").is_some_and(|item| item.as_bool().is_none()) {
+            return Err(Failure::new("invalid", "view.selection_boxes must be a boolean"));
+        }
     }
     if let Some(interaction) = document.get("interaction") {
         let Some(table) = interaction.as_table_like() else {
@@ -218,6 +221,11 @@ pub(super) fn policies(document: &DocumentMut) -> Policies {
             .and_then(|n| i32::try_from(n).ok())
             .unwrap_or(700),
         DesktopPolicy {
+            selection_boxes: document
+                .get("view")
+                .and_then(|v| v.get("selection_boxes"))
+                .and_then(toml_edit::Item::as_bool)
+                .unwrap_or(false),
             auto_mount: document
                 .get("storage")
                 .and_then(|table| table.get("auto_mount_removable"))

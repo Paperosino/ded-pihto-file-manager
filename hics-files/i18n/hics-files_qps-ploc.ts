@@ -1518,6 +1518,14 @@ Méŕĝé ĉómƀíńéš áĺĺ ƒóĺđéŕ ṕáíŕš áńđ áđđš óńĺ
     <context>
         <name>HicsFileManager</name>
         <message>
+            <source>The system could not open the file. Check the default application and access permissions.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé šýšţém ĉóúĺđ ńóţ óṕéń ţĥé ƒíĺé. Ĉĥéĉķ ţĥé đéƒáúĺţ áṕṕĺíĉáţíóń áńđ áĉĉéšš ṕéŕmíššíóńš.·······························</translation>
+        </message>
+        <message>
+            <source>Show selection checkboxes</source>
+            <translation>Ĥíĉš Fíĺéš: Šĥóŵ šéĺéĉţíóń ĉĥéĉķƀóẋéš········</translation>
+        </message>
+        <message>
             <source>Custom actions</source>
             <translation>Ĥíĉš Fíĺéš: Ĉúšţóm áĉţíóńš····</translation>
         </message>

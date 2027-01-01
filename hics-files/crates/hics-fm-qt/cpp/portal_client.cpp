@@ -8,6 +8,11 @@
 #include <QUuid>
 #include <QUrl>
 #include <limits>
+#include <QCoreApplication>
+#include <QSocketNotifier>
+#include <sys/prctl.h>
+#include <unistd.h>
+#include <fcntl.h>
 
 namespace hics {
 namespace {
@@ -29,6 +34,7 @@ PortalClient::PortalClient(QObject* parent) : QObject(parent),
         });
 }
 PortalClient::~PortalClient() {
+    stop_worker();
     disconnect_request();
     close_request(m_path);
 }
@@ -63,6 +69,7 @@ bool PortalClient::subscribe() {
     return false;
 }
 void PortalClient::cancel_portal() {
+    stop_worker();
     m_choosing = false;
     if (m_serial != std::numeric_limits<quint64>::max()) ++m_serial;
     m_timeout.stop();
@@ -73,6 +80,7 @@ void PortalClient::cancel_portal() {
     if (m_busy) { m_busy = false; emit portalBusyChanged(); }
 }
 void PortalClient::finish(uint response, const QString& error) {
+    stop_worker();
     if (!m_busy) return;
     m_timeout.stop();
     m_pendingOpen = QDBusMessage{};
@@ -165,6 +173,9 @@ bool PortalClient::start_portal(int descriptor, bool ask, bool writable, bool lo
         if (localFallback) { QTimer::singleShot(0,this,[this,serial=m_serial]{ if(serial==m_serial) emit portalUnavailable(); }); return false; }
         fail(tr("The file opening service is unavailable")); return false;
     }
+    // The portal inspects /proc/<sender>/root. Never make the GUI dumpable.
+    if (!localFallback && ::prctl(PR_GET_DUMPABLE) == 0)
+        return start_worker(descriptor, ask, writable);
     const QDBusUnixFileDescriptor file(descriptor); // Qt duplicates; caller retains ownership.
     if (!file.isValid()) { fail(tr("Could not transfer the file descriptor")); return false; }
     auto sender = m_bus.baseService();
@@ -187,6 +198,83 @@ bool PortalClient::start_portal(int descriptor, bool ask, bool writable, bool lo
     else check_version(QStringLiteral("org.freedesktop.portal.OpenURI"), serial);
     return true;
 }
+// Fresh exec, no GUI state. Share only the pinned file and a cancellation pipe.
+int portal_worker(bool ask, bool writable) {
+    if (::prctl(PR_GET_DUMPABLE) != 1 || ::fcntl(3, F_GETFD) < 0) return 2;
+    int argc = 1;
+    char name[] = "hics-fm-app";
+    char *argv[] = {name, nullptr};
+    QCoreApplication app(argc, argv);
+    PortalClient client;
+    QSocketNotifier cancel(0, QSocketNotifier::Read);
+    QObject::connect(&cancel, &QSocketNotifier::activated, &app, [&] {
+        client.cancel_portal();
+        app.exit(1);
+    });
+    QObject::connect(&client, &PortalClient::portalRequestReady, &app, [](const QString &path) {
+        std::printf("%s\n", qPrintable(path));
+        std::fflush(stdout);
+    });
+    QObject::connect(&client, &PortalClient::portalFinished, &app, [&](uint code) {
+        app.exit(int(code));
+    });
+    const int result = client.start_portal(3, ask, writable, false) ? app.exec() : 2;
+    if (result == 2) std::fprintf(stderr, "%s", qPrintable(client.portalError().left(1024)));
+    return result;
+}
+
+void PortalClient::stop_worker() {
+    if (!m_worker) return;
+    auto *child = m_worker;
+    m_worker = nullptr;
+    child->closeWriteChannel();
+    QTimer::singleShot(1500, child, &QProcess::kill);
+}
+
+bool PortalClient::start_worker(int fd, bool ask, bool writable) {
+    const QDBusUnixFileDescriptor pinned(fd);
+    if (!pinned.isValid()) { fail(tr("Could not transfer the file descriptor")); return false; }
+    auto *child = new QProcess(QCoreApplication::instance());
+    m_worker = child;
+    m_busy = true;
+    m_timeout.start();
+    const int source = pinned.fileDescriptor();
+    child->setChildProcessModifier([source] {
+        if (::dup2(source, 3) < 0 || ::fcntl(3, F_SETFD, 0) < 0) ::_exit(2);
+    });
+    QProcess::UnixProcessParameters params;
+    params.flags = QProcess::UnixProcessFlag::CloseFileDescriptors;
+    params.lowestFileDescriptorToClose = 4;
+    child->setUnixProcessParameters(params);
+    connect(child, &QProcess::readyReadStandardOutput, this, [this, child] {
+        if (m_worker == child && child->canReadLine())
+            emit portalRequestReady(QString::fromUtf8(child->readLine().trimmed()));
+    });
+    connect(child, &QProcess::finished, child, &QObject::deleteLater);
+    connect(child, &QProcess::errorOccurred, child, [child](auto error) {
+        if (error == QProcess::FailedToStart) child->deleteLater();
+    });
+    connect(child, &QProcess::errorOccurred, this, [this, child](auto error) {
+        if (m_worker == child && error == QProcess::FailedToStart) {
+            m_worker = nullptr;
+            fail(tr("The file opening service is unavailable"));
+        }
+    });
+    connect(child, &QProcess::finished, this, [this, child](int code, QProcess::ExitStatus status) {
+        if (m_worker != child) return;
+        m_worker = nullptr;
+        if (status == QProcess::NormalExit && (code == 0 || code == 1)) finish(uint(code));
+        else {
+            const auto details = QString::fromUtf8(child->readAllStandardError()).left(1024);
+            fail(details.isEmpty() ? tr("Could not open the file in the application") : details);
+        }
+    });
+    child->start(QStringLiteral("/proc/self/exe"),
+                 {QStringLiteral("--portal-worker"), QString::number(int(ask) + 2 * int(writable))});
+    emit portalBusyChanged();
+    return true;
+}
+
 void PortalClient::check_version(const QString& interface, quint64 serial) {
     auto version = QDBusMessage::createMethodCall(service, QStringLiteral("/org/freedesktop/portal/desktop"),
         QStringLiteral("org.freedesktop.DBus.Properties"), QStringLiteral("Get"));

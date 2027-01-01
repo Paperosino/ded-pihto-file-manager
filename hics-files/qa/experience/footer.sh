@@ -9,6 +9,7 @@ mkdir "$base"/{home,run,cache,config,data,state,storage}
 chmod 1777 "$base/storage"
 export TMPDIR="$base/run"
 python3 -B scripts/view_profile.py "$base/config"
+if [[ $3 == boxes ]]; then printf "\n[view]\nselection_boxes = true\n" >> "$base/config/hics-fm/config.toml"; fi
 case "$4" in 100|125|150) echo -e "\n[a11y]\nui_scale = $4" >> "$base/config/hics-fm/config.toml" ;; *) exit 2 ;; esac
 probe=qa/experience/footer.cpp
 options=()

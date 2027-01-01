@@ -124,7 +124,13 @@ public slots:
         file.close(); // The client and peer must own independent descriptor references.
     }
 };
+#include <sys/prctl.h>
 int main(int argc,char** argv) {
+    if (argc == 3 && QByteArray(argv[1]) == "--portal-worker") {
+        const auto flags = QByteArray(argv[2]).toInt();
+        return hics::portal_worker(flags & 1, flags & 2);
+    }
+    if (qEnvironmentVariableIsSet("HICS_TEST_PROTECTED") && prctl(PR_SET_DUMPABLE, 0)) return 31;
     QCoreApplication app(argc,argv);
     if (app.arguments().contains("--mock")) {
         MockPortal portal;

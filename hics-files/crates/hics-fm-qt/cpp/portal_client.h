@@ -7,7 +7,9 @@
 #include <QDBusServiceWatcher>
 #include <QTimer>
 
+#include <QProcess>
 namespace hics {
+int portal_worker(bool ask, bool writable);
 // Thin OpenFile client; callers provide a checked regular-file descriptor, never an Exec command.
 class PortalResponseReceiver final : public QObject {
     Q_OBJECT
@@ -44,6 +46,9 @@ signals:
 private slots:
     void portal_response(uint response, const QVariantMap& results);
 private:
+    QProcess *m_worker = nullptr;
+    void stop_worker();
+    bool start_worker(int fd, bool ask, bool writable);
     void disconnect_request();
     bool subscribe();
     void check_version(const QString& interface, quint64 serial);
