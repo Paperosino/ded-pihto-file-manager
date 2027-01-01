@@ -140,8 +140,30 @@ if (mode == "update-text" || mode == "update-edits" || mode == "update-image" ||
   w->resize(640, 480);
   frame();
   require(w->grabWindow().save("/work/differences.png"), "differences image");
-  if (mode == "update-image")
+  if (mode == "update-image") {
+    auto mix = item("imageMix");
+    auto zoom = item("imageZoom");
+    require(mix && zoom && item("imageMixValue") && item("imageZoomValue"),
+            "slider captions");
+    auto bounds = [](QQuickItem *control) {
+      return control->mapRectToScene(control->boundingRect());
+    };
+    require(bounds(mix).right() < bounds(zoom).left() &&
+                bounds(mix).contains(bounds(item("imageMixValue"))) &&
+                bounds(zoom).contains(bounds(item("imageZoomValue"))) &&
+                mix->property("availableHeight").toReal() >= 44 &&
+                zoom->property("availableHeight").toReal() >= 44 &&
+                item("imageMixValue")->property("text").toString() == "50%" &&
+                item("imageZoomValue")->property("text").toString() == "100%",
+            "distinct slider areas and values");
+    mix->forceActiveFocus();
+    QTest::keyClick(w, Qt::Key_Right);
+    frame();
+    require(preview->property("blend").toDouble() > 0.5 &&
+                preview->property("zoom").toDouble() == 1,
+            "keyboard adjusts only focused slider");
     click("closeDifferences");
+  }
   else
     QTest::keyClick(w, Qt::Key_Escape);
   wait([&] { return !preview->property("visible").toBool(); },

@@ -112,6 +112,67 @@ Dialog {
         change = change < 0 ? (delta > 0 ? 0 : count - 1) : (change + delta + count) % count;
         diff.positionViewAtIndex(aligned.starts[change], ListView.Beginning);
     }
+    component PreviewSlider: Slider {
+        id: slider
+        required property string caption
+        Layout.fillWidth: true
+        Layout.preferredWidth: 1
+        Layout.minimumWidth: Theme.touchTargetSize
+        implicitHeight: Theme.touchTargetSize + heading.implicitHeight
+        topPadding: heading.implicitHeight
+        bottomPadding: 0
+        horizontalPadding: Theme.spaceM
+        Accessible.name: caption
+        background: Rectangle {
+            anchors.fill: parent
+            color: Theme.surfaceContainer
+            radius: Theme.radiusSmall
+            RowLayout {
+                id: heading
+                x: slider.leftPadding
+                width: slider.availableWidth
+                Label {
+                    Layout.fillWidth: true
+                    topPadding: Theme.spaceS
+                    text: slider.caption
+                    color: Theme.onSurface
+                    elide: Text.ElideRight
+                }
+                Label {
+                    objectName: slider.objectName + "Value"
+                    topPadding: Theme.spaceS
+                    text: Math.round(slider.value * 100) + "%"
+                    color: Theme.primary
+                    font.bold: true
+                }
+            }
+            Rectangle {
+                x: slider.leftPadding
+                y: slider.topPadding + (slider.availableHeight - height) / 2
+                width: slider.availableWidth
+                height: Theme.scaled(5)
+                radius: height / 2
+                color: Theme.surfaceContainerHighest
+                Rectangle {
+                    x: slider.mirrored ? parent.width - width : 0
+                    width: parent.width * slider.position
+                    height: parent.height
+                    radius: parent.radius
+                    color: Theme.primary
+                }
+            }
+        }
+        handle: Rectangle {
+            x: slider.leftPadding + slider.visualPosition * (slider.availableWidth - width)
+            y: slider.topPadding + (slider.availableHeight - height) / 2
+            width: Theme.scaled(20)
+            height: width
+            radius: width / 2
+            color: Theme.primary
+            border.color: slider.visualFocus ? Theme.focusRingColor : Theme.surface
+            border.width: slider.visualFocus ? Theme.focusStrokeWidth : 1
+        }
+    }
     component Side: Rectangle {
         required property var entry
         required property bool leftSide
@@ -323,16 +384,11 @@ Dialog {
         RowLayout {
             Layout.fillWidth: true
             visible: root.pictures
-            Label {
-                visible: root.pictureMode !== 2
-                text: root.pictureMode === 1 ? qsTr("Divider") : qsTr("Opacity")
-                color: Theme.onSurface
-            }
-            Slider {
+            spacing: Theme.spaceL
+            PreviewSlider {
                 objectName: "imageMix"
                 visible: root.pictureMode !== 2
-                Layout.fillWidth: true
-                Accessible.name: root.pictureMode === 1 ? qsTr("Divider") : qsTr("Opacity")
+                caption: root.pictureMode === 1 ? qsTr("Divider") : qsTr("Opacity")
                 value: root.pictureMode === 1 ? root.split : root.blend
                 onMoved: {
                     if (root.pictureMode === 1)
@@ -341,15 +397,11 @@ Dialog {
                         root.blend = value;
                 }
             }
-            Label {
-                text: Math.round(root.zoom * 100) + "%"
-                color: Theme.onSurface
-            }
-            Slider {
+            PreviewSlider {
                 objectName: "imageZoom"
-                Layout.fillWidth: true
                 from: 1
                 to: 4
+                caption: qsTr("Zoom both images")
                 Keys.onPressed: event => {
                     if (event.key === Qt.Key_Home) {
                         viewport.cancelFlick();
@@ -360,7 +412,6 @@ Dialog {
                     }
                 }
                 value: root.zoom
-                Accessible.name: qsTr("Zoom both images")
                 onMoved: {
                     const x = (viewport.contentX + viewport.width / 2) / viewport.contentWidth;
                     const y = (viewport.contentY + viewport.height / 2) / viewport.contentHeight;
