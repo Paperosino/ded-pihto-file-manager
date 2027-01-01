@@ -1,0 +1,92 @@
+//! Window toolbar layouts. Persist identifiers only, never executable actions.
+use super::{request_save, runtime_store};
+use serde::Deserialize;
+use serde_json::Value;
+use std::collections::BTreeSet;
+
+#[derive(Deserialize, serde::Serialize)]
+#[serde(deny_unknown_fields)]
+struct Profile {
+    version: u8,
+    compact: bool,
+    small: Layout,
+    full: Layout,
+}
+
+#[derive(Deserialize, serde::Serialize)]
+#[serde(deny_unknown_fields)]
+struct Layout {
+    labels: bool,
+    order: Vec<String>,
+    hidden: Vec<String>,
+}
+
+impl Layout {
+    fn valid(&self) -> bool {
+        let Self { labels: _, order, hidden } = self;
+        let keys: BTreeSet<_> = order.iter().collect();
+        order.len() <= 96
+            && keys.len() == order.len()
+            && hidden.len() <= keys.len()
+            && hidden.iter().collect::<BTreeSet<_>>().len() == hidden.len()
+            && hidden.iter().all(|key| keys.contains(key))
+            && order.iter().all(|id| {
+                let key = id.strip_prefix(['#', '|', '@']).unwrap_or(id);
+                (1..=96).contains(&key.len())
+                    && key
+                        .bytes()
+                        .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'.' | b'-'))
+            })
+    }
+}
+
+pub(super) fn valid(value: &Value) -> bool {
+    serde_json::from_value::<Profile>(value.clone())
+        .is_ok_and(|p| p.version == 1 && p.small.valid() && p.full.valid())
+}
+
+pub(crate) fn load() -> String {
+    let store = runtime_store().lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    store.session.toolbar.to_string()
+}
+
+pub(crate) fn save(text: &str) -> bool {
+    if text.len() > 32 * 1024 {
+        return false;
+    }
+    let Ok(value) = serde_json::from_str::<Value>(text) else { return false };
+    if !valid(&value) {
+        return false;
+    }
+    let mut store = runtime_store().lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    if store.session.toolbar != value {
+        store.session.toolbar = value;
+        request_save();
+    }
+    true
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+    #[test]
+    fn keeps_two_layouts_and_rejects_bad_keys() -> Result<(), Box<dyn std::error::Error>> {
+        let mut profile = json!({"version":1,"compact":false,"small":{"labels":false,"order":[],"hidden":[]},"full":{"labels":true,"order":["#edit","copyFilesButton","|1","@paste"],"hidden":["@paste"]}});
+        let mut session = super::super::Session { toolbar: profile.clone(), ..Default::default() };
+        session = serde_json::from_slice(&serde_json::to_vec(&session)?)?;
+        session.validate();
+        assert_eq!(session.toolbar, profile, "both profiles survive session loading");
+        for bad in [
+            json!(["@paste", "@paste"]),
+            json!(["@paste", "../../file"]),
+            json!([""]),
+            json!(["|"]),
+            json!([]),
+        ] {
+            profile["full"]["order"] = bad;
+            assert!(!valid(&profile), "bad toolbar should not be applied");
+        }
+        Ok(())
+    }
+}

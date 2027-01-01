@@ -1505,6 +1505,10 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
     <context>
         <name>HicsFileManager</name>
         <message>
+            <source>Customize toolbar</source>
+            <translation>Customize toolbar</translation>
+        </message>
+        <message>
             <source>More actions</source>
             <translation>More actions</translation>
         </message>
@@ -10022,6 +10026,97 @@ Changed: %2. Errors: %3.</translation>
         <message>
             <source>Create matching folder</source>
             <translation>Create matching folder</translation>
+        </message>
+    </context>
+    <context>
+        <name>ToolbarEditor</name>
+        <message>
+            <source>View and selection</source>
+            <translation>View and selection</translation>
+        </message>
+        <message>
+            <source>File operations</source>
+            <translation>File operations</translation>
+        </message>
+        <message>
+            <source>Create and find</source>
+            <translation>Create and find</translation>
+        </message>
+        <message>
+            <source>Panels and properties</source>
+            <translation>Panels and properties</translation>
+        </message>
+        <message>
+            <source>Tools</source>
+            <translation>Tools</translation>
+        </message>
+        <message>
+            <source>Flexible space</source>
+            <translation>Flexible space</translation>
+        </message>
+        <message>
+            <source>Customize toolbar</source>
+            <translation>Customize toolbar</translation>
+        </message>
+        <message>
+            <source>Compact</source>
+            <translation>Compact</translation>
+        </message>
+        <message>
+            <source>Full</source>
+            <translation>Full</translation>
+        </message>
+        <message>
+            <source>Labels</source>
+            <translation>Labels</translation>
+        </message>
+        <message>
+            <source>Back</source>
+            <translation>Back</translation>
+        </message>
+        <message>
+            <source>Add command</source>
+            <translation>Add command</translation>
+        </message>
+        <message>
+            <source>Hide all</source>
+            <translation>Hide all</translation>
+        </message>
+        <message>
+            <source>Move up</source>
+            <translation>Move up</translation>
+        </message>
+        <message>
+            <source>Move down</source>
+            <translation>Move down</translation>
+        </message>
+        <message>
+            <source>Remove</source>
+            <translation>Remove</translation>
+        </message>
+        <message>
+            <source>Show</source>
+            <translation>Show</translation>
+        </message>
+        <message>
+            <source>Hide</source>
+            <translation>Hide</translation>
+        </message>
+        <message>
+            <source>Cannot save this layout.</source>
+            <translation>Cannot save this layout.</translation>
+        </message>
+        <message>
+            <source>Reset both layouts</source>
+            <translation>Reset both layouts</translation>
+        </message>
+        <message>
+            <source>Cancel</source>
+            <translation>Cancel</translation>
+        </message>
+        <message>
+            <source>Apply</source>
+            <translation>Apply</translation>
         </message>
     </context>
 </TS>

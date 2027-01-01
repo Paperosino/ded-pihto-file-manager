@@ -384,6 +384,12 @@ pub(crate) mod qobject {
         #[cxx_name = "restoreDirectory"]
         fn restore_directory(self: Pin<&mut FolderModel>, uri: &QString);
         #[qinvokable]
+        #[cxx_name = "toolbarProfile"]
+        fn toolbar_profile(self: &FolderModel) -> QString;
+        #[qinvokable]
+        #[cxx_name = "saveToolbarProfile"]
+        fn save_toolbar_profile(self: &FolderModel, profile: &QString) -> bool;
+        #[qinvokable]
         #[cxx_name = "primaryPercent"]
         fn primary_percent(self: &FolderModel) -> i32;
         #[qinvokable]

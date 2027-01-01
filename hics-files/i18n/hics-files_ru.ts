@@ -1518,6 +1518,10 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
     <context>
         <name>HicsFileManager</name>
         <message>
+            <source>Customize toolbar</source>
+            <translation>Настроить панель инструментов</translation>
+        </message>
+        <message>
             <source>More actions</source>
             <translation>Ещё действия</translation>
         </message>
@@ -10069,6 +10073,97 @@ Changed: %2. Errors: %3.</source>
         <message>
             <source>Create matching folder</source>
             <translation>Создать парную папку</translation>
+        </message>
+    </context>
+    <context>
+        <name>ToolbarEditor</name>
+        <message>
+            <source>View and selection</source>
+            <translation>Вид и выделение</translation>
+        </message>
+        <message>
+            <source>File operations</source>
+            <translation>Файловые операции</translation>
+        </message>
+        <message>
+            <source>Create and find</source>
+            <translation>Создание и поиск</translation>
+        </message>
+        <message>
+            <source>Panels and properties</source>
+            <translation>Панели и свойства</translation>
+        </message>
+        <message>
+            <source>Tools</source>
+            <translation>Инструменты</translation>
+        </message>
+        <message>
+            <source>Flexible space</source>
+            <translation>Гибкий разделитель</translation>
+        </message>
+        <message>
+            <source>Customize toolbar</source>
+            <translation>Настроить панель инструментов</translation>
+        </message>
+        <message>
+            <source>Compact</source>
+            <translation>Компактная</translation>
+        </message>
+        <message>
+            <source>Full</source>
+            <translation>Полная</translation>
+        </message>
+        <message>
+            <source>Labels</source>
+            <translation>Подписи</translation>
+        </message>
+        <message>
+            <source>Back</source>
+            <translation>Назад</translation>
+        </message>
+        <message>
+            <source>Add command</source>
+            <translation>Добавить команду</translation>
+        </message>
+        <message>
+            <source>Hide all</source>
+            <translation>Скрыть всё</translation>
+        </message>
+        <message>
+            <source>Move up</source>
+            <translation>Выше</translation>
+        </message>
+        <message>
+            <source>Move down</source>
+            <translation>Ниже</translation>
+        </message>
+        <message>
+            <source>Remove</source>
+            <translation>Убрать</translation>
+        </message>
+        <message>
+            <source>Show</source>
+            <translation>Показать</translation>
+        </message>
+        <message>
+            <source>Hide</source>
+            <translation>Скрыть</translation>
+        </message>
+        <message>
+            <source>Cannot save this layout.</source>
+            <translation>Не удалось сохранить настройку панели.</translation>
+        </message>
+        <message>
+            <source>Reset both layouts</source>
+            <translation>Сбросить оба варианта</translation>
+        </message>
+        <message>
+            <source>Cancel</source>
+            <translation>Отмена</translation>
+        </message>
+        <message>
+            <source>Apply</source>
+            <translation>Применить</translation>
         </message>
     </context>
 </TS>

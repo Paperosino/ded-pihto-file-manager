@@ -41,6 +41,7 @@ const TREE_BYTES: usize = 128 * 1024;
 
 mod document;
 mod sidebar_width;
+pub(crate) mod toolbar;
 pub(crate) use sidebar_width::{places_width, set_places_width};
 
 const PICKER_LIMIT: usize = 32;
@@ -85,6 +86,8 @@ struct Session {
     split: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     primary_percent: Option<i32>,
+    #[serde(skip_serializing_if = "serde_json::Value::is_null")]
+    toolbar: serde_json::Value,
     #[serde(skip_serializing_if = "Option::is_none")]
     places_width: Option<i32>,
     use_modes: bool,
@@ -115,6 +118,9 @@ impl Session {
         });
         self.picker_folders.truncate(PICKER_LIMIT);
         self.primary_percent = self.primary_percent.filter(|n| (20..=80).contains(n));
+        if !self.toolbar.is_null() && !toolbar::valid(&self.toolbar) {
+            self.toolbar = serde_json::Value::Null;
+        }
         self.places_width = sidebar_width::validate(self.places_width);
         self.window = self.window.filter(|geometry| geometry.valid());
         self.tabs = self.tabs.take().and_then(valid_tabs);

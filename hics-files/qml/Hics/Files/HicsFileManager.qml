@@ -1675,7 +1675,7 @@ ApplicationWindow {
     font.family: Theme.fontFamily
     header: Rectangle {
         enabled: !activeFileView.newFolderEditing
-        height: Math.max(Theme.scaled(window.width < 1400 ? 120 : 72), headerGrid.implicitHeight
+        height: Math.max(Theme.scaled(window.width < 1400 && actionStrip.visible ? 120 : 72), headerGrid.implicitHeight
                          + Theme.medium * 2)
         color: Theme.surfaceContainer
         GridLayout {
@@ -1811,6 +1811,9 @@ ApplicationWindow {
                                 }
                                 ApplicationCommand {
                                     actionId: "split"
+                                }
+                                ApplicationCommand {
+                                    actionId: "editToolbar"
                                 }
                                 ApplicationCommand {
                                     actionId: "pairNavigation"
@@ -2191,12 +2194,18 @@ ApplicationWindow {
                     visible: address.text !== folder.location
                 }
             }
-            Row {
+            Item {
                 id: actionStrip
-                // Measure all eligible buttons, even those currently represented in More.
-                // Never use visible as an input to its own width policy.
-                readonly property var commands: Array.from(children).filter(c => c !== moreActions && c.inContext !== false)
-                readonly property real fullRowWidth: commands.reduce((w,c) => w + c.implicitWidth + spacing, -spacing)
+                readonly property real spacing: toolbarEditor.current.compact ? Theme.small : Theme.spaceM
+                readonly property bool iconOnly: !toolbarEditor.layout.labels || width < Theme.scaled(1320)
+                readonly property var commands: {
+                    const byName = new Map()
+                    for (const child of children)
+                        if (child.objectName && child.inContext !== false)
+                            byName.set(child.objectName, child)
+                    return toolbarEditor.shown.map(key => byName.get(key)).filter(Boolean)
+                }
+                readonly property real fullRowWidth: Math.max(0, commands.reduce((w,c) => w + c.implicitWidth + spacing, -spacing))
                 readonly property var overflow: {
                     let needed = fullRowWidth
                     const hidden = []
@@ -2212,18 +2221,47 @@ ApplicationWindow {
                     }
                     return commands.filter(c => hidden.includes(c))
                 }
+                readonly property var offsets: {
+                    const offsets = new Map()
+                    const slots = toolbarEditor.shown
+                    const gaps = slots.filter(key => key.startsWith("|")).length
+                    const buttons = commands.filter(c => !overflow.includes(c))
+                    if (overflow.length) buttons.push(moreActions)
+                    const free = width - buttons.reduce((w,c) => w + c.implicitWidth + spacing, -spacing)
+                    let offset = 0
+                    let index = 0
+                    for (const key of slots.concat("toolbarMore")) {
+                        if (key.startsWith("|")) {
+                            offset += Math.max(0, free) / gaps
+                        } else if (index < buttons.length && buttons[index].objectName === key) {
+                            const button = buttons[index++]
+                            offsets.set(key, window.mirrored ? width - offset - button.implicitWidth : offset)
+                            offset += button.implicitWidth + spacing
+                        }
+                    }
+                    return offsets
+                }
+                function position(button: Item): real {
+                    return offsets.get(button.objectName) ?? 0
+                }
                 objectName: "actionToolbar"
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
                 Layout.alignment: Qt.AlignRight
                 Layout.preferredWidth: fullRowWidth
-                spacing: Theme.small
-                ToolbarButton {
+                visible: commands.length > 0
+                implicitHeight: Math.max(Theme.touchTargetSize, Theme.scaled(40))
+                component PinnedCommand: ToolbarButton {
+                    x: actionStrip.position(this)
+                    visible: actionStrip.commands.includes(this)
+                    compact: actionStrip.iconOnly
+                }
+                PinnedCommand {
                     onClicked: selectionMenu.popup()
                     objectName: "selectionButton"
                     text: qsTr("Selection")
                     symbol: "select_all"
-                    compact: true
+
                     HicsMenu {
                         id: selectionMenu
                         property string pendingPanel: ""
@@ -2363,7 +2401,7 @@ ApplicationWindow {
                         }
                     }
                 }
-                ToolbarButton {
+                PinnedCommand {
                     // The view switch is the only way to reach the modes by mouse, so it is
                     // named: a probe has to find the control the user presses, not call
                     // `setMode` behind their back.
@@ -2390,7 +2428,7 @@ ApplicationWindow {
                                                            ? "gallery_thumbnail" :
                                                              activeFileView.treeActive
                                                              ? "account_tree" : "view_list"
-                    compact: window.width < Theme.space4XL * 20
+                    compact: !toolbarEditor.profile ? window.width < Theme.space4XL * 20 : actionStrip.iconOnly
                     checked: viewMenu.chainOpen
                     contentColor: checked ? Theme.onPrimaryContainer : Theme.onSurface
                     HicsMenu {
@@ -2855,7 +2893,11 @@ ApplicationWindow {
                     }
                 }
                 Item {
-                    implicitWidth: Math.max(Theme.touchTargetSize, Theme.scaled(48))
+                    readonly property string text: sortButton.text
+                    objectName: "sortSlot"
+                    x: actionStrip.position(this)
+                    visible: actionStrip.commands.includes(this)
+                    implicitWidth: Math.max(Theme.touchTargetSize, Theme.scaled(48), sortButton.implicitWidth)
                     implicitHeight: Math.max(Theme.touchTargetSize, Theme.scaled(40))
                     ToolbarButton {
                         id: sortButton
@@ -2873,7 +2915,7 @@ ApplicationWindow {
                                                                                                 qsTr("name")).arg(
                                   folder.sortDescending ? qsTr("descending") : qsTr("ascending"))
                         symbol: folder.sortDescending ? "arrow_downward" : "arrow_upward"
-                        compact: true
+                        compact: actionStrip.iconOnly
                         enabled: !folder.busy
                         Loader {
                             id: sortMenuLoader
@@ -2965,12 +3007,12 @@ ApplicationWindow {
                         compact: true
                     }
                 }
-                ToolbarButton {
+                PinnedCommand {
                     id: openMenuButton
                     onClicked: openMenu.open()
                     text: qsTr("Open", "verb")
                     symbol: "open_in_new"
-                    compact: true
+
                     objectName: "openMenuButton"
                     enabled: !folder.busy && !activation.preparing && !activation.portalBusy
                     HicsMenu {
@@ -3014,7 +3056,9 @@ ApplicationWindow {
                 component StripCommand: ToolbarButton {
                     required property int collapseOrder
                     property bool inContext: true
-                    visible: inContext && !actionStrip.overflow.includes(this)
+                    x: actionStrip.position(this)
+                    visible: actionStrip.commands.includes(this) && !actionStrip.overflow.includes(this)
+                    compact: !toolbarEditor.layout.labels
                 }
                 StripCommand {
                     onClicked: registry.dispatch("copy")
@@ -3022,7 +3066,6 @@ ApplicationWindow {
                     objectName: "copyFilesButton"
                     text: qsTr("Copy")
                     symbol: "content_copy"
-                    compact: true
                     enabled: activeFileView.selectionCount > 0 && !folder.busy
                 }
                 StripCommand {
@@ -3031,7 +3074,6 @@ ApplicationWindow {
                     objectName: "copyToButton"
                     text: qsTr("Copy to…")
                     symbol: "file_copy"
-                    compact: true
                     enabled: activeFileView.selectionCount > 0 && !folder.busy
                 }
                 StripCommand {
@@ -3040,7 +3082,6 @@ ApplicationWindow {
                     objectName: "pasteFilesButton"
                     text: qsTr("Paste")
                     symbol: "content_paste"
-                    compact: true
                     enabled: !folder.volumeReadOnly && window.canPasteFiles && !folder.busy &&
                              !folder.trashing
                 }
@@ -3050,7 +3091,6 @@ ApplicationWindow {
                     objectName: "moveToButton"
                     text: qsTr("Move to…")
                     symbol: "drive_file_move"
-                    compact: true
                     enabled: !folder.volumeReadOnly && activeFileView.selectionCount > 0 &&
                              !folder.busy && !folder.trashing
                 }
@@ -3060,7 +3100,6 @@ ApplicationWindow {
                     objectName: "renameButton"
                     text: qsTr("Rename")
                     symbol: "edit"
-                    compact: true
                     enabled: !folder.volumeReadOnly && !folder.busy && !folder.creatingDirectory
                              && activeFileView.selectionCount > 0
                 }
@@ -3070,7 +3109,6 @@ ApplicationWindow {
                     objectName: "newFolderButton"
                     text: qsTr("Create folder")
                     symbol: "create_new_folder"
-                    compact: true
                     enabled: !folder.volumeReadOnly && !folder.busy && !folder.creatingDirectory
                 }
                 StripCommand {
@@ -3079,7 +3117,6 @@ ApplicationWindow {
                     objectName: "newFileButton"
                     text: qsTr("Create file")
                     symbol: "note_add"
-                    compact: true
                     enabled: !folder.volumeReadOnly && !folder.busy && !folder.creatingDirectory
                 }
                 StripCommand {
@@ -3088,7 +3125,6 @@ ApplicationWindow {
                     objectName: "globalSearchButton"
                     text: qsTr("Find in subfolders")
                     symbol: "search"
-                    compact: true
                     enabled: !window.anyModalOpen && !activeFileView.newFolderEditing
                 }
                 StripCommand {
@@ -3098,7 +3134,6 @@ ApplicationWindow {
                     objectName: "filterButton"
                     text: qsTr("Filter this folder")
                     symbol: "filter_alt"
-                    compact: true
                 }
                 StripCommand {
                     onClicked: registry.dispatch("split")
@@ -3116,7 +3151,7 @@ ApplicationWindow {
                                                     ? window.otherFileView.activeLocation : "") : ""
                     toolTipText: window.splitOpen ? text + "\n" + Accessible.description : text
                     symbol: "view_column"
-                    compact: true
+
                     checked: window.splitOpen
                 }
                 StripCommand {
@@ -3126,7 +3161,6 @@ ApplicationWindow {
                     objectName: "pairNavigationButton"
                     text: pairedNavigation.commandText
                     symbol: "link"
-                    compact: true
                     enabled: pairedNavigation.linked || pairedNavigation.available
                     checked: pairedNavigation.linked
                 }
@@ -3139,7 +3173,7 @@ ApplicationWindow {
                                                               ? window.otherFileView.activeLocation :
                                                                 "")
                     symbol: "file_copy"
-                    compact: true
+
                     inContext: window.splitOpen
                     enabled: activeFileView.selectionCount > 0 && !folder.busy
                              && window.otherFileView &&
@@ -3153,19 +3187,18 @@ ApplicationWindow {
                     objectName: "propertiesButton"
                     text: qsTr("Properties")
                     symbol: "info"
-                    compact: true
                     enabled: (activeFileView.treeActive ? activeFileView.treeCurrentUri.length > 0 :
                                                           activeFileView.currentIndex >= 0
                                                           && activeFileView.currentIndex
                                                           < folder.count) && !folder.busy
                 }
-                ToolbarButton {
+                PinnedCommand {
                     onClicked: collection.open()
                     objectName: "collectionButton"
                     //: %1 is the number of references in the collection.
                     text: qsTr("Temporary collection (%1)").arg(collection.records.length)
                     symbol: "inventory_2"
-                    compact: true
+
                     checked: collectionDrop.containsDrag || collection.records.length > 0
                     DropArea {
                         id: collectionDrop
@@ -3175,13 +3208,13 @@ ApplicationWindow {
                         anchors.fill: parent
                     }
                 }
-                ToolbarButton {
+                PinnedCommand {
                     id: trashTarget
                     onClicked: trashPanel.open()
                     objectName: "trashButton"
                     text: qsTr("Trash")
                     symbol: "delete"
-                    compact: true
+
                     DropArea {
                         onEntered: drag => {
                             drag.accepted = !window.dragCopyOnly && !!(drag.supportedActions
@@ -3243,7 +3276,6 @@ ApplicationWindow {
                     objectName: "recoveryButton"
                     text: qsTr("Operation journal")
                     symbol: "history"
-                    compact: true
                 }
                 StripCommand {
                     onClicked: registry.dispatch("refresh")
@@ -3251,12 +3283,26 @@ ApplicationWindow {
                     objectName: "refreshFilesButton"
                     text: qsTr("Refresh")
                     symbol: "refresh"
-                    compact: true
+                }
+                Repeater {
+                    model: toolbarEditor.extras
+                    delegate: StripCommand {
+                        required property string modelData
+                        readonly property var command: registry.actions.find(a => a.code === modelData.slice(1))
+                        onClicked: registry.dispatch(modelData.slice(1))
+                        collapseOrder: 1
+                        inContext: !!command
+                        objectName: modelData
+                        text: command?.title ?? ""
+                        symbol: command?.symbol || "list"
+                        enabled: !!command && !command.reason
+                    }
                 }
                 ToolbarButton {
                     id: moreActions
                     onClicked: moreMenu.popup(moreActions, mirrored ? 0 : width - moreMenu.width, height)
                     objectName: "toolbarMore"
+                    x: actionStrip.position(this)
                     symbol: "more_horiz"
                     text: qsTr("More actions")
                     compact: true
@@ -5285,6 +5331,12 @@ ApplicationWindow {
                 target.refreshVolumeSpace();
         }
         target: window.selectionStatusModel
+    }
+    ToolbarEditor {
+        id: toolbarEditor
+        store: primaryFolder
+        registryModel: registry
+        strip: actionStrip
     }
     PairedNavigation {
         id: pairedNavigation
@@ -8590,6 +8642,7 @@ ApplicationWindow {
                 }), action(
                 "split", qsTr("Split view"), "view_column", ["Ctrl+Alt+E"], "", () => window.toggleSplit(
                                                                                           )), action(
+                "editToolbar", qsTr("Customize toolbar"), "edit", [], "", () => toolbarEditor.showEditor()), action(
                 "pairNavigation", pairedNavigation.commandText, "link", [],
                 pairedNavigation.linked || pairedNavigation.available ? "" : unavailable,
                 () => pairedNavigation.toggle()), action(

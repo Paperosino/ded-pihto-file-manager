@@ -159,6 +159,12 @@ impl qobject::FolderModel {
         });
     }
 
+    pub fn toolbar_profile(&self) -> QString {
+        QString::from(&crate::view_store::toolbar::load())
+    }
+    pub fn save_toolbar_profile(&self, profile: &QString) -> bool {
+        crate::view_store::toolbar::save(&profile.to_string())
+    }
     pub fn primary_percent(&self) -> i32 {
         crate::view_store::primary_percent()
     }

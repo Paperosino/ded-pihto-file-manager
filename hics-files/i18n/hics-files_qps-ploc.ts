@@ -1518,6 +1518,10 @@ Méŕĝé ĉómƀíńéš áĺĺ ƒóĺđéŕ ṕáíŕš áńđ áđđš óńĺ
     <context>
         <name>HicsFileManager</name>
         <message>
+            <source>Customize toolbar</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉúšţómížé ţóóĺƀáŕ·····</translation>
+        </message>
+        <message>
             <source>More actions</source>
             <translation>Ĥíĉš Fíĺéš: Móŕé áĉţíóńš····</translation>
         </message>
@@ -10069,6 +10073,97 @@ Changed: %2. Errors: %3.</source>
         <message>
             <source>Create matching folder</source>
             <translation>Ĥíĉš Fíĺéš: Ĉŕéáţé máţĉĥíńĝ ƒóĺđéŕ·······</translation>
+        </message>
+    </context>
+    <context>
+        <name>ToolbarEditor</name>
+        <message>
+            <source>View and selection</source>
+            <translation>Ĥíĉš Fíĺéš: Ṽíéŵ áńđ šéĺéĉţíóń······</translation>
+        </message>
+        <message>
+            <source>File operations</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒíĺé óṕéŕáţíóńš·····</translation>
+        </message>
+        <message>
+            <source>Create and find</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉŕéáţé áńđ ƒíńđ·····</translation>
+        </message>
+        <message>
+            <source>Panels and properties</source>
+            <translation>Ĥíĉš Fíĺéš: Ṕáńéĺš áńđ ṕŕóṕéŕţíéš·······</translation>
+        </message>
+        <message>
+            <source>Tools</source>
+            <translation>Ĥíĉš Fíĺéš: Ţóóĺš·</translation>
+        </message>
+        <message>
+            <source>Flexible space</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒĺéẋíƀĺé šṕáĉé····</translation>
+        </message>
+        <message>
+            <source>Customize toolbar</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉúšţómížé ţóóĺƀáŕ·····</translation>
+        </message>
+        <message>
+            <source>Compact</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉómṕáĉţ··</translation>
+        </message>
+        <message>
+            <source>Full</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒúĺĺ·</translation>
+        </message>
+        <message>
+            <source>Labels</source>
+            <translation>Ĥíĉš Fíĺéš: Ĺáƀéĺš··</translation>
+        </message>
+        <message>
+            <source>Back</source>
+            <translation>Ĥíĉš Fíĺéš: Ɓáĉķ·</translation>
+        </message>
+        <message>
+            <source>Add command</source>
+            <translation>Ĥíĉš Fíĺéš: Áđđ ĉómmáńđ···</translation>
+        </message>
+        <message>
+            <source>Hide all</source>
+            <translation>Ĥíĉš Fíĺéš: Ĥíđé áĺĺ··</translation>
+        </message>
+        <message>
+            <source>Move up</source>
+            <translation>Ĥíĉš Fíĺéš: Móṽé úṕ··</translation>
+        </message>
+        <message>
+            <source>Move down</source>
+            <translation>Ĥíĉš Fíĺéš: Móṽé đóŵń···</translation>
+        </message>
+        <message>
+            <source>Remove</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕémóṽé··</translation>
+        </message>
+        <message>
+            <source>Show</source>
+            <translation>Ĥíĉš Fíĺéš: Šĥóŵ·</translation>
+        </message>
+        <message>
+            <source>Hide</source>
+            <translation>Ĥíĉš Fíĺéš: Ĥíđé·</translation>
+        </message>
+        <message>
+            <source>Cannot save this layout.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉáńńóţ šáṽé ţĥíš ĺáýóúţ.········</translation>
+        </message>
+        <message>
+            <source>Reset both layouts</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéšéţ ƀóţĥ ĺáýóúţš······</translation>
+        </message>
+        <message>
+            <source>Cancel</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉáńĉéĺ··</translation>
+        </message>
+        <message>
+            <source>Apply</source>
+            <translation>Ĥíĉš Fíĺéš: Áṕṕĺý·</translation>
         </message>
     </context>
 </TS>

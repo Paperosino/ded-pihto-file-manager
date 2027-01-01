@@ -58,6 +58,11 @@ elif [[ $3 != empty && $3 != names-* ]]; then
 for n in {001..080}; do echo abc >"$base/home/file$n"; done
 fi
 g++ -shared -fPIC -o "$base/probe.so" "$probe" $(pkg-config --cflags --libs Qt6Quick Qt6Test)
+modes=("$3")
+if [[ $3 == toolbar-edit ]]; then modes+=(toolbar-restart); fi
+for mode in "${modes[@]}"; do
+log="$base/preview.log"
+if [[ $mode == toolbar-restart ]]; then log="$base/restart.log"; fi
 timeout 90 bwrap 9>&- --die-with-parent --unshare-all --new-session --ro-bind /usr /usr --ro-bind-try /var/cache/fontconfig /var/cache/fontconfig \
     --symlink usr/lib /lib --symlink usr/lib /lib64 --ro-bind /etc /etc --proc /proc --dev /dev \
     --ro-bind "$app" /app --ro-bind "$(dirname "$app")/hics-fm-preview" /hics-fm-preview \
@@ -65,9 +70,10 @@ timeout 90 bwrap 9>&- --die-with-parent --unshare-all --new-session --ro-bind /u
     --bind "$base/storage" /var/tmp --bind "$base/storage" /tmp --chdir /work/home \
     /usr/bin/env -i HOME=/work/home XDG_STATE_HOME=/work/state \
     XDG_CACHE_HOME=/work/cache XDG_CONFIG_HOME=/work/config XDG_DATA_HOME=/work/data XDG_RUNTIME_DIR=/work/run TMPDIR=/work/run \
-    PATH=/usr/bin LANG=ru_RU.UTF-8 FOOTER_SCALE="$4" FOOTER_MODE="$3" QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software LD_PRELOAD=/probe.so "${options[@]}" /app \
-    >"$base/preview.log" 2>&1 || { tail -30 "$base/preview.log" >&2; exit 1; }
-if grep -E 'hics-fm-qml:|Ambiguous shortcut' "$base/preview.log" >&2; then
+    PATH=/usr/bin LANG=ru_RU.UTF-8 FOOTER_SCALE="$4" FOOTER_MODE="$mode" QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software LD_PRELOAD=/probe.so "${options[@]}" /app \
+    >"$log" 2>&1 || { tail -30 "$log" >&2; exit 1; }
+if grep -E 'hics-fm-qml:|Ambiguous shortcut' "$log" >&2; then
     exit 1
 fi
-grep "^PASS footer" "$base/preview.log"
+grep "^PASS footer" "$log"
+done

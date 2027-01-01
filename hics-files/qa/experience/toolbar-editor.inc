@@ -1,0 +1,173 @@
+if (qgetenv("FOOTER_MODE").startsWith("toolbar-")) {
+  w->resize(1366, 760);
+  frame();
+  auto *editor = w->findChild<QObject *>("toolbarEditor");
+  auto *registry = w->findChild<QObject *>("actionRegistry");
+  auto *strip = item("actionToolbar");
+  auto *select = item("selectionButton");
+  auto *view = item("viewButton");
+  auto *copy = item("copyFilesButton");
+  auto *model = w->findChild<QObject *>("folderModel");
+  auto require = [&](bool ok, const char *why) {
+    if (!ok) {
+      w->grabWindow().save("/work/failure.png");
+      qWarning() << why << rect(strip) << rect(select) << rect(view)
+                 << rect(copy);
+    }
+    check(ok, why);
+  };
+  require(editor && registry && model, "toolbar objects");
+  auto saved = [&] {
+    QString encoded;
+    require(QMetaObject::invokeMethod(model, "toolbarProfile",
+                                      Q_RETURN_ARG(QString, encoded)),
+            "profile read");
+    return QJsonDocument::fromJson(encoded.toUtf8()).object();
+  };
+  auto open = [&] {
+    QVariant result;
+    require(QMetaObject::invokeMethod(
+                registry, "dispatch", Q_RETURN_ARG(QVariant, result),
+                Q_ARG(QVariant, QString("editToolbar"))) &&
+                result.toBool(),
+            "registry route");
+    require(
+        QTest::qWaitFor([&] { return editor->property("opened").toBool(); }),
+        "editor opened");
+    frame();
+  };
+  auto apply = [&] {
+    click(item("toolbarApply"));
+    require(
+        QTest::qWaitFor([&] { return !editor->property("visible").toBool(); }),
+        "apply");
+    frame();
+  };
+  auto find = [&](const QString &name) {
+    auto walk = [&](auto &&self, QQuickItem *node) -> QQuickItem * {
+      if (node->objectName() == name)
+        return node;
+      for (auto *child : node->childItems())
+        if (auto *result = self(self, child))
+          return result;
+      return nullptr;
+    };
+    auto *row = walk(walk, item("toolbarRows"));
+    require(row && row->isVisible() &&
+                rect(item("toolbarRows")).contains(rect(row).center()),
+            qPrintable(name));
+    return row;
+  };
+  auto drag = [&](QString src, QString dst) {
+    auto a = rect(find("toolbarDrag-" + src)).center().toPoint();
+    auto b = rect(find("toolbarDrag-" + dst)).center().toPoint();
+    QTest::mousePress(w, Qt::LeftButton, Qt::NoModifier, a);
+    QTest::mouseMove(w, (a + b) / 2);
+    QTest::mouseMove(w, b);
+    QTest::mouseRelease(w, Qt::LeftButton, Qt::NoModifier, b);
+    frame();
+  };
+  auto verify = [&] {
+    auto profile = saved();
+    auto small = profile.value("small").toObject();
+    auto full = profile.value("full").toObject();
+    auto order = small.value("order").toArray().toVariantList();
+    require(
+        profile.value("compact").toBool() && order.size() >= 3 &&
+            order.at(0) == "#edit" && order.at(1) == "copyFilesButton" &&
+            order.at(2) == "copyToButton" &&
+            order.indexOf("viewButton") < order.indexOf("selectionButton") &&
+            order.indexOf("|1") == order.indexOf("viewButton") + 1 &&
+            !small.value("labels").toBool() && full.value("labels").toBool() &&
+            full.value("hidden").toArray().contains("#edit"),
+        "two saved layouts");
+    require(copy->isVisible() && select->isVisible() && view->isVisible() &&
+                copy->x() < view->x() && view->x() < select->x() &&
+                select->x() - view->x() - view->width() > 50,
+            "real ordered buttons and flexible space");
+  };
+  if (qgetenv("FOOTER_MODE") == "toolbar-edit") {
+    open();
+    require(w->grabWindow().save("/work/editor.png"), "editor frame");
+    drag("viewButton", "selectionButton");
+    click(item("toolbarSpace"));
+    drag("|1", "selectionButton");
+    drag("selectionButton", "|1");
+    drag("#edit", "#view");
+    click(item("toolbarFull"));
+    click(find("toolbarToggle-#edit"));
+    click(item("toolbarLabels"));
+    click(item("toolbarLabels"));
+    apply();
+    require(!copy->isVisible() &&
+                !item("newFolderButton")->property("compact").toBool(),
+            "group hidden with labels");
+    open();
+    click(item("toolbarCompact"));
+    apply();
+    verify();
+    require(w->grabWindow().save("/work/ordered.png"), "ordered frame");
+    w->resize(640, 600);
+    frame();
+    require(item("toolbarMore")->isVisible(), "edited overflow");
+    require(w->grabWindow().save("/work/narrow.png"), "narrow frame");
+  } else {
+    verify();
+    open();
+    click(item("toolbarClear"));
+    apply();
+    require(!strip->isVisible() && item("applicationMenuButton")->isVisible(),
+            "empty toolbar");
+    click(item("applicationMenuButton"));
+    auto *menu = w->findChild<QObject *>("applicationMenu");
+    require(menu && QTest::qWaitFor(
+                        [&] { return menu->property("opened").toBool(); }),
+            "menu from empty");
+    QObject *command = nullptr;
+    for (auto *obj : menu->findChildren<QObject *>())
+      if (obj->property("actionId").toString() == "editToolbar")
+        command = obj;
+    require(command && command->property("enabled").toBool() &&
+                QMetaObject::invokeMethod(command, "triggered"),
+            "customize from menu");
+    require(
+        QTest::qWaitFor([&] { return editor->property("opened").toBool(); }),
+        "reopen empty");
+    click(item("toolbarReset"));
+    apply();
+    require(strip->isVisible() && select->isVisible() &&
+                select->x() < view->x() && view->x() < copy->x(),
+            "defaults");
+    open();
+    click(item("toolbarCatalog"));
+    frame();
+    auto *first =
+        item("toolbarRows")->property("currentItem").value<QQuickItem *>();
+    require(first, "catalog has commands");
+    const auto key = first->property("key").toString();
+    require(key.startsWith('@') && key.size() > 1, "catalog command id");
+    click(find("toolbarToggle-" + key));
+    apply();
+    int matches = 0;
+    for (auto *button : strip->childItems())
+      if (button->objectName() == key &&
+          button->property("inContext").toBool() &&
+          !button->property("text").toString().isEmpty() &&
+          (button->isVisible() || item("toolbarMore")->isVisible()))
+        ++matches;
+    require(matches == 1, "one registered command");
+    open();
+    click(item("toolbarReset"));
+    apply();
+    open();
+    click(item("toolbarClear"));
+    QTest::keyClick(w, Qt::Key_Escape);
+    require(QTest::qWaitFor(
+                [&] { return !editor->property("visible").toBool(); }) &&
+                strip->isVisible(),
+            "cancel draft");
+  }
+  fprintf(stderr, "PASS footer %s\n", qgetenv("FOOTER_MODE").constData());
+  qApp->quit();
+  return;
+}

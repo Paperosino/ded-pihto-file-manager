@@ -9,11 +9,25 @@ if (qgetenv("FOOTER_MODE") == "toolbar") {
     frame();
     int hidden = 0;
     for (auto *button : strip->childItems()) {
+      // Delegates are siblings of the non-rendering repeater.
+      if (button->inherits("QQuickRepeater") && button->width() == 0 &&
+          button->height() == 0 && button->childItems().isEmpty())
+        continue;
       if (!button->isVisible()) {
         if (button->property("collapseOrder").isValid() &&
             button->property("inContext").toBool())
           ++hidden;
         continue;
+      }
+      if (!rect(strip).adjusted(-1, -1, 1, 1).contains(rect(button))) {
+        fprintf(stderr,
+                "child %s %s %.1f,%.1f %.1fx%.1f strip %.1f,%.1f %.1fx%.1f\n",
+                button->metaObject()->className(),
+                qPrintable(button->objectName()), rect(button).x(),
+                rect(button).y(), button->width(), button->height(),
+                rect(strip).x(), rect(strip).y(), strip->width(),
+                strip->height());
+        w->grabWindow().save("/work/clipped.png");
       }
       check(rect(strip).adjusted(-1, -1, 1, 1).contains(rect(button)),
             "toolbar clipping");
@@ -53,7 +67,9 @@ if (qgetenv("FOOTER_MODE") == "toolbar") {
       check(dialog && QTest::qWaitFor(
                           [&] { return dialog->property("opened").toBool(); }),
             "journal");
-      check(QTest::qWaitFor([&]{return !menu->property("visible").toBool();}), "overflow closed");
+      check(
+          QTest::qWaitFor([&] { return !menu->property("visible").toBool(); }),
+          "overflow closed");
       QTest::keyClick(w, Qt::Key_Escape);
       check(QTest::qWaitFor(
                 [&] { return !dialog->property("visible").toBool(); }),
