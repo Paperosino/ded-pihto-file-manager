@@ -103,6 +103,7 @@ fn compile_preview_helper(mut compiler: Command) -> Result<(), Box<dyn std::erro
     println!("cargo:rerun-if-changed=cpp/palette_display.h");
     println!("cargo:rerun-if-changed=cpp/preview_texture.h");
     println!("cargo:rerun-if-changed=cpp/preview_decode.cpp");
+    println!("cargo:rerun-if-changed=cpp/image_actions.h");
     println!("cargo:rerun-if-changed=cpp/font_preview.h");
     println!("cargo:rerun-if-changed=cpp/png_rows.h");
     let qt =
