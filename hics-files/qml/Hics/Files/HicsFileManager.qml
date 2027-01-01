@@ -1813,6 +1813,10 @@ ApplicationWindow {
                                     actionId: "split"
                                 }
                                 ApplicationCommand {
+                                    actionId: "pairNavigation"
+                                    visible: window.splitOpen
+                                }
+                                ApplicationCommand {
                                     actionId: "checksums"
                                 }
                                 ApplicationCommand {
@@ -3114,6 +3118,17 @@ ApplicationWindow {
                     symbol: "view_column"
                     compact: true
                     checked: window.splitOpen
+                }
+                StripCommand {
+                    onClicked: registry.dispatch("pairNavigation")
+                    collapseOrder: 12
+                    inContext: window.splitOpen
+                    objectName: "pairNavigationButton"
+                    text: pairedNavigation.commandText
+                    symbol: "link"
+                    compact: true
+                    enabled: pairedNavigation.linked || pairedNavigation.available
+                    checked: pairedNavigation.linked
                 }
                 StripCommand {
                     onClicked: window.sendToOtherPanel()
@@ -5270,6 +5285,12 @@ ApplicationWindow {
                 target.refreshVolumeSpace();
         }
         target: window.selectionStatusModel
+    }
+    PairedNavigation {
+        id: pairedNavigation
+        left: view
+        right: window.splitOpen && secondaryLoader.item ? secondaryLoader.item.fileView : null
+        tab: window.activeTab
     }
     FolderModel {
         id: primaryFolder
@@ -8569,6 +8590,9 @@ ApplicationWindow {
                 }), action(
                 "split", qsTr("Split view"), "view_column", ["Ctrl+Alt+E"], "", () => window.toggleSplit(
                                                                                           )), action(
+                "pairNavigation", pairedNavigation.commandText, "link", [],
+                pairedNavigation.linked || pairedNavigation.available ? "" : unavailable,
+                () => pairedNavigation.toggle()), action(
                 "filter", qsTr("Filter this folder"), "filter_list", ["Ctrl+F"], "", () => filterBar.open()), action(
                 "search", qsTr("Find in subfolders"), "search", ["Ctrl+Shift+F"], "", () => {
                     searchDialog.everywhere = false;

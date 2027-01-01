@@ -10036,4 +10036,39 @@ Changed: %2. Errors: %3.</source>
             <translation>Сохранить карту имён</translation>
         </message>
     </context>
+    <context>
+        <name>PairedNavigation</name>
+        <message>
+            <source>Unlink panels</source>
+            <translation>Разъединить панели</translation>
+        </message>
+        <message>
+            <source>Link panel navigation</source>
+            <translation>Связать навигацию панелей</translation>
+        </message>
+        <message>
+            <source>This folder is outside the linked roots.</source>
+            <translation>Вы вышли за пределы связанной папки.</translation>
+        </message>
+        <message>
+            <source>The matching folder cannot be opened. Check access and folder type.</source>
+            <translation>Не удалось открыть парную папку. Проверьте права доступа и тип объекта.</translation>
+        </message>
+        <message>
+            <source>Matching folder not found</source>
+            <translation>Парная папка не найдена</translation>
+        </message>
+        <message>
+            <source>Linked navigation paused</source>
+            <translation>Парная навигация приостановлена</translation>
+        </message>
+        <message>
+            <source>Creating folder…</source>
+            <translation>Создание папки…</translation>
+        </message>
+        <message>
+            <source>Create matching folder</source>
+            <translation>Создать парную папку</translation>
+        </message>
+    </context>
 </TS>

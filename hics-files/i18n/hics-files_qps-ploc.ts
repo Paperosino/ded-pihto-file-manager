@@ -10036,4 +10036,39 @@ Changed: %2. Errors: %3.</source>
             <translation>Ĥíĉš Fíĺéš: Šáṽé šúĝĝéšţéđ ńáméš·······</translation>
         </message>
     </context>
+    <context>
+        <name>PairedNavigation</name>
+        <message>
+            <source>Unlink panels</source>
+            <translation>Ĥíĉš Fíĺéš: Úńĺíńķ ṕáńéĺš····</translation>
+        </message>
+        <message>
+            <source>Link panel navigation</source>
+            <translation>Ĥíĉš Fíĺéš: Ĺíńķ ṕáńéĺ ńáṽíĝáţíóń·······</translation>
+        </message>
+        <message>
+            <source>This folder is outside the linked roots.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥíš ƒóĺđéŕ íš óúţšíđé ţĥé ĺíńķéđ ŕóóţš.··············</translation>
+        </message>
+        <message>
+            <source>The matching folder cannot be opened. Check access and folder type.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé máţĉĥíńĝ ƒóĺđéŕ ĉáńńóţ ƀé óṕéńéđ. Ĉĥéĉķ áĉĉéšš áńđ ƒóĺđéŕ ţýṕé.·······················</translation>
+        </message>
+        <message>
+            <source>Matching folder not found</source>
+            <translation>Ĥíĉš Fíĺéš: Máţĉĥíńĝ ƒóĺđéŕ ńóţ ƒóúńđ········</translation>
+        </message>
+        <message>
+            <source>Linked navigation paused</source>
+            <translation>Ĥíĉš Fíĺéš: Ĺíńķéđ ńáṽíĝáţíóń ṕáúšéđ········</translation>
+        </message>
+        <message>
+            <source>Creating folder…</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉŕéáţíńĝ ƒóĺđéŕ…·····</translation>
+        </message>
+        <message>
+            <source>Create matching folder</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉŕéáţé máţĉĥíńĝ ƒóĺđéŕ·······</translation>
+        </message>
+    </context>
 </TS>

@@ -36,6 +36,7 @@
 <file alias="NewFolderEditor.qml">Hics/Files/NewFolderEditor.qml</file>
 <file alias="BatchRenameDialog.qml">Hics/Files/BatchRenameDialog.qml</file>
 <file alias="NameReview.qml">Hics/Files/NameReview.qml</file>
+<file alias="PairedNavigation.qml">Hics/Files/PairedNavigation.qml</file>
 <file alias="SearchDialog.qml">Hics/Files/SearchDialog.qml</file>
 <file alias="SmartFolders.qml">Hics/Files/SmartFolders.qml</file>
 <file alias="CommandPalette.qml">Hics/Files/CommandPalette.qml</file>

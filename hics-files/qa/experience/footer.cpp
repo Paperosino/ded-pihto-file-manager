@@ -52,6 +52,7 @@ static void probe(QQuickWindow *w, QQmlEngine *) {
     frame();
     check(label->property("contentHeight").toDouble() > 17, "large text");
   }
+#include "pair-navigation.inc"
 #include "name-review.inc"
 #include "toolbar-overflow.inc"
 #include "footer-sizes.inc"

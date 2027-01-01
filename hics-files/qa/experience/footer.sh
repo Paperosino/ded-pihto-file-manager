@@ -30,7 +30,11 @@ names-exfat|names-smbnetfs|names-unknown|names-paste)
     test "$base/out/sample" -ef "$base/out/Sample"
     ;;
 esac
-if [[ $3 == names-copy ]]; then
+if [[ $3 == pair ]]; then
+    for side in home right; do mkdir -p "$base/$side/same/100% A" "$base/$side/return"; done
+    mkdir -p "$base/home/missing/leaf" "$base/home/blocked" "$base/home/skip" "$base/outside"
+    touch "$base/right/blocked"
+elif [[ $3 == names-copy ]]; then
     mkdir "$base/out"
     printf test >"$base/home/NUL.txt"
 elif [[ $3 == names-add ]]; then

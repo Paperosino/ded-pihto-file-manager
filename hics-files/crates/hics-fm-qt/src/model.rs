@@ -438,6 +438,20 @@ pub(crate) mod qobject {
             transition: &QString,
         ) -> bool;
         #[qinvokable]
+        #[cxx_name = "checkPairedFolder"]
+        fn check_paired_folder(
+            self: Pin<&mut FolderModel>,
+            root: &QString,
+            location: &QString,
+            peer: &QString,
+        );
+        #[qinvokable]
+        #[cxx_name = "createPairedFolder"]
+        fn create_paired_folder(self: Pin<&mut FolderModel>);
+        #[qsignal]
+        #[cxx_name = "pairedResult"]
+        fn paired_result(self: Pin<&mut FolderModel>, state: &QString, uri: &QString);
+        #[qinvokable]
         #[cxx_name = "openDirectory"]
         fn open_directory(self: Pin<&mut FolderModel>, path: &QString) -> bool;
         #[qinvokable]
@@ -921,6 +935,7 @@ mod namespace_edits;
 mod navigation;
 #[path = "model/ordering.rs"]
 mod ordering;
+mod paired;
 #[path = "model/selection.rs"]
 mod selection;
 #[path = "model/tabs.rs"]
@@ -1103,6 +1118,8 @@ pub struct FolderModelRust {
     archive_ambiguous: bool,
     archive_truncated: bool,
     volume_read_only: bool,
+    paired_probe: Option<tokio_util::sync::DropGuard>,
+    paired_missing: Option<paired::Proposal>,
     volume_probe: Option<tokio_util::sync::DropGuard>,
     volume_free_bytes: QString,
     total_count: i32,

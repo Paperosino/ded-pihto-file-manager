@@ -9989,4 +9989,39 @@ Changed: %2. Errors: %3.</translation>
             <translation>Save suggested names</translation>
         </message>
     </context>
+    <context>
+        <name>PairedNavigation</name>
+        <message>
+            <source>Unlink panels</source>
+            <translation>Unlink panels</translation>
+        </message>
+        <message>
+            <source>Link panel navigation</source>
+            <translation>Link panel navigation</translation>
+        </message>
+        <message>
+            <source>This folder is outside the linked roots.</source>
+            <translation>This folder is outside the linked roots.</translation>
+        </message>
+        <message>
+            <source>The matching folder cannot be opened. Check access and folder type.</source>
+            <translation>The matching folder cannot be opened. Check access and folder type.</translation>
+        </message>
+        <message>
+            <source>Matching folder not found</source>
+            <translation>Matching folder not found</translation>
+        </message>
+        <message>
+            <source>Linked navigation paused</source>
+            <translation>Linked navigation paused</translation>
+        </message>
+        <message>
+            <source>Creating folder…</source>
+            <translation>Creating folder…</translation>
+        </message>
+        <message>
+            <source>Create matching folder</source>
+            <translation>Create matching folder</translation>
+        </message>
+    </context>
 </TS>
