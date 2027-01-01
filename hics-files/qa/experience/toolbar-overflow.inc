@@ -1,4 +1,8 @@
-if (qgetenv("FOOTER_MODE") == "toolbar") {
+if (qgetenv("FOOTER_MODE") == "toolbar" || qgetenv("FOOTER_MODE") == "rtl-toolbar") {
+  const bool rtl = qgetenv("FOOTER_MODE") == "rtl-toolbar";
+  check((QGuiApplication::layoutDirection() == Qt::RightToLeft) == rtl &&
+            w->property("mirrored").toBool() == rtl, "toolbar direction");
+  auto logicalX = [&](qreal x) { return rtl ? w->width() - x : x; };
   auto *strip = item("actionToolbar");
   auto *more = item("toolbarMore");
   auto *journal = item("recoveryButton");
@@ -18,7 +22,7 @@ if (qgetenv("FOOTER_MODE") == "toolbar") {
         continue;
       check(line->width() == 1 && line->height() > 0 && !line->activeFocusOnTab(),
             "decorative separator");
-      boundaries.append(rect(line).center().x());
+      boundaries.append(logicalX(rect(line).center().x()));
     }
     const auto actual = boundaries.size();
     qreal previous = -1;
@@ -29,14 +33,15 @@ if (qgetenv("FOOTER_MODE") == "toolbar") {
         if (!button || !button->isVisible())
           continue;
         const auto bounds = rect(button);
-        check(previous < bounds.left(), "toolbar command order");
+        const auto leading = logicalX(rtl ? bounds.right() : bounds.left());
+        check(previous < leading, "toolbar command order");
         if (first && previous >= 0) {
           check(!boundaries.isEmpty() && boundaries.first() > previous &&
-                    boundaries.first() < bounds.left(), "missing or overlapping separator");
+                    boundaries.first() < leading, "missing or overlapping separator");
           boundaries.removeFirst();
         }
         first = false;
-        previous = bounds.right();
+        previous = logicalX(rtl ? bounds.left() : bounds.right());
       }
     }
     check(boundaries.isEmpty(), "trailing separator or empty group");

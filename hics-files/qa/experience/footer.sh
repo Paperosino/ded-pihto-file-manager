@@ -224,6 +224,8 @@ if [[ $3 == toolbar-preset ]]; then modes+=(toolbar-preset-restart); fi
 if [[ $3 == toolbar-move ]]; then modes+=(toolbar-move-restart); fi
 if [[ $3 == toolbar-nav ]]; then modes+=(toolbar-nav-restart); fi
 if [[ $3 == toolbar-edit ]]; then modes+=(toolbar-restart); fi
+lang=ru_RU.UTF-8
+if [[ $3 == rtl-toolbar ]]; then lang=ar_EG.UTF-8; fi
 for mode in "${modes[@]}"; do
 log="$base/preview.log"
 if [[ $mode == art-reset ]]; then log="$base/reset.log"; fi
@@ -235,7 +237,7 @@ timeout 90 bwrap 9>&- --die-with-parent --unshare-all --new-session --ro-bind /u
     --bind "$base/storage" /var/tmp --bind "$base/storage" /tmp "${mounts[@]}" --chdir /work/home \
     /usr/bin/env -i HOME=/work/home XDG_STATE_HOME=/work/state \
     XDG_CACHE_HOME=/work/cache XDG_CONFIG_HOME=/work/config XDG_DATA_HOME=/work/data XDG_RUNTIME_DIR=/work/run TMPDIR=/work/run \
-    PATH=/usr/bin LANG=ru_RU.UTF-8 FOOTER_SCALE="$4" FOOTER_MODE="$mode" QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software LD_PRELOAD=/probe.so "${options[@]}" /app \
+    PATH=/usr/bin LANG="$lang" FOOTER_SCALE="$4" FOOTER_MODE="$mode" QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software LD_PRELOAD=/probe.so "${options[@]}" /app \
     >"$log" 2>&1 || { tail -30 "$log" >&2; exit 1; }
 if grep -E 'hics-fm-qml:|Ambiguous shortcut' "$log" >&2; then
     exit 1
