@@ -55,7 +55,7 @@ static void run(QQuickWindow *w, QAbstractItemModel *) {
 #include "checksums.inc"
 #include "conflict-table.inc"
 #include "usage.inc"
-  if (qgetenv("CHECK_MODE") == "duplicates") {
+  if (qgetenv("CHECK_MODE").startsWith("duplicates")) {
     auto registry = w->findChild<QObject *>("actionRegistry");
     auto dialog = w->findChild<QObject *>("compareFolders");
     auto model = w->findChild<QObject *>("folderComparison");
@@ -113,6 +113,54 @@ static void run(QQuickWindow *w, QAbstractItemModel *) {
                 !visibleItem(w->contentItem(), "compareBytes"),
             "duplicate controls");
     require(w->grabWindow().save("/work/duplicates.png"), "duplicate frame");
+    const auto mode = qgetenv("CHECK_MODE");
+    if (mode != "duplicates") {
+      const bool newest = mode != "duplicates-old";
+      const auto original = QStringLiteral("/work/home/nested/test");
+      const auto copy = QStringLiteral("/work/home/copy");
+      const auto link = QStringLiteral("/work/home/link");
+      auto intact = [&] {
+        return QFile::exists(original) && QFile::exists(copy) && QFile::exists(link);
+      };
+      click("keepOldest1");
+      frame();
+      click("backToGroups");
+      frame();
+      require(intact(), "back without moving files");
+      click(newest ? "keepNewest1" : "keepOldest1");
+      frame();
+      auto review = dialog->property("visibleRows").value<QJSValue>();
+      require(review.property("length").toInt() == 3 && intact(),
+              "only requested group before confirmation");
+      for (int i = 0; i < 3; ++i) {
+        auto row = review.property(i);
+        require(row.property(newest ? "newest" : "oldest").toBool() ==
+                    (row.property("linked").toBool() == newest),
+                "nanosecond order and aliases");
+      }
+      require(w->grabWindow().save("/work/review.png"), "review frame");
+      if (mode == "duplicates-stale") {
+        QFile changed(copy);
+        require(changed.open(QIODevice::WriteOnly) && changed.write("xyz") == 3,
+                "change keeper");
+        changed.close();
+      }
+      click("confirmDuplicateTrash");
+      if (mode == "duplicates-stale") {
+        wait([&] { return model->property("phase").toInt() == 6; }, "reject change");
+        require(intact(), "preserve all after change");
+      } else {
+        wait([&] { return !dialog->property("visible").toBool() &&
+                          QFile::exists(original) != newest &&
+                          QFile::exists(copy) == newest && QFile::exists(link) == newest; },
+             "move only reviewed names");
+        QFile keeper(newest ? copy : original);
+        require(keeper.open(QIODevice::ReadOnly) && keeper.readAll() == "aaa",
+                "preserve keeper contents");
+      }
+      fprintf(stderr, "PASS compare duplicate review %s\n", mode.constData());
+      std::exit(0);
+    }
     click("closeComparison");
     wait([&] { return !dialog->property("visible").toBool(); }, "dismiss");
     fprintf(

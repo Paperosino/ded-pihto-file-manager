@@ -41,6 +41,9 @@ mod qobject {
         #[cxx_name = "updateSummary"]
         fn update_summary(self: &FolderComparison, choice: &QString) -> QString;
         #[qinvokable]
+        #[cxx_name = "prepareDuplicates"]
+        fn prepare_duplicates(self: Pin<&mut FolderComparison>, set: i32, newest: bool);
+        #[qinvokable]
         #[cxx_name = "prepareUpdate"]
         fn prepare_update(self: Pin<&mut FolderComparison>, choice: &QString);
         #[qinvokable]
@@ -98,7 +101,16 @@ impl qobject::FolderComparison {
     fn update_requests(&self) -> QString {
         QString::from(&self.rust().prepared)
     }
-    fn prepare_update(mut self: Pin<&mut Self>, choice: &QString) {
+    fn prepare_duplicates(self: Pin<&mut Self>, set: i32, newest: bool) {
+        let Ok(index) = usize::try_from(set).map(|n| n.wrapping_sub(1)) else { return };
+        if index < self.rust().report.duplicates.len() {
+            self.prepare(String::new(), Some((index, newest)));
+        }
+    }
+    fn prepare_update(self: Pin<&mut Self>, choice: &QString) {
+        self.prepare(choice.to_string(), None);
+    }
+    fn prepare(mut self: Pin<&mut Self>, choice: String, duplicate: Option<(usize, bool)>) {
         if self.rust().phase != 2 {
             return;
         }
@@ -107,14 +119,19 @@ impl qobject::FolderComparison {
             return;
         };
         let plan = std::mem::take(&mut self.as_mut().rust_mut().report.update);
-        let choice = choice.to_string();
+        let group = duplicate.map(|(index, newest)| {
+            (self.as_mut().rust_mut().report.duplicates.swap_remove(index), newest)
+        });
         let cx = OpContext::new(DirGeneration(1));
         let token = cx.cancellation.clone();
         let qt = self.qt_thread();
         self.as_mut().rust_mut().token = Some(token.clone());
         self.update_phase(4);
         runtime.spawn(async move {
-            let result = plan.prepare(choice, cx).await;
+            let result = match group {
+                Some((set, newest)) => set.prepare(newest, cx).await,
+                None => plan.prepare(choice, cx).await,
+            };
             crate::delivery(qt.queue(move |mut model| {
                 crate::require_gui_thread();
                 if token.is_cancelled() {
@@ -231,14 +248,19 @@ impl qobject::FolderComparison {
         });
     }
     fn page(&self, filter: i32, offset: i32) -> QString {
-        let Some(group) =
-            usize::try_from(filter).ok().and_then(|n| self.rust().report.groups.get(n))
-        else {
+        let report = &self.rust().report;
+        let Some(group) = (if filter < 0 {
+            report
+                .duplicates
+                .get(filter.unsigned_abs() as usize - 1)
+                .and_then(|set| report.groups[0].get(set.start..set.start + set.count))
+        } else {
+            report.groups.get(filter as usize).map(Vec::as_slice)
+        }) else {
             return QString::default();
         };
         let start = usize::try_from(offset).unwrap_or_default().min(group.len());
         let items = group[start..group.len().min(start + 100)].join(",");
-        let report = &self.rust().report;
         QString::from(&format!(
             r#"{{"total":{},"rows":[{}],"sets":{},"savings":"{}","skipped":{}}}"#,
             group.len(),

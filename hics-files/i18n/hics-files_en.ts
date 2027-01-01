@@ -10122,6 +10122,54 @@ Changed: %2. Errors: %3.</translation>
     <context>
         <name>CompareFolders</name>
         <message>
+            <source>Move hard link to Trash</source>
+            <translation>Move hard link to Trash</translation>
+        </message>
+        <message>
+            <source>Keep hard link</source>
+            <translation>Keep hard link</translation>
+        </message>
+        <message>
+            <source>Move marked files to Trash</source>
+            <translation>Move marked files to Trash</translation>
+        </message>
+        <message>
+            <source>Back to groups</source>
+            <translation>Back to groups</translation>
+        </message>
+        <message>
+            <source>Keep oldest</source>
+            <translation>Keep oldest</translation>
+        </message>
+        <message>
+            <source>Keep newest</source>
+            <translation>Keep newest</translation>
+        </message>
+        <message>
+            <source>Move to Trash</source>
+            <translation>Move to Trash</translation>
+        </message>
+        <message>
+            <source>Keep</source>
+            <translation>Keep</translation>
+        </message>
+        <message>
+            <source>Rechecking duplicate files…</source>
+            <translation>Rechecking duplicate files…</translation>
+        </message>
+        <message>
+            <source>Cannot verify duplicates. Run the search again.</source>
+            <translation>Cannot verify duplicates. Run the search again.</translation>
+        </message>
+        <message>
+            <source>Keep oldest · Review files before moving to Trash</source>
+            <translation>Keep oldest · Review files before moving to Trash</translation>
+        </message>
+        <message>
+            <source>Keep newest · Review files before moving to Trash</source>
+            <translation>Keep newest · Review files before moving to Trash</translation>
+        </message>
+        <message>
             <source>Apply plan</source>
             <translation>Apply plan</translation>
         </message>

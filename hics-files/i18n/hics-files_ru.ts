@@ -10169,6 +10169,54 @@ Changed: %2. Errors: %3.</source>
     <context>
         <name>CompareFolders</name>
         <message>
+            <source>Move hard link to Trash</source>
+            <translation>Жёсткая ссылка в корзину</translation>
+        </message>
+        <message>
+            <source>Keep hard link</source>
+            <translation>Оставить жёсткую ссылку</translation>
+        </message>
+        <message>
+            <source>Move marked files to Trash</source>
+            <translation>Переместить отмеченные в корзину</translation>
+        </message>
+        <message>
+            <source>Back to groups</source>
+            <translation>К группам</translation>
+        </message>
+        <message>
+            <source>Keep oldest</source>
+            <translation>Оставить старейший</translation>
+        </message>
+        <message>
+            <source>Keep newest</source>
+            <translation>Оставить новейший</translation>
+        </message>
+        <message>
+            <source>Move to Trash</source>
+            <translation>В корзину</translation>
+        </message>
+        <message>
+            <source>Keep</source>
+            <translation>Оставить</translation>
+        </message>
+        <message>
+            <source>Rechecking duplicate files…</source>
+            <translation>Повторная проверка дубликатов…</translation>
+        </message>
+        <message>
+            <source>Cannot verify duplicates. Run the search again.</source>
+            <translation>Не удалось проверить дубликаты. Повторите поиск.</translation>
+        </message>
+        <message>
+            <source>Keep oldest · Review files before moving to Trash</source>
+            <translation>Оставить старейший · Проверьте список перед переносом в корзину</translation>
+        </message>
+        <message>
+            <source>Keep newest · Review files before moving to Trash</source>
+            <translation>Оставить новейший · Проверьте список перед переносом в корзину</translation>
+        </message>
+        <message>
             <source>Apply plan</source>
             <translation>Применить план</translation>
         </message>

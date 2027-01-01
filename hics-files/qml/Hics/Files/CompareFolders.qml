@@ -14,9 +14,20 @@ Dialog {
     readonly property var summary: planning && comparison.phase === 2
         ? JSON.parse(comparison.updateSummary(JSON.stringify(choices))) : null
     property bool duplicateMode: false
+    signal trashPrepared(string sources)
+    property int reviewSet: 0
+    property int savedOffset: 0
+    property bool keepNewest: true
+    function review(group, newest) {
+        savedOffset = offset;
+        keepNewest = newest;
+        offset = 0;
+        reviewSet = group;
+        results.forceActiveFocus();
+    }
     property var collapsedSets: []
     readonly property var visibleRows: {
-        if (!duplicateMode)
+        if (!duplicateMode || reviewSet)
             return pageData.rows;
         const rows = [];
         let previous = 0;
@@ -42,7 +53,7 @@ Dialog {
     property int filterIndex: 0
     property int offset: 0
     readonly property var pageData: comparison.phase === 2 ? JSON.parse(
-        comparison.page(filterIndex, offset)) : ({ total: 0, rows: [] })
+        comparison.page(reviewSet ? -reviewSet : filterIndex, offset)) : ({ total: 0, rows: [] })
     readonly property var labels: ({
         left: qsTr("Only on left"), right: qsTr("Only on right"),
         unknown: qsTr("Not checked"), type: qsTr("Different types"),
@@ -89,6 +100,7 @@ Dialog {
     }
     onClosed: {
         comparison.cancel();
+        reviewSet = 0;
         if (pending) {
             const requests = pending;
             pending = null;
@@ -132,8 +144,9 @@ Dialog {
             objectName: "duplicateSummary"
             visible: dialog.duplicateMode && comparison.phase === 2
             color: Theme.onSurface
+            text: dialog.reviewSet ? (dialog.keepNewest ? qsTr("Keep newest · Review files before moving to Trash") : qsTr("Keep oldest · Review files before moving to Trash"))
             //: %1 is the number of duplicate groups, %2 is logical size, %3 is the number of unchecked entries.
-            text: visible ? qsTr("Groups: %1 · Potential logical savings: %2 · Not checked: %3").arg(
+                : visible ? qsTr("Groups: %1 · Potential logical savings: %2 · Not checked: %3").arg(
                         dialog.pageData.sets).arg(Format.dataSizeText(dialog.pageData.savings)).arg(
                         dialog.pageData.skipped) : ""
             wrapMode: Text.Wrap
@@ -161,7 +174,9 @@ Dialog {
         Label {
             Layout.fillWidth: true
             color: comparison.phase === 3 ? Theme.error : Theme.onSurface
-            text: comparison.phase === 4 ? qsTr("Checking both folders…")
+            text: dialog.reviewSet && comparison.phase === 6 ? qsTr("Cannot verify duplicates. Run the search again.")
+                : dialog.reviewSet && comparison.phase === 4 ? qsTr("Rechecking duplicate files…")
+                : comparison.phase === 4 ? qsTr("Checking both folders…")
                 : comparison.phase === 6 ? qsTr("Cannot confirm this plan. Compare again and review conflicts.")
                 : comparison.phase === 1 ? qsTr("Comparing…")
                 : comparison.phase === 3 ? qsTr("Cannot compare these folders. Use local paths within the scan limit.")
@@ -240,12 +255,16 @@ Dialog {
                 color: current ? Theme.primaryContainer : index % 2 ? Theme.surfaceContainer : "transparent"
                 radius: Theme.radiusSmall
                 readonly property bool heading: !!modelData.header
-                readonly property string detail: heading ? "" : !single ? dialog.labels[modelData.state]
+                readonly property string detail: heading ? "" : dialog.reviewSet ?
+                        (modelData[dialog.keepNewest ? "newest" : "oldest"]
+                         ? (modelData.linked ? qsTr("Keep hard link") : qsTr("Keep"))
+                         : (modelData.linked ? qsTr("Move hard link to Trash") : qsTr("Move to Trash")))
+                    : !single ? dialog.labels[modelData.state]
                     //: %1 is the logical size of one file.
                     : modelData.linked ? qsTr("Hard link · %1").arg(Format.dataSizeText(modelData.size))
                     : Format.dataSizeText(modelData.size)
                 width: dialog.tableWidth
-                height: heading ? groupButton.implicitHeight + Theme.spaceS :
+                height: heading ? groupButton.implicitHeight + actions.height + Theme.spaceS :
                         Math.max(Theme.scaled(40), badge.implicitHeight, leftName.implicitHeight,
                                  updateChoice.visible ? updateChoice.implicitHeight : 0)
                 Accessible.role: Accessible.ListItem
@@ -262,6 +281,25 @@ Dialog {
                         .arg(entryRow.modelData.set).arg(entryRow.modelData.paths)
                         .arg(entryRow.modelData.copies).arg(Format.dataSizeText(entryRow.modelData.saving))
                     onClicked: dialog.toggleGroup(entryRow.modelData.set, entryRow.index)
+                }
+                Loader {
+                    id: actions
+                    y: groupButton.height
+                    width: parent.width
+                    active: entryRow.heading && !groupButton.folded
+                    height: item?.implicitHeight ?? 0
+                    sourceComponent: Flow {
+                        ToolbarButton {
+                            objectName: "keepNewest" + entryRow.modelData.set
+                            text: qsTr("Keep newest")
+                            onClicked: dialog.review(entryRow.modelData.set, true)
+                        }
+                        ToolbarButton {
+                            objectName: "keepOldest" + entryRow.modelData.set
+                            text: qsTr("Keep oldest")
+                            onClicked: dialog.review(entryRow.modelData.set, false)
+                        }
+                    }
                 }
                 ToolbarButton {
                     id: updateChoice
@@ -337,6 +375,22 @@ Dialog {
                 text: qsTr("Next")
             }
             ToolbarButton {
+                objectName: "backToGroups"
+                visible: dialog.reviewSet > 0 && comparison.phase === 2
+                text: qsTr("Back to groups")
+                onClicked: {
+                    dialog.reviewSet = 0;
+                    dialog.offset = dialog.savedOffset;
+                }
+            }
+            ToolbarButton {
+                objectName: "confirmDuplicateTrash"
+                visible: dialog.reviewSet > 0 && comparison.phase === 2
+                enabled: dialog.canUpdate
+                text: qsTr("Move marked files to Trash")
+                onClicked: comparison.prepareDuplicates(dialog.reviewSet, dialog.keepNewest)
+            }
+            ToolbarButton {
                 onClicked: dialog.start(true)
                 objectName: "compareBytes"
                 highlighted: enabled && !dialog.planning
@@ -376,7 +430,10 @@ Dialog {
     FolderComparison {
         id: comparison
         onPhaseChanged: {
-            if (phase === 5 && dialog.visible && dialog.canUpdate) {
+            if (phase === 5 && dialog.visible && dialog.reviewSet) {
+                dialog.trashPrepared(updateRequests());
+                dialog.close();
+            } else if (phase === 5 && dialog.visible && dialog.canUpdate) {
                 dialog.pending = JSON.parse(updateRequests());
                 dialog.close();
             }

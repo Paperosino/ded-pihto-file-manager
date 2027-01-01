@@ -28,8 +28,13 @@ touch -h -d @12345 "$base"/{home,right}/{nested/test,nested/loop,denied,time,spa
 touch -d @12345.000000012 "$base/right/time"
 chmod 000 "$base/right/denied"
 trap 'chmod 600 "$base/right/denied"' EXIT
-if [[ ${3:-} == duplicates ]]; then
+home_mount=(--ro-bind "$base/home" /work/home)
+case ${3:-} in
+    duplicates-new|duplicates-old|duplicates-stale) home_mount=() ;;
+esac
+if [[ ${3:-} == duplicates* ]]; then
     cp "$base/home/nested/test" "$base/home/copy"
+    touch -d @12345.000000013 "$base/home/copy"
     ln "$base/home/copy" "$base/home/link"
     printf xyz >"$base/home/different"
     ln "$base/home/size" "$base/home/only-alias"
@@ -115,7 +120,7 @@ g++ -shared -fPIC -o "$base/probe.so" "$probe" $(pkg-config --cflags --libs Qt6Q
 timeout 90 bwrap --die-with-parent --unshare-all --new-session --ro-bind /usr /usr --ro-bind-try /var/cache/fontconfig /var/cache/fontconfig \
     --symlink usr/lib /lib --symlink usr/lib /lib64 --ro-bind /etc /etc --proc /proc --dev /dev \
     --ro-bind "$app" /app --ro-bind "$(dirname "$app")/hics-fm-preview" /hics-fm-preview \
-    --ro-bind "$base/probe.so" /probe.so --bind "$base" /work --ro-bind "$base/home" /work/home "$right_mode" "$base/right" /work/right \
+    --ro-bind "$base/probe.so" /probe.so --bind "$base" /work "${home_mount[@]}" "$right_mode" "$base/right" /work/right \
     --bind "$base/storage" /var/tmp --bind "$base/storage" /tmp --chdir /work/home \
     /usr/bin/env -i HOME=/work/home XDG_STATE_HOME=/work/state \
     XDG_CACHE_HOME=/work/cache XDG_CONFIG_HOME=/work/config XDG_DATA_HOME=/work/data XDG_RUNTIME_DIR=/work/run TMPDIR=/work/run \

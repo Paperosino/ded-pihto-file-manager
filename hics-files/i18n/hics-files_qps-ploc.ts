@@ -10169,6 +10169,54 @@ Changed: %2. Errors: %3.</source>
     <context>
         <name>CompareFolders</name>
         <message>
+            <source>Move hard link to Trash</source>
+            <translation>Ĥíĉš Fíĺéš: Móṽé ĥáŕđ ĺíńķ ţó Ţŕášĥ········</translation>
+        </message>
+        <message>
+            <source>Keep hard link</source>
+            <translation>Ĥíĉš Fíĺéš: Ķééṕ ĥáŕđ ĺíńķ····</translation>
+        </message>
+        <message>
+            <source>Move marked files to Trash</source>
+            <translation>Ĥíĉš Fíĺéš: Móṽé máŕķéđ ƒíĺéš ţó Ţŕášĥ·········</translation>
+        </message>
+        <message>
+            <source>Back to groups</source>
+            <translation>Ĥíĉš Fíĺéš: Ɓáĉķ ţó ĝŕóúṕš····</translation>
+        </message>
+        <message>
+            <source>Keep oldest</source>
+            <translation>Ĥíĉš Fíĺéš: Ķééṕ óĺđéšţ···</translation>
+        </message>
+        <message>
+            <source>Keep newest</source>
+            <translation>Ĥíĉš Fíĺéš: Ķééṕ ńéŵéšţ···</translation>
+        </message>
+        <message>
+            <source>Move to Trash</source>
+            <translation>Ĥíĉš Fíĺéš: Móṽé ţó Ţŕášĥ····</translation>
+        </message>
+        <message>
+            <source>Keep</source>
+            <translation>Ĥíĉš Fíĺéš: Ķééṕ·</translation>
+        </message>
+        <message>
+            <source>Rechecking duplicate files…</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéĉĥéĉķíńĝ đúṕĺíĉáţé ƒíĺéš…·········</translation>
+        </message>
+        <message>
+            <source>Cannot verify duplicates. Run the search again.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉáńńóţ ṽéŕíƒý đúṕĺíĉáţéš. Ŕúń ţĥé šéáŕĉĥ áĝáíń.················</translation>
+        </message>
+        <message>
+            <source>Keep oldest · Review files before moving to Trash</source>
+            <translation>Ĥíĉš Fíĺéš: Ķééṕ óĺđéšţ · Ŕéṽíéŵ ƒíĺéš ƀéƒóŕé móṽíńĝ ţó Ţŕášĥ·················</translation>
+        </message>
+        <message>
+            <source>Keep newest · Review files before moving to Trash</source>
+            <translation>Ĥíĉš Fíĺéš: Ķééṕ ńéŵéšţ · Ŕéṽíéŵ ƒíĺéš ƀéƒóŕé móṽíńĝ ţó Ţŕášĥ·················</translation>
+        </message>
+        <message>
             <source>Apply plan</source>
             <translation>Ĥíĉš Fíĺéš: Áṕṕĺý ṕĺáń···</translation>
         </message>

@@ -4044,6 +4044,7 @@ ApplicationWindow {
     }
     CompareFolders {
         id: compareFolders
+        onTrashPrepared: sources => window.activeFolder.trashTreeSources(sources)
         onPrepared: requests => {
             copyDialog.updateQueue = requests;
             copyDialog.nextUpdate();

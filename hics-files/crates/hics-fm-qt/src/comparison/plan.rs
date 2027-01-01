@@ -165,6 +165,7 @@ pub(super) struct Report {
     pub update: update::Update,
     pub usage: usage::Tree,
     pub groups: [Vec<String>; 5],
+    pub duplicates: Vec<duplicates::Group>,
     pub sets: usize,
     pub savings: u64,
     pub skipped: usize,

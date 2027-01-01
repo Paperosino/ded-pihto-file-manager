@@ -87,6 +87,49 @@ async fn collect(
     Ok(sizes)
 }
 
+pub(in crate::comparison) struct Group {
+    pub(in crate::comparison) start: usize,
+    pub(in crate::comparison) count: usize,
+    members: Vec<Candidate>,
+}
+
+impl Group {
+    pub(in crate::comparison) async fn prepare(
+        self,
+        newest: bool,
+        cx: OpContext,
+    ) -> Result<String, VfsError> {
+        let keep = if newest { self.members.last() } else { self.members.first() }
+            .ok_or_else(|| invalid("empty duplicate group"))?;
+        let mut sources = Vec::new();
+        for entry in &self.members {
+            cx.copy_step().await?;
+            if stamp(&entry.file, &cx).await? != entry.changed {
+                return Err(invalid("duplicate changed before review"));
+            }
+            if entry.file.identity != keep.file.identity {
+                if !same_bytes(&keep.file, &entry.file, &cx).await? {
+                    return Err(invalid("no longer duplicates"));
+                }
+                sources.push(crate::copy_sources::Source {
+                    uri: entry.file.uri.clone(),
+                    expected: entry.file.identity,
+                });
+            }
+        }
+        for entry in &self.members {
+            cx.copy_step().await?;
+            if stamp(&entry.file, &cx).await? != entry.changed {
+                return Err(invalid("duplicate changed during review"));
+            }
+        }
+        if sources.is_empty() {
+            return Err(invalid("no duplicate targets"));
+        }
+        crate::copy_sources::encode(&sources).map_err(|_| invalid("duplicate source limit"))
+    }
+}
+
 async fn publish(
     group: Vec<Candidate>,
     size: u64,
@@ -108,7 +151,7 @@ async fn publish(
         copies
             .entry((id.device_major, id.device_minor, id.inode))
             .or_insert_with(Vec::new)
-            .push(file);
+            .push(Candidate { file, changed: candidate.changed });
     }
     if copies.len() < 2 {
         return Ok(());
@@ -117,7 +160,7 @@ async fn publish(
     let removable = copies
         .values()
         .filter(|names| {
-            names.first().and_then(|f| f.links).map(|n| n as usize) == Some(names.len())
+            names.first().and_then(|f| f.file.links).map(|n| n as usize) == Some(names.len())
         })
         .count();
     let extra = removable.min(copies.len() - 1) as u64;
@@ -125,19 +168,26 @@ async fn publish(
     report.savings =
         report.savings.checked_add(saving).ok_or_else(|| invalid("duplicate total overflow"))?;
     report.sets += 1;
-    let paths = copies.values().map(Vec::len).sum::<usize>();
-    for names in copies.values() {
-        for file in names {
-            report.groups[0].push(
-                serde_json::json!({
-                    "path": file.label, "set": report.sets, "size": size.to_string(),
-                    "linked": names.len() > 1 || file.links.is_some_and(|n| n > 1),
-                    "paths": paths, "copies": copies.len(), "saving": saving.to_string()
-                })
-                .to_string(),
-            );
-        }
+    let unique = copies.len();
+    let mut members: Vec<_> = copies.into_values().flatten().collect();
+    members
+        .sort_by_cached_key(|c| (c.file.modified.map(|t| (t.sec, t.nsec)), c.file.uri.to_string()));
+    let start = report.groups[0].len();
+    let paths = members.len();
+    for candidate in &members {
+        let file = &candidate.file;
+        report.groups[0].push(
+            serde_json::json!({
+                "path": file.label, "set": report.sets, "size": size.to_string(),
+                "linked": file.links.is_some_and(|n| n > 1),
+                "paths": paths, "copies": unique, "saving": saving.to_string(),
+                "oldest": members.first().is_some_and(|c| c.file.identity == file.identity),
+                "newest": members.last().is_some_and(|c| c.file.identity == file.identity)
+            })
+            .to_string(),
+        );
     }
+    report.duplicates.push(Group { start, count: paths, members });
     Ok(())
 }
 
