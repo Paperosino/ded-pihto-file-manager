@@ -96,6 +96,16 @@ elif [[ $3 == ux-address ]]; then
     printf sentinel >"$base/home/Музыка 100% #1.txt"
 elif [[ $3 == ux-path ]]; then
     mkdir "$base/home/Музыка"
+elif [[ $3 == ux-icons ]]; then
+    mkdir "$base/home/album"
+    printf 'plain text\n' > "$base/home/note.txt"
+    printf '%%PDF-1.6\n' > "$base/home/paper.pdf"
+    ln -s note.txt "$base/home/shortcut"
+    magick -size 320x140 xc:lime "$base/home/photo.png"
+    theme="$base/data/icons/UXFixture"
+    mkdir -p "$theme/64x64/mimetypes"
+    printf '[Icon Theme]\nName=UXFixture\nDirectories=64x64/mimetypes\n[64x64/mimetypes]\nSize=64\nType=Fixed\nContext=MimeTypes\n' > "$theme/index.theme"
+    magick -size 64x64 xc:cyan "$theme/64x64/mimetypes/text-plain.png"
 elif [[ $3 == ux-gallery* ]]; then
     mkdir "$base/home/album"
     touch "$base/home/album/nested.png"

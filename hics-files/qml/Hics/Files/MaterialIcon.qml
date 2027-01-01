@@ -6,6 +6,12 @@ import Hics.Files 1.0
 Text {
     id: glyph
     required property string symbol
+    property string documentMime: ""
+    property bool filled: false
+    // A MIME identifier can come from an external provider. Never pass a path to Qt.
+    readonly property string documentIcon: documentMime.length <= 160 &&
+        /^[a-z0-9][a-z0-9.+_-]*\/[a-z0-9][a-z0-9.+_-]*$/.test(documentMime)
+        ? documentMime.replace("/", "-") : ""
     // Repeated view delegates share Qt's glyph atlas. A layer per placeholder
     // would otherwise split every grid batch when both thumbnail pages fill.
     property bool batchGlyphs: false
@@ -23,15 +29,16 @@ Text {
         function syncIcon() {
             ready = !!item && item.status === Image.Ready;
         }
-        active: Theme.qtAppearance && Theme.desktopIcon(glyph.symbol).length > 0
+        active: glyph.documentIcon.length > 0 || (Theme.qtAppearance && Theme.desktopIcon(glyph.symbol).length > 0)
         onItemChanged: Qt.callLater(syncIcon)
         anchors.centerIn: parent
         width: glyph.font.pixelSize
         height: width
         sourceComponent: ControlsImpl.IconImage {
             objectName: "qtSystemIcon"
-            name: Theme.desktopIcon(glyph.symbol)
-            color: glyph.color
+            name: glyph.documentIcon || Theme.desktopIcon(glyph.symbol)
+            asynchronous: true
+            color: glyph.documentIcon ? "transparent" : glyph.color
             onStatusChanged: Qt.callLater(themed.syncIcon)
             visible: themed.ready && status === Image.Ready
             fillMode: Image.PreserveAspectFit
@@ -41,7 +48,7 @@ Text {
     font.family: Theme.symbolFamily
     font.pixelSize: Theme.iconStandard
     font.variableAxes: ({
-                            "FILL": 0,
+                            "FILL": filled ? 1 : 0,
                             "wght": 400,
                             "GRAD": -25,
                             "opsz": 24

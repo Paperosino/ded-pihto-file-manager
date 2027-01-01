@@ -197,6 +197,8 @@ Rectangle {
         // look like a document.
         MaterialIcon {
             id: iconSlot
+            documentMime: visible && row.kindId === "file" && row.iconSymbol !== "warning" ? row.mime : ""
+            filled: row.isDirectory
             visible: !selectionBox.active && !thumbnail.item?.ready
             // REQ-META-027: the icon follows the MIME type, from the same table the
             // type column uses.
@@ -521,6 +523,29 @@ Rectangle {
     // Candidate paths are cheap to reject here. Rust validates the actual
     // runtime directory and provider before asking GVfs for emblems.
     Loader {
+        parent: row.controller.icons ? gridIconSlot : listIconSlot
+        active: row.kindId === "symlink" && !row.disposing && !selectionBox.active
+        anchors.left: parent.left
+        anchors.bottom: parent.bottom
+        anchors.leftMargin: -Theme.spaceXS
+        anchors.bottomMargin: row.controller.icons ? syncBadge.gridInset : -Theme.spaceXS
+        width: Theme.scaled(row.controller.icons ? 18 : 14)
+        height: width
+        z: 3
+        sourceComponent: Rectangle {
+            objectName: "symbolicLinkBadge"
+            radius: width / 2
+            color: Theme.primaryContainer
+            MaterialIcon {
+                anchors.centerIn: parent
+                symbol: "link"
+                color: Theme.onPrimaryContainer
+                font.pixelSize: parent.width
+                batchGlyphs: true
+            }
+        }
+    }
+    Loader {
         id: syncBadge
         parent: row.controller.icons ? gridIconSlot : listIconSlot
         anchors.right: parent.right
@@ -726,6 +751,8 @@ Rectangle {
                 color: thumbnail.tint
                 font.pixelSize: Math.min(row.controller.gridPixels, gridIconSlot.height)
                 objectName: "thumbnailFallbackGlyph"
+                documentMime: visible && row.kindId === "file" && row.iconSymbol !== "warning" ? row.mime : ""
+                filled: row.isDirectory
                 batchGlyphs: true
                 visible: !thumbnail.item?.ready
             }
