@@ -3435,6 +3435,10 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
             <translation>Forward</translation>
         </message>
         <message>
+            <source>Open folder</source>
+            <translation>Open folder</translation>
+        </message>
+        <message>
             <source>Cancel</source>
             <translation>Cancel</translation>
         </message>
@@ -9468,6 +9472,10 @@ Details: %2</translation>
             <translation>Open</translation>
         </message>
         <message>
+            <source>Select folders</source>
+            <translation>Select folders</translation>
+        </message>
+        <message>
             <source>Requested by %1</source>
             <extracomment>%1 is the application ID verified by the desktop portal.</extracomment>
             <translation>Requested by %1</translation>
@@ -9495,6 +9503,10 @@ Details: %2</translation>
         <message>
             <source>Allow replacement if a file with this name exists</source>
             <translation>Allow replacement if a file with this name exists</translation>
+        </message>
+        <message>
+            <source>Allow replacement of the listed files</source>
+            <translation>Allow replacement of the listed files</translation>
         </message>
     </context>
     <context>

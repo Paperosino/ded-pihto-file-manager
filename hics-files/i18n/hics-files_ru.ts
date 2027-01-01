@@ -3460,6 +3460,10 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
             <translation>Вперёд</translation>
         </message>
         <message>
+            <source>Open folder</source>
+            <translation>Открыть папку</translation>
+        </message>
+        <message>
             <source>Cancel</source>
             <translation>Отмена</translation>
         </message>
@@ -9515,6 +9519,10 @@ Details: %2</source>
             <translation>Открыть</translation>
         </message>
         <message>
+            <source>Select folders</source>
+            <translation>Выбрать папки</translation>
+        </message>
+        <message>
             <source>Requested by %1</source>
             <extracomment>%1 is the application ID verified by the desktop portal.</extracomment>
             <translation>Запрос от приложения %1</translation>
@@ -9542,6 +9550,10 @@ Details: %2</source>
         <message>
             <source>Allow replacement if a file with this name exists</source>
             <translation>Разрешить замену файла с таким именем, если он существует</translation>
+        </message>
+        <message>
+            <source>Allow replacement of the listed files</source>
+            <translation>Разрешить замену перечисленных файлов</translation>
         </message>
     </context>
     <context>

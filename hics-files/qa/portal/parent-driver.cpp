@@ -32,7 +32,7 @@ static void driveParent() {
         auto *title = findItem(window->contentItem(), "portalPickerTitle");
         if (!title) return;
         const QString tag = title->property("text").toString();
-        if (tag != "Alpha" && tag != "Beta" && tag != "Leave" && tag != "Exit" && tag != "Keyboard") qFatal("Unknown title");
+        if (tag != "First" && tag != "Second" && tag != "Alpha" && tag != "Beta" && tag != "Leave" && tag != "Exit" && tag != "Keyboard") qFatal("Unknown title");
         auto *button = findItem(window->contentItem(), "portalPickerConfirm");
         if (!button || !button->isEnabled()) return;
         const auto file = qEnvironmentVariable("PROVIDER_OUT") + "/" + tag;
@@ -43,7 +43,7 @@ static void driveParent() {
             screen.write(window->screen()->name().toUtf8());
         }
         if (!QFile::remove(file + ".reply")) return;
-        if (tag == "Beta" || tag == "Keyboard") QTest::keyClick(window, Qt::Key_Escape);
+        if (tag == "First" || tag == "Beta" || tag == "Keyboard") QTest::keyClick(window, Qt::Key_Escape);
         else QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
                               button->mapToScene(button->boundingRect().center()).toPoint());
     });

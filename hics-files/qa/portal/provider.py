@@ -24,6 +24,9 @@ for name in ['photo.png', 'photo.jpg', 'denied.png']:
 (base / 'home/other.txt').write_bytes(b'another proof')
 folder = base / 'home/Shared'
 folder.mkdir()
+extra = base / "home/Second"
+extra.mkdir()
+(extra / "child.txt").write_bytes(b"another proof")
 (folder / 'child.txt').write_bytes(b'directory proof')
 
 @contextlib.contextmanager
@@ -70,3 +73,6 @@ with contextlib.ExitStack() as stack:
     saved = [p for p in (base / 'home/response.txt', folder / 'response.txt') if p.is_file()]
     if len(saved) != 1 or saved[0].read_bytes() != b'sandbox proof':
         raise RuntimeError('SaveFile did not grant the selected host file')
+    for leaf, expected in [("z #1.txt", b"first"), ("a.txt", b"second")]:
+        if (saved[0].parent / leaf).read_bytes() != expected:
+            raise RuntimeError("batch order or bytes")

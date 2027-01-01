@@ -68,7 +68,7 @@ void PortalProvider::attach(QObject* host, const QString& token) {
     const auto parent = m_request.value("parentWindow").toString();
     if (!parent.startsWith("wayland:")) return;
     m_parent->attach(qobject_cast<QWindow*>(host), parent.mid(8), [this, token] {
-        finish(token, {}, true, 0);
+        finish(token, {}, true, 0, {});
     });
 }
 } // namespace hics

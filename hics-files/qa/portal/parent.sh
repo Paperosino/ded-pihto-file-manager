@@ -25,6 +25,6 @@ timeout -k 5 90 unshare --user --map-current-user --mount --propagation private 
     mount --bind "$PROVIDER_OUT/run" "$XDG_RUNTIME_DIR"
     exec dbus-run-session -- python3 -B "$1/parent.py" "$2" "$3"
 ' _ "$qa" "$app" "$desktop" 2>"$out/session.log"
-test "$(grep -c 'zxdg_imported_v2.*set_parent_of' "$out/session.log")" -eq 5
+test "$(grep -c 'zxdg_imported_v2.*set_parent_of' "$out/session.log")" -eq 7
 grep -q 'zxdg_imported_v2.*destroyed()' "$out/session.log"
-echo "PASS five Wayland parent links and revocation"
+echo "PASS seven Wayland parent links and revocation"

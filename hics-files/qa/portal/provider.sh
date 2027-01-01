@@ -46,7 +46,7 @@ timeout -k 5 80 unshare --user --map-current-user --mount --propagation private 
     mount --bind "$PWD/run" "$XDG_RUNTIME_DIR"
     exec dbus-run-session -- python3 -B "$1/provider.py" "$2" "$3"
 ' _ "$qa" "$binary" "$out"
-for frame in png jpeg file directory cancel save multiple; do test -s "$out/$frame.png"; done
+for frame in choices folders batch png jpeg file directory cancel save multiple; do test -s "$out/$frame.png"; done
 echo 'PASS HICS provider external Flatpak open directory cancel'
 if (( ${#driver_flags[@]} )); then
     echo 'PASS external Flatpak keyboard file directory cancel save multiple'

@@ -19,9 +19,12 @@ static void receive(GDBusConnection *, const gchar *, const gchar *path,
 }
 
 static void request(GDBusConnection *bus, const char *title) {
-    const bool directory = !strcmp(title, "directory");
+    const bool batch = !strcmp(title, "batch");
+    const bool folders = !strcmp(title, "folders");
+    const bool choices = !strcmp(title, "choices");
+    const bool directory = folders || !strcmp(title, "directory");
     const bool cancel = !strcmp(title, "cancel");
-    const bool multiple = !strcmp(title, "multiple");
+    const bool multiple = folders || !strcmp(title, "multiple");
     const bool save = !strcmp(title, "save");
     const bool png = !strcmp(title, "png");
     const bool jpeg = !strcmp(title, "jpeg");
@@ -32,6 +35,21 @@ static void request(GDBusConnection *bus, const char *title) {
     if (multiple) g_variant_builder_add(&opts, "{sv}", "multiple", g_variant_new_boolean(true));
     if (directory) g_variant_builder_add(&opts, "{sv}", "directory", g_variant_new_boolean(true));
     if (save) g_variant_builder_add(&opts, "{sv}", "current_name", g_variant_new_string("response.txt"));
+    if (choices) {
+        GVariantBuilder controls, list, empty;
+        g_variant_builder_init(&controls, G_VARIANT_TYPE("a(ssa(ss)s)"));
+        g_variant_builder_init(&list, G_VARIANT_TYPE("a(ss)"));
+        g_variant_builder_add(&list, "(ss)", "u8", "Unicode");
+        g_variant_builder_add(&list, "(ss)", "latin", "Latin");
+        g_variant_builder_add(&controls, "(ssa(ss)s)", "encoding", "Encoding", &list, "latin");
+        g_variant_builder_init(&empty, G_VARIANT_TYPE("a(ss)"));
+        g_variant_builder_add(&controls, "(ssa(ss)s)", "flag", "Option", &empty, "false");
+        g_variant_builder_add(&opts, "{sv}", "choices", g_variant_builder_end(&controls));
+    }
+    if (batch) {
+        const char *names[] = {"z #1.txt", "a.txt", nullptr};
+        g_variant_builder_add(&opts, "{sv}", "files", g_variant_new_bytestring_array(names, -1));
+    }
     auto group = [](const char *name, guint32 kind, const char *pattern) {
         GVariantBuilder items;
         g_variant_builder_init(&items, G_VARIANT_TYPE("a(us)"));
@@ -65,7 +83,7 @@ static void request(GDBusConnection *bus, const char *title) {
         receive, &reply, nullptr);
     GError *error = nullptr;
     auto *result = g_dbus_connection_call_sync(bus, service, "/org/freedesktop/portal/desktop",
-        "org.freedesktop.portal.FileChooser", save ? "SaveFile" : "OpenFile",
+        "org.freedesktop.portal.FileChooser", batch ? "SaveFiles" : save ? "SaveFile" : "OpenFile",
         g_variant_new("(ssa{sv})", "", title, &opts), G_VARIANT_TYPE("(o)"),
         G_DBUS_CALL_FLAGS_NONE, 4000, nullptr, &error);
     if (!result) g_error("%s call failed: %s", title, error->message);
@@ -88,7 +106,17 @@ static void request(GDBusConnection *bus, const char *title) {
     g_variant_lookup(payload, "uris", "^as", &uris);
     if (status != (cancel ? 1u : 0u)) g_error("%s status %u", title, status);
     const guint count = uris ? g_strv_length(uris) : 0;
-    if (count != (cancel ? 0u : (multiple ? 2u : 1u))) g_error("Wrong URI count for %s", title);
+    if (count != (cancel ? 0u : ((multiple || batch) ? 2u : 1u))) g_error("Wrong URI count for %s", title);
+    if (choices) {
+        auto *answers = g_variant_lookup_value(payload, "choices", G_VARIANT_TYPE("a(ss)"));
+        if (!answers || g_variant_n_children(answers) != 2) g_error("missing answers");
+        const char *key, *value;
+        g_variant_get_child(answers, 0, "(&s&s)", &key, &value);
+        if (strcmp(key, "encoding") || strcmp(value, "u8")) g_error("encoding mismatch");
+        g_variant_get_child(answers, 1, "(&s&s)", &key, &value);
+        if (strcmp(key, "flag") || strcmp(value, "true")) g_error("boolean mismatch");
+        g_variant_unref(answers);
+    }
     auto *chosen = g_variant_lookup_value(payload, "current_filter", nullptr);
     if ((cancel && chosen) || ((png || jpeg || save) &&
         (!chosen || !g_variant_equal(chosen, save ? text : png ? pictures : photos))))
@@ -114,7 +142,11 @@ static void request(GDBusConnection *bus, const char *title) {
         auto *path = g_filename_from_uri(uris[index], nullptr, nullptr);
         auto *prefix = g_strconcat(g_get_user_runtime_dir(), "/doc/", nullptr);
         if (!path || !g_str_has_prefix(path, prefix) || strstr(path, "/../")) g_error("%s grant outside Documents", title);
-        if (save) {
+        if (batch) {
+            if (!g_str_has_suffix(path, index ? "/a.txt" : "/z #1.txt") ||
+                !g_file_set_contents(path, index ? "second" : "first", -1, &error))
+                g_error("incorrect batch grant");
+        } else if (save) {
             if (!g_str_has_suffix(path, "/response.txt") ||
                 !g_file_set_contents(path, "sandbox proof", -1, &error))
                 g_error("Could not save result: %s", error ? error->message : "wrong name");
@@ -150,11 +182,14 @@ int main(int argc, char **argv) {
     if (!bus) return 4;
     request(bus, "png");
     request(bus, "jpeg");
+    request(bus, "choices");
+    request(bus, "folders");
     request(bus, "file");
     request(bus, "directory");
     request(bus, "cancel");
     request(bus, "multiple");
     request(bus, "save");
+    request(bus, "batch");
     g_object_unref(bus);
     return g_file_test(argv[1], G_FILE_TEST_EXISTS) || g_file_test(argv[2], G_FILE_TEST_EXISTS);
 }
@@ -181,6 +216,14 @@ static bool hasName(QQuickItem *item, const QString &name) {
     for (auto *child : item->childItems())
         if (hasName(child, name)) return true;
     return false;
+}
+
+static QQuickItem *byText(QQuickItem *item, const QString &text) {
+    if (!item || !item->isVisible()) return nullptr;
+    if (item->property("text").toString() == text && item->property("symbol").isValid()) return item;
+    for (auto *child : item->childItems())
+        if (auto *found = byText(child, text)) return found;
+    return nullptr;
 }
 
 #ifdef KEYBOARD_ONLY
@@ -238,7 +281,7 @@ static void drive() {
             if (!label) continue;
             const auto title = label->property("text").toString();
             if (title.isEmpty() || title == finished) continue;
-            if (title != "png" && title != "jpeg" && title != "file" && title != "directory" && title != "cancel" && title != "save" && title != "multiple")
+            if (title != "batch" && title != "folders" && title != "choices" && title != "png" && title != "jpeg" && title != "file" && title != "directory" && title != "cancel" && title != "save" && title != "multiple")
                 qFatal("Unexpected portal request");
             if (previous != title) {
                 previous = title;
@@ -280,12 +323,28 @@ static void drive() {
                 }
                 if (!confirm->isEnabled()) continue;
             }
-            if (((title == "file" || title == "directory") && !activated)
+            if (title == "choices" && activated < 2) {
+                auto *choice = byText(root, activated ? "Option" : "Encoding · Latin");
+                if (choice && activate(w, choice)) ++activated;
+                return;
+            }
+            if (title == "batch" && !activated) {
+                auto *files = findItem(root, "portalFiles");
+                auto *consent = findItem(root, "portalPickerReplaceConsent");
+                if (!files || !consent || !consent->isEnabled()) continue;
+                if (confirm->isEnabled() || !hasName(files, "z #1.txt") || !hasName(files, "a.txt"))
+                    qFatal("batch consent");
+                if (activate(w, consent)) ++activated;
+                return;
+            }
+            if ((title == "choices" && activated == 2) || (title == "folders" && activated < 2) ||
+                ((title == "file" || title == "directory") && !activated)
                 || (title == "multiple" && activated < 2)) {
-                for (int i = 0; i < 8; ++i) {
+                for (int i = 0; i < 16; ++i) {
                     auto *row = findItem(root, "portalPickerRow" + QString::number(i));
                     if (!row) continue;
-                    const QString name = title == "directory" ? "Shared" :
+                    const QString name = title == "folders" ? (activated ? "Second" : "Shared") :
+                        title == "choices" ? "request #1.txt" : title == "directory" ? "Shared" :
                         (activated ? "other.txt" : "request #1.txt");
                     if (hasName(row, name) && activate(w, row)) {
                         ++activated;

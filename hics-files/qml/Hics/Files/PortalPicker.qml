@@ -28,7 +28,7 @@ ApplicationWindow {
                                                 input: input
                                             });
         if (!activePicker) {
-            portalProvider.finish(input.token, [], true, 0);
+            portalProvider.finish(input.token, [], true, 0, []);
             return;
         }
         show();
@@ -39,7 +39,7 @@ ApplicationWindow {
     function respond(sender, uris) {
         if (sender !== activePicker || sender.input.token !== portalProvider.request.token)
             return;
-        portalProvider.finish(sender.input.token, uris, uris.length === 0, sender.groupIndex);
+        portalProvider.finish(sender.input.token, uris, uris.length === 0, sender.groupIndex, sender.answers);
     }
     onClosing: event => {
         event.accepted = false;
@@ -68,8 +68,10 @@ ApplicationWindow {
             id: picker
             required property var input
             property int groupIndex: input.selected
+            property var answers: input.choices.map(choice => choice.initial)
+            readonly property bool batch: input.files.length > 0
             readonly property bool saving: !!input.save
-            readonly property string targetUri: saving && nameField.text.length
+            readonly property string targetUri: batch ? currentUri : saving && nameField.text.length
                                                 && currentUri.length ? portalProvider.saveUri(
                                                                            currentUri,
                                                                            nameField.text) : ""
@@ -89,10 +91,10 @@ ApplicationWindow {
             controlPrefix: "portalPicker"
             localOnly: true
             filteredRows: input.labels.length && !foldersOnly ? portalProvider.filtered(destination, groupIndex) : null
-            mode: saving || input.directory ? FilePicker.SelectFolder : input.multiple ? FilePicker.OpenFiles :
+            mode: input.directory && input.multiple ? FilePicker.SelectFolders : saving || input.directory ? FilePicker.SelectFolder : input.multiple ? FilePicker.OpenFiles :
                                                                                          FilePicker.OpenFile
             startDirectory: input.currentFolder ?? ""
-            confirmText: saving ? qsTr("Save") : foldersOnly ? qsTr("Select folder") : qsTr("Open")
+            confirmText: pickDirectories ? qsTr("Select folders") : saving ? qsTr("Save") : foldersOnly ? qsTr("Select folder") : qsTr("Open")
             confirmationAllowed: !saving || (targetUri.length > 0 &&
                                              !nameField.inputMethodComposing &&
                                              !namePaste.confirmationBlocked
@@ -160,6 +162,53 @@ ApplicationWindow {
                         compact: true
                     }
                 }
+                ListView {
+                    Layout.fillWidth: true
+                    Layout.leftMargin: Theme.space2XL
+                    Layout.rightMargin: Theme.space2XL
+                    Layout.preferredHeight: Math.min(contentHeight, Theme.touchTargetSize * 2)
+                    visible: count > 0
+                    clip: true
+                    model: picker.input.choices
+                    ScrollBar.vertical: ScrollBar {}
+                    delegate: ToolbarButton {
+                        required property int index
+                        required property var modelData
+                        function choice(): int { return modelData.ids.indexOf(picker.answers[index]); }
+                        onClicked: {
+                            const values = picker.answers.slice();
+                            values[index] = modelData.ids[(choice() + 1) % modelData.ids.length];
+                            picker.answers = values;
+                        }
+                        onActiveFocusChanged: if (activeFocus)
+                            ListView.view.positionViewAtIndex(index, ListView.Contain)
+                        width: ListView.view.width - Theme.spaceM
+                        symbol: modelData.labels.length ? "chevron_right" : choice() ? "check_box" : "check_box_outline_blank"
+                        text: modelData.label + (modelData.labels.length ? " · " + modelData.labels[choice()] : "")
+                        Accessible.role: modelData.labels.length ? Accessible.Button : Accessible.CheckBox
+                        Accessible.checked: !modelData.labels.length && choice() === 1
+                    }
+                }
+                ListView {
+                    objectName: "portalFiles"
+                    Layout.fillWidth: true
+                    Layout.leftMargin: Theme.space2XL
+                    Layout.rightMargin: Theme.space2XL
+                    Layout.preferredHeight: Math.min(contentHeight, Theme.touchTargetSize * 2)
+                    visible: picker.batch
+                    clip: true
+                    model: picker.input.files
+                    activeFocusOnTab: true
+                    ScrollBar.vertical: ScrollBar {}
+                    delegate: Label {
+                        required property string modelData
+                        width: ListView.view.width - Theme.spaceM
+                        text: modelData
+                        textFormat: Text.PlainText
+                        wrapMode: Text.WrapAnywhere
+                        color: Theme.onSurface
+                    }
+                }
                 TextField {
                     id: nameField
                     objectName: "portalPickerSaveName"
@@ -172,7 +221,7 @@ ApplicationWindow {
                     Layout.minimumWidth: 0
                     Layout.leftMargin: Theme.space2XL
                     Layout.rightMargin: Theme.space2XL
-                    visible: picker.saving
+                    visible: picker.saving && !picker.batch
                     implicitHeight: Math.max(Theme.touchTargetSize, Theme.scaled(40))
                     text: picker.input.currentName || ""
                     placeholderText: qsTr("File name")
@@ -225,7 +274,7 @@ ApplicationWindow {
                     Layout.rightMargin: Theme.space2XL
                     visible: picker.saving
                     enabled: picker.settled && !picker.pathEdited && !!picker.targetUri
-                    text: qsTr("Allow replacement if a file with this name exists")
+                    text: picker.batch ? qsTr("Allow replacement of the listed files") : qsTr("Allow replacement if a file with this name exists")
                     symbol: checked ? "check_box" : "check_box_outline_blank"
                     checkable: true
                     wrapText: true

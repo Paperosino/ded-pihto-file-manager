@@ -65,11 +65,14 @@ def tick():
         window.destroy()
         return True
     options = {"directory": GLib.Variant("b", True), "handle_token": GLib.Variant("s", tag)}
+    if tag in ("First", "Second"):
+        options["current_folder"] = GLib.Variant("ay", os.fsencode(root / "home" / tag) + b"\0")
     reply = bus.call_sync("org.freedesktop.portal.Desktop", "/org/freedesktop/portal/desktop",
                           "org.freedesktop.portal.FileChooser", "OpenFile",
                           GLib.Variant("(ssa{sv})", ("wayland:" + handles[0], tag, options)),
                           GLib.VariantType.new("(o)"), Gio.DBusCallFlags.NONE, 3000)
     requests[reply.unpack()[0]] = tag
+    (root / (tag + ".sent")).write_text(reply.unpack()[0])
     return True
 
 

@@ -21,7 +21,7 @@ public:
     bool start();
     QVariantMap request() const { return m_request; }
     Q_INVOKABLE void attach(QObject* host, const QString& token);
-    Q_INVOKABLE void finish(QString token, QStringList uris, bool cancelled, int selected);
+    Q_INVOKABLE void finish(QString token, QStringList uris, bool cancelled, int selected, const QStringList& answers);
     Q_INVOKABLE QAbstractItemModel* filtered(QAbstractItemModel* source, int selected);
     Q_INVOKABLE QString saveUri(const QString& folder, const QString& name) const;
 
@@ -36,6 +36,10 @@ private:
     bool handleMessage(const QDBusMessage&, const QDBusConnection&) override;
     void complete(uint response, const QVariantMap& results = {});
     void clearRequest();
+    struct Pending { QDBusMessage call; QString handle; QVariantMap input; };
+    QList<Pending> m_pending;
+    void advance();
+    void discardPending();
     QDBusConnection m_bus;
     QDBusServiceWatcher m_desktop;
     QTimer m_timeout;

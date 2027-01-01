@@ -3460,6 +3460,10 @@ Méŕĝé ĉómƀíńéš áĺĺ ƒóĺđéŕ ṕáíŕš áńđ áđđš óńĺ
             <translation>Ĥíĉš Fíĺéš: Ƒóŕŵáŕđ··</translation>
         </message>
         <message>
+            <source>Open folder</source>
+            <translation>Ĥíĉš Fíĺéš: Óṕéń ƒóĺđéŕ···</translation>
+        </message>
+        <message>
             <source>Cancel</source>
             <translation>Ĥíĉš Fíĺéš: Ĉáńĉéĺ··</translation>
         </message>
@@ -9515,6 +9519,10 @@ Details: %2</source>
             <translation>Ĥíĉš Fíĺéš: Óṕéń·</translation>
         </message>
         <message>
+            <source>Select folders</source>
+            <translation>Ĥíĉš Fíĺéš: Šéĺéĉţ ƒóĺđéŕš····</translation>
+        </message>
+        <message>
             <source>Requested by %1</source>
             <extracomment>%1 is the application ID verified by the desktop portal.</extracomment>
             <translation>Ĥíĉš Fíĺéš: Ŕéqúéšţéđ ƀý %1·····</translation>
@@ -9542,6 +9550,10 @@ Details: %2</source>
         <message>
             <source>Allow replacement if a file with this name exists</source>
             <translation>Ĥíĉš Fíĺéš: Áĺĺóŵ ŕéṕĺáĉéméńţ íƒ á ƒíĺé ŵíţĥ ţĥíš ńámé éẋíšţš·················</translation>
+        </message>
+        <message>
+            <source>Allow replacement of the listed files</source>
+            <translation>Ĥíĉš Fíĺéš: Áĺĺóŵ ŕéṕĺáĉéméńţ óƒ ţĥé ĺíšţéđ ƒíĺéš············</translation>
         </message>
     </context>
     <context>

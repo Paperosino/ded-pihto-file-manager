@@ -51,7 +51,10 @@ def send(who, tag):
 
 def result(tag, status):
     code, uris = ast.literal_eval(wait(tag + ".result").read_text())
-    if code != status or (uris != [(root / "home").as_uri()] if status == 0 else uris):
+    expected = root / "home"
+    if tag == "Second":
+        expected = expected / tag
+    if code != status or uris != ([expected.as_uri()] if status == 0 else []):
         raise RuntimeError((tag, code, uris))
     print("PASS response", tag, status, flush=True)
 
@@ -94,9 +97,6 @@ with contextlib.ExitStack() as stack:
         # Alt+Tab does not move the cursor. The compositor chooses placement.
         if tag != "Keyboard" and output != expected:
             raise RuntimeError("picker output mismatch")
-        if tag == "Alpha":
-            send("B", "Busy")
-            result("Busy", 2)
         if tag == "Exit":
             send(who, "exit")
             if clients[who].wait(timeout=4) != 0:
@@ -113,3 +113,26 @@ with contextlib.ExitStack() as stack:
             result(tag, 0 if tag == "Alpha" else 1)
             wait(who + ".focus")
             print("PASS focus", tag, flush=True)
+        if tag == "Keyboard":
+            for entry in ("First", "Second"):
+                (root / "home" / entry).mkdir()
+            send("A", "First")
+            wait("First.screen")
+            send("B", "Second")
+            path = wait("Second.sent").read_text()
+            deadline = time.monotonic() + 4
+            while time.monotonic() < deadline:
+                check = subprocess.run(["gdbus", "introspect", "--session", "--dest",
+                    "org.freedesktop.impl.portal.desktop.hicsfiles", "--object-path", path],
+                    capture_output=True, timeout=2)
+                if b"org.freedesktop.impl.portal.Request" in check.stdout:
+                    break
+            else:
+                raise RuntimeError("second request not registered")
+            if (root / "Second.screen").exists() or (root / "Second.result").exists():
+                raise RuntimeError("second preempted the first")
+            (root / "First.reply").touch()
+            result("First", 1)
+            wait("Second.screen")
+            (root / "Second.reply").touch()
+            result("Second", 0)

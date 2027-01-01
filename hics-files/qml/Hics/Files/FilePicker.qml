@@ -21,7 +21,8 @@ Dialog {
     property bool rechecking: false
     property bool selectionLost: false
     readonly property var remoteRows: rechecking ? [] : remoteSelection.map(entry => entry.row)
-    readonly property bool multiple: mode === FilePicker.OpenFiles
+    readonly property bool pickDirectories: mode === FilePicker.SelectFolders
+    readonly property bool multiple: pickDirectories || mode === FilePicker.OpenFiles
     property string pendingStart: ""
     property bool startFailed: false
     property int startSteps: 0
@@ -41,7 +42,7 @@ Dialog {
     property Item returnFocusItem
     property string confirmText: foldersOnly ? qsTr("Select folder") : qsTr("Open")
     property string accessibleName: foldersOnly ? qsTr("Select folder") : qsTr("Choose files")
-    readonly property bool foldersOnly: mode === FilePicker.SelectFolder
+    readonly property bool foldersOnly: pickDirectories || mode === FilePicker.SelectFolder
     readonly property FolderModel destination: picker
     property bool pathEdited: false
     property string previousFolder: ""
@@ -114,7 +115,8 @@ Dialog {
     enum Mode {
         SelectFolder,
         OpenFile,
-        OpenFiles
+        OpenFiles,
+        SelectFolders
     }
     function advanceStart() {
         if (!opened || !network || !pendingStart || remoteModel.busy)
@@ -216,6 +218,10 @@ Dialog {
             }
             return;
         }
+        if (pickDirectories && toggle && picker.isDirectoryRow(row)) {
+            picker.selectRow(row, 1);
+            return;
+        }
         if (picker.isDirectoryRow(row)) {
             pathEdited = false;
             picker.clearSelection();
@@ -252,12 +258,13 @@ Dialog {
             return;
         }
         const folder = currentUri;
-        const sources = foldersOnly || inArchive ? "[]" : picker.selectedSourcesJson();
-        const uris = foldersOnly ? [folder] : JSON.parse(picker.selectedUrisJson() || "[]");
-        if (!folder || !sources || !uris.length || (!foldersOnly && uris.length
+        const currentFolderOnly = foldersOnly && !pickDirectories;
+        const sources = currentFolderOnly || inArchive ? "[]" : picker.selectedSourcesJson();
+        const uris = currentFolderOnly ? [folder] : JSON.parse(picker.selectedUrisJson() || "[]");
+        if (!folder || !sources || !uris.length || (!currentFolderOnly && uris.length
                                                     !== picker.selectedCount))
             return;
-        if (!foldersOnly && !inArchive && JSON.parse(sources).length !== uris.length)
+        if (!currentFolderOnly && !inArchive && JSON.parse(sources).length !== uris.length)
             return;
         if (!inVirtualFolder)
             picker.rememberPickerFolder(category);
@@ -514,8 +521,9 @@ Dialog {
                     required property int index
                     required property var model
                     readonly property bool canEnter: !!dialog && !dialog.network &&
+                                                     ((dialog.pickDirectories && isDirectory) || (
                                                      !dialog.localOnly && !isDirectory && enabled
-                                                     && picker.archiveCandidate(model.entryUri)
+                                                     && picker.archiveCandidate(model.entryUri)))
                     readonly property bool isDirectory: dialog.network ? model.modelData.folder :
                                                                          model.isDirectory
                     readonly property bool isSelected: dialog.network ? dialog.remoteRows.includes(
@@ -528,12 +536,15 @@ Dialog {
                         if (!canEnter)
                             return;
                         moveFolderList.forceActiveFocus();
-                        dialog.navigate(model.entryUri, true);
+                        if (dialog.pickDirectories)
+                            dialog.activate(index, false);
+                        else
+                            dialog.navigate(model.entryUri, true);
                     }
                     function activateRow(toggle) {
                         if (!visible || !enabled)
                             return;
-                        if (dialog.foldersOnly && canEnter)
+                        if (dialog.foldersOnly && canEnter && !dialog.pickDirectories)
                             enterArchive();
                         else
                             dialog.activate(sourceIndex(), toggle);
@@ -563,7 +574,7 @@ Dialog {
                         spacing: Theme.spaceS
                         MaterialIcon {
                             objectName: dialog.controlPrefix + "Mark" + folderRow.index
-                            symbol: folderRow.isDirectory ? "folder" : !dialog.multiple ? "description" :
+                            symbol: folderRow.isDirectory && !dialog.pickDirectories ? "folder" : !dialog.multiple ? "description" :
                                     folderRow.isSelected ? "check_box" : "check_box_outline_blank"
                             color: folderRow.isSelected ? Theme.onPrimaryContainer : Theme.primary
                             font.pixelSize: Theme.iconMedium
@@ -585,7 +596,7 @@ Dialog {
                             objectName: dialog.controlPrefix + "Archive" + folderRow.index
                             visible: folderRow.canEnter
                             symbol: "chevron_right"
-                            toolTipText: qsTr("Browse archive")
+                            toolTipText: dialog.pickDirectories ? qsTr("Open folder") : qsTr("Browse archive")
                             Accessible.name: toolTipText
                             contentColor: folderRow.isSelected ? Theme.onPrimaryContainer :
                                                                  Theme.mOnSurface
@@ -644,9 +655,8 @@ Dialog {
                                                                               !picker.error.length)
                          && !dialog.pathEdited && !destinationPaste.confirmationBlocked &&
                          !destinationInput.inputMethodComposing && dialog.currentUri.length > 0 && (
-                             dialog.foldersOnly || (dialog.mode === FilePicker.OpenFile
-                                                    && dialog.selectionCount === 1) || (dialog.mode
-                                                                                        === FilePicker.OpenFiles
+                             (dialog.foldersOnly && !dialog.pickDirectories) || (dialog.mode === FilePicker.OpenFile
+                                                    && dialog.selectionCount === 1) || (dialog.multiple
                                                                                         && dialog.selectionCount
                                                                                         > 0))
             }

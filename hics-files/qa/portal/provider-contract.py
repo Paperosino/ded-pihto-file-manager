@@ -43,8 +43,8 @@ def open_sync(bus, options, member="OpenFile", path=HANDLE):
                              arguments(options, path), timeout=3)
 
 
-def close(bus):
-    bus.call_blocking(SERVICE, HANDLE, REQUEST, "Close", "", (), timeout=3)
+def close(bus, path=HANDLE):
+    bus.call_blocking(SERVICE, path, REQUEST, "Close", "", (), timeout=3)
 
 
 def begin(bus):
@@ -54,11 +54,40 @@ def begin(bus):
     pending = bus.call_async(SERVICE, ROOT, CHOOSER, "OpenFile", "osssa{sv}",
                              arguments(options), lambda r, v: result.append((r, v)),
                              lambda error: result.append(error), timeout=4)
-    # A second call on the same connection is an ordering barrier. It must not
-    # steal the original request's slot, even if it supplies a different handle.
+    require(open_sync(bus, {}) == (2, {}), "duplicate handle accepted")
     other = dbus.ObjectPath(ROOT + "/request/1_88/other")
-    require(open_sync(bus, {}, path=other) == (2, {}), "simultaneous chooser accepted")
+    queued = []
+    waiting = bus.call_async(SERVICE, ROOT, CHOOSER, "OpenFile", "osssa{sv}",
+                             arguments({}, other), lambda r, v: queued.append((r, v)),
+                             lambda error: queued.append(error), timeout=4)
+    close(bus, other)
+    waiting.block()
+    require(queued == [(1, {})] and not result, "queued cancellation mixed requests")
     return pending, result
+
+
+def bounded_queue(bus, foreign):
+    active, original = begin(bus)
+    entries = []
+    for index in range(8):
+        path = dbus.ObjectPath(ROOT + f"/request/1_88/queued{index}")
+        replies = []
+        pending = bus.call_async(SERVICE, ROOT, CHOOSER, "OpenFile", "osssa{sv}",
+                                 arguments({}, path), lambda r, v, out=replies: out.append((r, v)),
+                                 replies.append, timeout=5)
+        entries.append((path, pending, replies))
+        if index == 0:
+            require(open_sync(bus, {}, path=path) == (2, {}), "queued handle reused")
+    require(open_sync(bus, {}, path=dbus.ObjectPath(ROOT + "/request/1_88/overflow"))
+            == (2, {}), "unbounded request queue")
+    denied(lambda: close(foreign, entries[2][0]))
+    for path, pending, replies in reversed(entries):
+        close(bus, path)
+        pending.block()
+        require(replies == [(1, {})] and not original, "wrong cancellation in full queue")
+    close(bus)
+    active.block()
+    require(original == [(1, {})], "lost active request")
 
 
 def cancel_and_check(bus, foreign):
@@ -94,7 +123,7 @@ def exercise(binary):
             denied(lambda: open_sync(second, {}))
             filters = dbus.Array([("Test", [(dbus.UInt32(0), "*.txt")])], signature="(sa(us))")
             for member, options in [
-                ("OpenFile", {"multiple": True, "directory": True}),
+                ("OpenFile", {"multiple": "bad", "directory": True}),
                 ("OpenFile", {"filters": filters, "current_filter": dbus.Struct(
                     ("Mismatch", [(dbus.UInt32(0), "*.txt")]), signature="sa(us)")}),
                 ("OpenFile", {"filters": dbus.Array(
@@ -102,16 +131,20 @@ def exercise(binary):
                 ("SaveFile", {"filters": dbus.Array(
                     [("Bad", [(dbus.UInt32(1), "image")])], signature="(sa(us))")}),
                 ("OpenFile", {"choices": dbus.Array(
-                    [("switch", "Choice", [], "true")], signature="(ssa(ss)s)")}),
+                    [("switch", "Choice", [], "invalid")], signature="(ssa(ss)s)")}),
                 ("OpenFile", {"directory": "true"}),
                 ("OpenFile", {"current_folder": dbus.ByteArray(b"/unterminated")}),
                 ("SaveFile", {"current_name": "../unsafe"}),
                 ("SaveFile", {"current_name": "a\u202eb"}),
                 ("SaveFile", {"current_name": "я" * 128}),
-                ("SaveFiles", {"files": dbus.Array([dbus.ByteArray(b"one.txt\0")], signature="ay")}),
+                ("SaveFiles", {}),
+                ("SaveFiles", {"files": dbus.Array([dbus.ByteArray(b"x"),], signature="ay")}),
+                ("SaveFiles", {"files": dbus.Array([dbus.ByteArray(b"x\0")] * 2, signature="ay")}),
+                ("SaveFiles", {"files": dbus.Array([dbus.ByteArray(b"../one.txt\0")], signature="ay")}),
             ]:
                 require(open_sync(first, options, member) == (2, {}),
                         f"unexpected success or data in {member} rejection")
+            bounded_queue(first, second)
             cancel_and_check(first, second)
             cancel_and_check(first, second)
             stale, _ = begin(first)
