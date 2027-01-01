@@ -6937,6 +6937,21 @@ ApplicationWindow {
             property Component plugin: null
             property string directory: ""
             readonly property var toggleKeys: window.keysFor("terminalPanel", ["Ctrl+Alt+T"])
+            readonly property string currentPath: {
+                if (!item || !visible || !window.activeFolder || window.activeFolder.busy ||
+                        window.activeFolder.error.length)
+                    return "";
+                const model = window.activeFolder;
+                const root = model.rootLocation();
+                const uri = model.localDestination(window.activeFileView.activeLocation);
+                if (!root.endsWith("/") || !uri.startsWith(root))
+                    return "";
+                try {
+                    return decodeURIComponent(uri.slice(root.length - 1));
+                } catch (error) {
+                    return "";
+                }
+            }
             function hidePanel() {
                 const restore = activeFocus;
                 visible = false;
@@ -6987,6 +7002,8 @@ ApplicationWindow {
                 sourceComponent = plugin;
             }
             onLoaded: {
+                item.bridge = shellBridge;
+                item.folderPath = Qt.binding(() => terminalHost.currentPath);
                 item.toggleKeys = Qt.binding(() => terminalHost.toggleKeys);
                 visible = true;
                 if (!item.start(directory)) {
@@ -6998,6 +7015,11 @@ ApplicationWindow {
             Layout.fillWidth: true
             Layout.preferredHeight: Math.min(Theme.scaled(320), window.height / 3)
             Connections {
+                function onNavigate(uri) {
+                    if (terminalHost.currentPath.length && !window.anyModalOpen &&
+                            window.activeFolder.localDestination(window.activeFileView.activeLocation) !== uri)
+                        window.activeFileView.navigateTo(uri);
+                }
                 function onHideRequested() {
                     terminalHost.hidePanel();
                 }

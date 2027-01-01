@@ -9716,6 +9716,38 @@ Changed: %2. Errors: %3.</translation>
             <translation>Terminal panel</translation>
         </message>
         <message>
+            <source>Directory link failed. Check Zsh and folder access.</source>
+            <translation>Directory link failed. Check Zsh and folder access.</translation>
+        </message>
+        <message>
+            <source>Connecting…</source>
+            <translation>Connecting…</translation>
+        </message>
+        <message>
+            <source>Zsh · Linked</source>
+            <translation>Zsh · Linked</translation>
+        </message>
+        <message>
+            <source>Zsh · Paused</source>
+            <translation>Zsh · Paused</translation>
+        </message>
+        <message>
+            <source>Link in new Zsh</source>
+            <translation>Link in new Zsh</translation>
+        </message>
+        <message>
+            <source>Resume link</source>
+            <translation>Resume link</translation>
+        </message>
+        <message>
+            <source>Pause link</source>
+            <translation>Pause link</translation>
+        </message>
+        <message>
+            <source>Switch shell</source>
+            <translation>Switch shell</translation>
+        </message>
+        <message>
             <source>Hide terminal</source>
             <translation>Hide terminal</translation>
         </message>

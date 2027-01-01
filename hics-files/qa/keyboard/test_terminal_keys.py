@@ -30,7 +30,7 @@ class TerminalKeys(unittest.TestCase):
         cls.app = QCoreApplication.instance() or QCoreApplication([])
         cls.format = Portable(cls.app)
         manager = (QML / "HicsFileManager.qml").read_text()
-        configured = re.search(r"readonly property var configuredKeys: (.*)", manager).group(1)
+        configured = re.search(r"readonly property var configuredKeys: (.*?)(?=\n    readonly property)", manager, re.S).group(1)
         functions = [handler("KeyEditor", "function " + name + "(")
                      for name in ("identity", "normalized", "reserved", "schemeKeys", "issue", "apply")]
         cls.program = "\n".join([

@@ -9763,6 +9763,38 @@ Changed: %2. Errors: %3.</source>
             <translation>Панель терминала</translation>
         </message>
         <message>
+            <source>Directory link failed. Check Zsh and folder access.</source>
+            <translation>Не удалось связать панели. Проверьте Zsh и доступ к папке.</translation>
+        </message>
+        <message>
+            <source>Connecting…</source>
+            <translation>Подключение…</translation>
+        </message>
+        <message>
+            <source>Zsh · Linked</source>
+            <translation>Zsh · Связь включена</translation>
+        </message>
+        <message>
+            <source>Zsh · Paused</source>
+            <translation>Zsh · Пауза</translation>
+        </message>
+        <message>
+            <source>Link in new Zsh</source>
+            <translation>Связать в новом Zsh</translation>
+        </message>
+        <message>
+            <source>Resume link</source>
+            <translation>Возобновить связь</translation>
+        </message>
+        <message>
+            <source>Pause link</source>
+            <translation>Приостановить связь</translation>
+        </message>
+        <message>
+            <source>Switch shell</source>
+            <translation>Сменить оболочку</translation>
+        </message>
+        <message>
             <source>Hide terminal</source>
             <translation>Скрыть терминал</translation>
         </message>

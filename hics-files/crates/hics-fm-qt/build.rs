@@ -462,6 +462,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .std("c++23")
         .file("cpp/folder_model_shim.cpp")
         .file("cpp/application.cpp")
+        .file("cpp/terminal_link.cpp")
         .file("cpp/preview_texture.cpp")
         .file("cpp/thumbnail_item.cpp")
         .file("cpp/virtual_rows.cpp")

@@ -8,7 +8,7 @@ route=$3
 display=()
 programs=/usr/bin
 case "$route" in
-    panel|exit|unbound)
+    panel|exit|unbound|link)
         if [[ -z ${4:-} && -n ${HICS_FM_QMLTERM_ROOT:-} ]]; then
             set -- "$1" "$2" "$3" "$HICS_FM_QMLTERM_ROOT"
         fi
@@ -18,7 +18,12 @@ case "$route" in
             display=(--ro-bind "$module" /imports/QMLTermWidget)
         fi
         ;;
-    missing) ;;
+    missing)
+        # A system-wide pacman installation otherwise supplies the plugin.
+        if [[ -d /usr/lib/qt6/qml/QMLTermWidget ]]; then
+            display=(--tmpfs /usr/lib/qt6/qml/QMLTermWidget)
+        fi
+        ;;
     external|external-alt)
         [[ -S "$4" && -x /usr/bin/kitty ]] || { echo "need isolated QA Wayland socket and kitty" >&2; exit 2; }
         display=(--ro-bind "$4" /work/run/wayland-qa)

@@ -1,6 +1,7 @@
 // REQ-KBD-001 §13 #71/#72. Read receipts come from a real shell on a PTY.
 #include <QAbstractItemModel>
 #include <QFile>
+#include <QDir>
 #include <QGuiApplication>
 #include <QImage>
 #include <QPointer>
@@ -93,6 +94,9 @@ static void run(QQuickWindow *window, QAbstractItemModel *model) {
             wait(focused, "embedded panel focus");
         };
         openPanel();
+        if (route == "link") {
+#include "../experience/terminal-link.inc"
+        }
         if (route == "exit" || route == "unbound") {
             int previous = 0;
             auto session = [&](const QByteArray &cwd) {

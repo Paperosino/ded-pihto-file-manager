@@ -12,7 +12,7 @@ class TerminalFocus(unittest.TestCase):
     def setUpClass(cls):
         cls.app = QCoreApplication.instance() or QCoreApplication([])
         cls.alive = handler("TerminalPanel", "function sessionAlive(")
-        cls.press = handler("TerminalPanel", "Keys.onPressed: ").split(": ", 1)[1]
+        cls.press = handler("TerminalPanel", "function routeKey(")
 
     def dispatch(self, key, *, keys=("Ctrl+Alt+T",), modifiers=0, pid=42, repeat=False):
         event = dict(key=key, modifiers=modifiers, accepted=False, isAutoRepeat=repeat)
@@ -29,7 +29,7 @@ class TerminalFocus(unittest.TestCase):
             panel.toggleKeys = {json.dumps(keys)};
             const event = {json.dumps(event)};
             const press = {self.press};
-            press(event);
+            press(event, display.sessionAlive());
             JSON.stringify([event.accepted, effect]);
         """)
         self.assertFalse(result.isError(), result.toString())

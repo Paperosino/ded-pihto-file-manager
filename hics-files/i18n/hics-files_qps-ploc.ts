@@ -9763,6 +9763,38 @@ Changed: %2. Errors: %3.</source>
             <translation>Ĥíĉš Fíĺéš: Ţéŕmíńáĺ ṕáńéĺ····</translation>
         </message>
         <message>
+            <source>Directory link failed. Check Zsh and folder access.</source>
+            <translation>Ĥíĉš Fíĺéš: Đíŕéĉţóŕý ĺíńķ ƒáíĺéđ. Ĉĥéĉķ Žšĥ áńđ ƒóĺđéŕ áĉĉéšš.·················</translation>
+        </message>
+        <message>
+            <source>Connecting…</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóńńéĉţíńĝ…···</translation>
+        </message>
+        <message>
+            <source>Zsh · Linked</source>
+            <translation>Ĥíĉš Fíĺéš: Žšĥ · Ĺíńķéđ····</translation>
+        </message>
+        <message>
+            <source>Zsh · Paused</source>
+            <translation>Ĥíĉš Fíĺéš: Žšĥ · Ṕáúšéđ····</translation>
+        </message>
+        <message>
+            <source>Link in new Zsh</source>
+            <translation>Ĥíĉš Fíĺéš: Ĺíńķ íń ńéŵ Žšĥ·····</translation>
+        </message>
+        <message>
+            <source>Resume link</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéšúmé ĺíńķ···</translation>
+        </message>
+        <message>
+            <source>Pause link</source>
+            <translation>Ĥíĉš Fíĺéš: Ṕáúšé ĺíńķ···</translation>
+        </message>
+        <message>
+            <source>Switch shell</source>
+            <translation>Ĥíĉš Fíĺéš: Šŵíţĉĥ šĥéĺĺ····</translation>
+        </message>
+        <message>
             <source>Hide terminal</source>
             <translation>Ĥíĉš Fíĺéš: Ĥíđé ţéŕmíńáĺ····</translation>
         </message>

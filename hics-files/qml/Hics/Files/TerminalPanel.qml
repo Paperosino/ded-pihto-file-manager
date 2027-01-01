@@ -8,6 +8,14 @@ import QMLTermWidget 2.0
 FocusScope {
     id: panel
     property var toggleKeys: []
+    property var bridge: null
+    property string folderPath: ""
+    property bool connected: false
+    property bool original: false
+    property bool paused: false
+    property bool failed: false
+    readonly property bool linked: syncShell.active && !original && !paused && visible && folderPath.length > 0
+    signal navigate(string uri)
     signal hideRequested
     signal sessionEnded
     function start(directory: string): bool {
@@ -19,12 +27,71 @@ FocusScope {
         return display.launched;
     }
     function resume() {
-        if (display.sessionAlive())
+        if (syncShell.item && !original)
+            syncShell.item.forceActiveFocus();
+        else if (display.sessionAlive())
             display.forceActiveFocus();
     }
+    function syncDirectory() {
+        if (bridge && syncShell.active && !bridge.followFolder(linked ? folderPath : ""))
+            failed = true;
+    }
+    function toggleLink() {
+        if (!syncShell.active) {
+            syncShell.channel = bridge.startTerminalLink();
+            failed = !syncShell.channel.length;
+            if (failed)
+                return;
+            connected = false;
+            original = false;
+            paused = false;
+            syncShell.active = true;
+        } else {
+            failed = false;
+            paused = !paused;
+        }
+        resume();
+    }
+    function routeKey(event, alive) {
+        if (!alive) {
+            event.accepted = true;
+            return;
+        }
+        // A palette launch remains escapable when the toggle is unbound.
+        if (!panel.toggleKeys.length && event.key === Qt.Key_F6 && event.modifiers
+                === Qt.NoModifier) {
+            event.accepted = true;
+            hideButton.forceActiveFocus(Qt.TabFocusReason);
+        } else if (panel.toggleKeys.includes(Format.chord(event.key, event.modifiers))) {
+            event.accepted = true;
+            if (!event.isAutoRepeat)
+                panel.hideRequested();
+        }
+    }
+    onLinkedChanged: Qt.callLater(panel.syncDirectory)
+    onFolderPathChanged: Qt.callLater(panel.syncDirectory)
     objectName: "terminalPanel"
     Accessible.role: Accessible.Pane
     Accessible.name: qsTr("Terminal panel")
+    Timer {
+        onTriggered: panel.failed = true
+        interval: 5000
+        running: syncShell.active && !panel.connected && !panel.failed
+    }
+    Connections {
+        function onTerminalLinkReady() {
+            panel.connected = true;
+            panel.failed = false;
+        }
+        function onTerminalLocation(uri) {
+            if (panel.linked)
+                panel.navigate(uri);
+        }
+        function onTerminalLinkFailed() {
+            panel.failed = true;
+        }
+        target: panel.bridge
+    }
     Rectangle {
         anchors.fill: parent
         color: Theme.surfaceContainerHigh
@@ -46,12 +113,35 @@ FocusScope {
             }
             Label {
                 Layout.fillWidth: true
-                text: qsTr("Terminal panel")
+                text: panel.failed ? qsTr("Directory link failed. Check Zsh and folder access.") :
+                      syncShell.active && !panel.connected ? qsTr("Connecting…") :
+                      syncShell.visible ? (panel.linked ? qsTr("Zsh · Linked") : qsTr("Zsh · Paused")) :
+                                         qsTr("Terminal panel")
                 elide: Text.ElideRight
                 color: Theme.onSurface
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontNormal
                 font.weight: Font.DemiBold
+            }
+            ToolbarButton {
+                onClicked: panel.toggleLink()
+                objectName: "terminalLink"
+                visible: !syncShell.active || !panel.original
+                enabled: syncShell.active || panel.folderPath.length > 0
+                symbol: panel.linked ? "pause" : "link"
+                text: !syncShell.active ? qsTr("Link in new Zsh") :
+                      panel.paused ? qsTr("Resume link") : qsTr("Pause link")
+            }
+            ToolbarButton {
+                onClicked: {
+                    panel.original = !panel.original;
+                    panel.resume();
+                }
+                objectName: "terminalOriginal"
+                visible: syncShell.active
+                symbol: "swap_horiz"
+                compact: true
+                text: qsTr("Switch shell")
             }
             ToolbarButton {
                 id: hideButton
@@ -83,22 +173,8 @@ FocusScope {
             }
             // TerminalDisplay only overrides a subset of Qt shortcuts itself.
             Keys.onShortcutOverride: event => event.accepted = true
-            Keys.onPressed: event => {
-                if (!display.sessionAlive()) {
-                    event.accepted = true;
-                    return;
-                }
-                // A palette launch remains escapable when the toggle is unbound.
-                if (!panel.toggleKeys.length && event.key === Qt.Key_F6 && event.modifiers
-                        === Qt.NoModifier) {
-                    event.accepted = true;
-                    hideButton.forceActiveFocus(Qt.TabFocusReason);
-                } else if (panel.toggleKeys.includes(Format.chord(event.key, event.modifiers))) {
-                    event.accepted = true;
-                    if (!event.isAutoRepeat)
-                        panel.hideRequested();
-                }
-            }
+            Keys.onPressed: event => panel.routeKey(event, display.sessionAlive())
+            visible: !syncShell.active || panel.original
             Layout.fillWidth: true
             Layout.fillHeight: true
             focus: true
@@ -119,6 +195,58 @@ FocusScope {
                 anchors.fill: parent
                 acceptedButtons: Qt.LeftButton | Qt.MiddleButton
                 cursorShape: Qt.IBeamCursor
+            }
+        }
+        Loader {
+            id: syncShell
+            property string channel: ""
+            active: false
+            visible: active && !panel.original
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            sourceComponent: Component {
+                QMLTermWidget {
+                    id: linkedDisplay
+                    function linkedSessionAlive() {
+                        if (linkedSession.getShellPID() > 0)
+                            return true;
+                        panel.failed = true;
+                        return false;
+                    }
+                    Component.onCompleted: {
+                        linkedSession.startShellProgram();
+                        if (linkedSession.getShellPID() <= 0)
+                            panel.failed = true;
+                    }
+                    Keys.onShortcutOverride: event => event.accepted = true
+                    Keys.onPressed: event => panel.routeKey(event, linkedDisplay.linkedSessionAlive())
+                    objectName: "linkedTerminal"
+                    clip: true
+                    Accessible.role: Accessible.Terminal
+                    Accessible.name: panel.Accessible.name
+                    font.family: "Monospace"
+                    font.pixelSize: Theme.fontNormal
+                    colorScheme: "BreezeModified"
+                    session: QMLTermSession {
+                        id: linkedSession
+                        onFinished: Qt.callLater(function() {
+                            if (syncShell.item === linkedDisplay) {
+                                syncShell.active = false;
+                                panel.bridge.stopTerminalLink();
+                                panel.resume();
+                            }
+                        })
+                        shellProgram: "/usr/bin/env"
+                        shellProgramArgs: ["ZDOTDIR=" + syncShell.channel, "/usr/bin/zsh", "-i"]
+                        initialWorkingDirectory: "/"
+                    }
+                    MouseArea {
+                        onPressed: panel.resume()
+                        anchors.fill: parent
+                        acceptedButtons: Qt.LeftButton | Qt.MiddleButton
+                        cursorShape: Qt.IBeamCursor
+                    }
+                }
             }
         }
     }

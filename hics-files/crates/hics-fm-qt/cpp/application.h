@@ -57,6 +57,12 @@ class ShellBridge : public QObject {
 public:
     explicit ShellBridge(QObject* parent = nullptr) : QObject(parent) {}
     Q_INVOKABLE QQmlComponent* terminalPanel();
+    Q_INVOKABLE QString startTerminalLink();
+    Q_INVOKABLE void stopTerminalLink();
+    Q_INVOKABLE bool followFolder(const QString& path);
+    Q_SIGNAL void terminalLocation(const QString& uri);
+    Q_SIGNAL void terminalLinkFailed();
+    Q_SIGNAL void terminalLinkReady();
     Q_INVOKABLE bool showInTerminal(const QString& directory);
     Q_INVOKABLE bool openWorkspace(const QString& name);
     Q_INVOKABLE bool openNewWindow(const QString& uri);
@@ -65,6 +71,7 @@ public:
     Q_INVOKABLE bool spatialStartup() const;
 private:
     QPointer<QQmlComponent> m_terminalPanel;
+    QPointer<QObject> m_link;
 };
 
 /// One published row, as the accessibility bridge exposes it (probe reading only).

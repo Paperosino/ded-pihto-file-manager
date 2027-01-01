@@ -13,6 +13,7 @@ depends=('acl' 'ffmpeg' 'fuse3' 'glib2' 'icu' 'libmtp' 'libraw' 'libsecret' 'lib
 makedepends=('libgit2' 'wayland-protocols' 'git' 'bubblewrap' 'cmake' 'ninja' 'rust>=1.99.0' 'clang' 'pkgconf' 'qt6-shadertools' 'python')
 checkdepends=('desktop-file-utils')
 optdepends=('libgit2: optional Git status and diff extension'
+            'zsh: optional linked terminal with bidirectional folder navigation'
             'xdg-desktop-portal: system file chooser and application selection'
             'gvfs: system network locations' 'bubblewrap: preview isolation')
 options=('!debug' '!lto')
