@@ -1092,6 +1092,7 @@ Rectangle {
     }
     HicsMenu {
         id: placeMenu
+        readonly property bool bookmark: !!sidebar.contextRow?.bookmarkId
         property bool restoreAfterRemoval: false
         onClosed: {
             if (restoreAfterRemoval) {
@@ -1100,6 +1101,7 @@ Rectangle {
             }
         }
         objectName: "placeMenu"
+        exitFocusTarget: destinations
         HicsMenuItem {
             onTriggered: sidebar.choose(sidebar.contextRow)
             text: qsTr("Open", "verb")
@@ -1128,6 +1130,7 @@ Rectangle {
             text: qsTranslate("BookmarkEditor", "Add bookmark")
             symbol: "bookmark_add"
             visible: sidebar.contextRow?.kind === "saved"
+            height: visible ? implicitHeight : 0
             enabled: visible && !sidebar.places.busy
         }
         HicsMenuItem {
@@ -1135,10 +1138,13 @@ Rectangle {
             text: qsTr("Change folder")
             symbol: "folder_open"
             visible: !!repair.entry(sidebar.contextRow)
+            height: visible ? implicitHeight : 0
             enabled: visible && !sidebar.places.busy
         }
         HicsMenuItem {
             onTriggered: sidebar.rename(sidebar.contextRow)
+            visible: placeMenu.bookmark
+            height: visible ? implicitHeight : 0
             text: qsTr("Rename bookmark")
             symbol: "edit"
             enabled: sidebar.contextRow !== null && sidebar.contextRow.bookmarkId.length > 0 &&
@@ -1146,6 +1152,8 @@ Rectangle {
         }
         HicsMenuItem {
             onTriggered: sidebar.moveWithinGroup(sidebar.contextRow, -1)
+            visible: placeMenu.bookmark
+            height: visible ? implicitHeight : 0
             objectName: "moveBookmarkUp"
             text: qsTr("Move up")
             symbol: "arrow_upward"
@@ -1154,6 +1162,8 @@ Rectangle {
         }
         HicsMenuItem {
             onTriggered: sidebar.moveWithinGroup(sidebar.contextRow, 1)
+            visible: placeMenu.bookmark
+            height: visible ? implicitHeight : 0
             objectName: "moveBookmarkDown"
             text: qsTr("Move down")
             symbol: "arrow_downward"
@@ -1162,6 +1172,8 @@ Rectangle {
         }
         HicsMenuItem {
             onTriggered: sidebar.places.removeBookmark(sidebar.contextRow.bookmarkId)
+            visible: placeMenu.bookmark
+            height: visible ? implicitHeight : 0
             objectName: "removeBookmarkAction"
             text: qsTr("Remove bookmark")
             symbol: "bookmark_remove"
@@ -1592,7 +1604,8 @@ Rectangle {
                                                                                    && event.modifiers
                                                                                    === Qt.ShiftModifier))) {
                     sidebar.contextRow = row;
-                    placeMenu.popup();
+                    const anchor = destinations.currentItem ?? destinations;
+                    placeMenu.popup(anchor, 0, anchor.height);
                     event.accepted = true;
                 }
             }
@@ -1974,10 +1987,10 @@ Rectangle {
                         enabled: sidebar.canOpenInNewTab(destination.model)
                     }
                     TapHandler {
-                        onTapped: {
+                        onTapped: point => {
                             destinations.currentIndex = destination.index;
                             sidebar.contextRow = destination.record;
-                            placeMenu.popup(button);
+                            placeMenu.popup(button, point.position.x, point.position.y);
                         }
                         enabled: destination.model.uri.length > 0 || destination.model.bookmarkId.length > 0
                         acceptedButtons: Qt.RightButton

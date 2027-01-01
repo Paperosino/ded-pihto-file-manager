@@ -11,10 +11,11 @@ Button {
     property string labelText: ""
     property string toolTipText: labelText || text
     property bool destructive: false
+    property bool tonal: false
     property bool compact: false
     property bool wrapText: false
     property int textAlignment: Text.AlignHCenter
-    property color contentColor: highlighted ? (destructive ? Theme.onError : Theme.onPrimary) : checked ? Theme.onPrimaryContainer : Theme.onSurface
+    property color contentColor: highlighted ? (destructive ? Theme.onError : Theme.onPrimary) : checked ? Theme.onPrimaryContainer : tonal ? Theme.onSecondaryContainer : Theme.onSurface
     // A focused destructive button still requires deliberate Space or a pointer click.
     Keys.onPressed: event => {
         if (destructive && (event.key === Qt.Key_Enter || event.key === Qt.Key_Return))
@@ -79,7 +80,7 @@ Button {
     background: Loader {
         active: control.visible
         sourceComponent: Rectangle {
-            color: control.highlighted ? (control.destructive ? Theme.error : Theme.primary) : control.checked ? Theme.primaryContainer : "transparent"
+            color: control.highlighted ? (control.destructive ? Theme.error : Theme.primary) : control.checked ? Theme.primaryContainer : control.tonal ? Theme.secondaryContainer : "transparent"
             radius: control.down ? Theme.radiusSmall : control.checked ? Theme.radiusMedium :
                                                                          Theme.radiusLarge
 

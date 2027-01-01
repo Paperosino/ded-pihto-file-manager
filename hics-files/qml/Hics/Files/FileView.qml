@@ -52,12 +52,12 @@ FocusScope {
 
     /// Whether a context menu is logically open. `visible` stays true while the close
     // transition plays, so a caller deciding whether to take focus must ask `opened`.
-    readonly property bool contextMenuVisible: !!hoverMenuLoader.item?.opened || !!entryMenu.item
+    readonly property bool contextMenuVisible: !!headerMenu.item?.opened || !!hoverMenuLoader.item?.opened || !!entryMenu.item
                                                ?.opened || !!treeMenu.item?.opened || !
                                                !backgroundMenu.item?.opened
     // Pointer handlers below a popup must remain inert through enter and exit,
     // before `opened` becomes true and after it becomes false.
-    readonly property bool contextMenuShowing: !!hoverMenuLoader.item?.visible || !!entryMenu.item
+    readonly property bool contextMenuShowing: !!headerMenu.item?.visible || !!hoverMenuLoader.item?.visible || !!entryMenu.item
                                                ?.visible || !!treeMenu.item?.visible || !
                                                !backgroundMenu.item?.visible
     property bool newFolderEditing: false
@@ -1191,6 +1191,7 @@ FocusScope {
                 spacing: Theme.spaceS
                 ToolbarButton {
                     id: cancelTrash
+                    tonal: true
                     objectName: "cancelTrashAll"
                     text: qsTr("Cancel")
                     onClicked: trashAll.close()
@@ -2894,6 +2895,21 @@ FocusScope {
         // The list view carries a column header (REQ-VIEW-032); the icon grid has none.
         ListHeader {
             id: listHeader
+            function showHeaderColumns(owner: Item, x: real, y: real): void {
+                root.activated();
+                owner.forceActiveFocus(Qt.PopupFocusReason);
+                headerMenu.active = true;
+                headerMenu.item.exitFocusTarget = owner;
+                headerMenu.item.popup(listHeader, x, y);
+            }
+            Keys.onPressed: event => {
+                if (event.key === Qt.Key_Menu || (event.key === Qt.Key_F10 && event.modifiers === Qt.ShiftModifier)) {
+                    const owner = listHeader.Window.window.activeFocusItem;
+                    const point = owner.mapToItem(listHeader, 0, owner.height);
+                    showHeaderColumns(owner, point.x, point.y);
+                    event.accepted = true;
+                }
+            }
             providerColumns: root.providerColumns
             providerWidth: root.providerWidth
             onColumnWidthsChanged: widths => {
@@ -2934,6 +2950,45 @@ FocusScope {
             contentWidth: root.detailsContentWidth
             contentX: loader.item && root.mode === "list" ? loader.item.contentX : 0
             columnDefaults: [root.sizeColumnWidth, root.modifiedColumnWidth, root.typeColumnWidth]
+            TapHandler {
+                onTapped: point => {
+                    let owner = listHeader;
+                    let hit = listHeader;
+                    while (hit) {
+                        if (hit.activeFocusOnTab)
+                            owner = hit;
+                        const p = hit.mapFromItem(listHeader, point.position);
+                        hit = hit.childAt(p.x, p.y);
+                    }
+                    listHeader.showHeaderColumns(owner, point.position.x, point.position.y);
+                }
+                acceptedButtons: Qt.RightButton
+            }
+            Loader {
+                id: headerMenu
+                active: false
+                sourceComponent: HicsMenu {
+                    objectName: "headerColumnsMenu"
+                    HicsMenuItem {
+                        onTriggered: root.toggleDetailColumn(1)
+                        objectName: "headerOwners"
+                        symbol: "person"
+                        text: qsTranslate("HicsFileManager", "Owner column")
+                        checkable: true
+                        checked: root.showOwners
+                        enabled: !!root.activeDirectoryModel && !root.activeDirectoryModel.busy
+                    }
+                    HicsMenuItem {
+                        onTriggered: root.toggleDetailColumn(2)
+                        objectName: "headerTargets"
+                        symbol: "link"
+                        text: qsTranslate("HicsFileManager", "Link target column")
+                        checkable: true
+                        checked: root.showTargets
+                        enabled: !!root.activeDirectoryModel && !root.activeDirectoryModel.busy
+                    }
+                }
+            }
         }
         Rectangle {
             id: groupStrip
@@ -4645,6 +4700,7 @@ FocusScope {
         pasteModes.itemAt(0).forceActiveFocus(Qt.ShortcutFocusReason);
     }
     function closeContextMenus() {
+        headerMenu.item?.close();
         pasteModes.close();
         entryMenu.item?.close();
         treeMenu.item?.close();

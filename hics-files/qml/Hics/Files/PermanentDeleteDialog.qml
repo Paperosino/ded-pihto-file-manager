@@ -126,6 +126,7 @@ Dialog {
                 id: cancelButton
                 onClicked: dialog.close()
                 objectName: "permanentDeleteCancel"
+                tonal: true
                 text: qsTr("Cancel")
             }
             ToolbarButton {

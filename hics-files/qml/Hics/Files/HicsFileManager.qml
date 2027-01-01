@@ -6596,6 +6596,7 @@ ApplicationWindow {
                         required property var modelData
                         required property int index
                         function showMenu() {
+                            tabMenu.exitFocusTarget = locationTab;
                             tabMenu.row = index;
                             tabMenu.popup(locationTab, 0, height);
                         }
@@ -9703,6 +9704,7 @@ ApplicationWindow {
                                                                     "content_paste", [], busy, ()
                                                                     => tabMenu.pasteFromWindow()),
             action("tabMenu", qsTr("Tab actions"), "more_horiz", [], window.tabBlockReason, () => {
+                tabMenu.exitFocusTarget = window.activeFileView;
                 tabMenu.row = window.activeTab;
                 tabMenu.popup();
             }), action("closeTab", qsTr("Close"), "close", ["Ctrl+W"], window.canCloseTab ? "" : unavailable, (

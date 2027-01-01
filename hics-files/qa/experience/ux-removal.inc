@@ -24,6 +24,10 @@ if (qgetenv("FOOTER_MODE") == "ux-removal") {
       auto *toggle = item(permanent ? "permanentDeleteDisclosure" : "trashAllDisclosure");
       auto *names = item(permanent ? "permanentDeleteNames" : "trashAllNames");
       check(cancel->hasActiveFocus() && action->property("highlighted").toBool(), "safe focus, explicit action");
+      check(cancel->property("tonal").toBool() && !cancel->property("highlighted").toBool()
+                && !toggle->property("tonal").toBool() && !toggle->property("highlighted").toBool()
+                && action->property("destructive").toBool() == permanent,
+            "secondary cancel, plain disclosure, destructive only for permanent removal");
       check(heading->isVisible() && heading->property("font").value<QFont>().bold(), "heading");
       auto snapshot = [&] {return dialog->property(permanent ? "sourcesJson" : "snapshot").toString();};
       const auto sources = snapshot();
@@ -39,6 +43,12 @@ if (qgetenv("FOOTER_MODE") == "ux-removal") {
       frame();
       auto shot = w->grabWindow();
       check(shot.save(QString("/work/%1-%2.png").arg(permanent ? "delete" : "trash").arg(theme)), "capture");
+      auto fill = [&](QQuickItem *button) {
+        const auto bounds = rect(button);
+        return shot.pixelColor(QPoint(qRound(bounds.left()+8), qRound(bounds.center().y())));
+      };
+      check(fill(action) != fill(cancel) && fill(cancel) != fill(toggle)
+                && fill(action) != fill(toggle), "distinct action surfaces");
       const auto box = rect(heading);
       auto color = shot.pixelColor(QPoint(qRound(box.right()-35),qRound(box.center().y())));
       if (!permanent) surface = color;
