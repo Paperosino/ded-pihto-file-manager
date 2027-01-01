@@ -8,6 +8,7 @@ import Hics.Native
 Dialog {
     id: dialog
     font.pixelSize: Theme.fontNormal
+    readonly property bool compactTable: !duplicateMode && (width < Theme.scaled(620) || height < Theme.scaled(410))
     required property bool canUpdate
     property bool planning: false
     property var choices: []
@@ -67,7 +68,7 @@ Dialog {
     readonly property real sideWidth: Math.floor((tableWidth - middleWidth) / 2)
     component Cell: Label {
         width: dialog.sideWidth
-        padding: Theme.spaceS
+        padding: dialog.compactTable ? Theme.spaceXS : Theme.spaceS
         textFormat: Text.PlainText
         color: Theme.onSurface
         verticalAlignment: Text.AlignVCenter
@@ -116,7 +117,7 @@ Dialog {
     width: Math.min(Theme.scaled(820), (parent?.width || 0) - Theme.spaceL)
     height: Math.min(reviewSet && pageData.total <= 5 && comparison.phase === 2
                      ? Theme.scaled(250 + pageData.total * 48) : Theme.scaled(620), (parent?.height || 0) - Theme.spaceL)
-    padding: Theme.spaceL
+    padding: compactTable ? Theme.spaceS : Theme.spaceL
     modal: true
     focus: true
     background: Rectangle {
@@ -126,6 +127,7 @@ Dialog {
         border.width: 1
     }
     contentItem: ColumnLayout {
+        spacing: dialog.compactTable ? 0 : Theme.spaceXS
         Label {
             Layout.fillWidth: true
             color: Theme.onSurface
@@ -168,6 +170,8 @@ Dialog {
                         dialog.filterIndex = index;
                     }
                     objectName: "comparisonFilter" + index
+                    compact: dialog.compactTable
+                    symbol: compact ? ["list", "arrow_back", "arrow_forward", "compare_arrows", "warning"][index] : ""
                     text: modelData
                     checked: dialog.filterIndex === index
                 }
@@ -209,6 +213,8 @@ Dialog {
             wrapMode: Text.Wrap
         }
         Row {
+            // Left and right denote physical columns, including in an RTL window.
+            LayoutMirroring.enabled: false
             objectName: "comparisonHeader"
             visible: !dialog.duplicateMode
             Layout.fillWidth: true
@@ -421,11 +427,15 @@ Dialog {
             Layout.fillWidth: true
             ToolbarButton {
                 onClicked: dialog.offset -= 100
+                compact: dialog.compactTable
+                symbol: compact ? "chevron_left" : ""
                 visible: dialog.offset > 0
                 text: qsTr("Previous")
             }
             ToolbarButton {
                 onClicked: dialog.offset += 100
+                compact: dialog.compactTable
+                symbol: compact ? "chevron_right" : ""
                 visible: dialog.offset + 100 < dialog.pageData.total
                 text: qsTr("Next")
             }
@@ -448,6 +458,8 @@ Dialog {
             ToolbarButton {
                 onClicked: dialog.start(true)
                 objectName: "compareBytes"
+                compact: dialog.compactTable
+                symbol: compact ? "compare_arrows" : ""
                 highlighted: enabled && !dialog.planning
                 visible: !dialog.duplicateMode
                 enabled: comparison.phase !== 1 && comparison.phase !== 4
@@ -464,6 +476,8 @@ Dialog {
                     }
                 }
                 objectName: "updateRight"
+                compact: dialog.compactTable
+                symbol: compact ? "arrow_forward" : ""
                 visible: !dialog.duplicateMode && comparison.phase === 2
                 enabled: dialog.canUpdate && (!dialog.planning || (dialog.summary && !dialog.summary.blocked
                          && dialog.summary.missing + dialog.summary.updates > 0))
@@ -472,12 +486,16 @@ Dialog {
             ToolbarButton {
                 onClicked: comparison.cancel()
                 objectName: "cancelComparison"
+                compact: dialog.compactTable
+                symbol: compact ? "cancel" : ""
                 visible: comparison.phase === 1 || comparison.phase === 4
                 text: qsTr("Cancel")
             }
             ToolbarButton {
                 onClicked: dialog.close()
                 objectName: "closeComparison"
+                compact: dialog.compactTable
+                symbol: compact ? "close" : ""
                 text: qsTr("Close")
             }
         }

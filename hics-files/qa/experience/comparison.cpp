@@ -306,6 +306,10 @@ static void run(QQuickWindow *w, QAbstractItemModel *) {
                 plain(rightRoot).contains("/work/right") &&
                 !plain(left).contains("file://") && !plain(rightRoot).contains("file://"),
             "visible local folder headings");
+    if (qgetenv("CHECK_MODE") == "compare-rtl")
+      require(QGuiApplication::layoutDirection() == Qt::RightToLeft, "RTL direction");
+    if (qgetenv("CHECK_MODE") == "compare-scale")
+      require(left->property("font").value<QFont>().pixelSize() == 26, "scaled heading");
     const auto list = rows();
     const auto labels = dialog->property("labels").value<QJSValue>();
     for (int i = 0; i < list.property("length").toInt(); ++i) {
@@ -325,6 +329,9 @@ static void run(QQuickWindow *w, QAbstractItemModel *) {
                   plain(state).contains("→") == (code == "left") &&
                   plain(state).contains("←") == (code == "right"), "three column content");
       auto box = [](QQuickItem *i) { return i->mapRectToScene(i->boundingRect()); };
+      wait([&] { return view->height() >= row->height() &&
+                  box(view).adjusted(-1, -1, 1, 1).contains(box(row)); },
+              "current result fully visible");
       require(box(a).left() == box(left).left() && box(b).left() == box(rightRoot).left() &&
                   box(a).right() <= box(state).left() && box(state).right() <= box(b).left() &&
                   box(state).height() <= row->height() && box(b).right() <= box(view).right(),

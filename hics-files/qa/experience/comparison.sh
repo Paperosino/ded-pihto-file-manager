@@ -9,7 +9,9 @@ mkdir "$base"/{home,run,cache,config,data,state,storage}
 chmod 1777 "$base/storage"
 export TMPDIR="$base/run"
 python3 -B scripts/view_profile.py "$base/config"
-if [[ ${3:-} == usage-scale || ${3:-} == duplicates-pages ]]; then
+lang=ru_RU.UTF-8
+if [[ ${3:-} == compare-rtl ]]; then lang=ar_EG.UTF-8; fi
+if [[ ${3:-} == usage-scale || ${3:-} == duplicates-pages || ${3:-} == compare-scale ]]; then
     printf '\n[a11y]\nui_scale = 200\n' >>"$base/config/hics-fm/config.toml"
 fi
 probe=qa/experience/comparison.cpp
@@ -155,7 +157,7 @@ timeout 90 bwrap --die-with-parent --unshare-all --new-session --ro-bind /usr /u
     --bind "$base/storage" /var/tmp --bind "$base/storage" /tmp --chdir /work/home \
     /usr/bin/env -i HOME=/work/home XDG_STATE_HOME=/work/state \
     XDG_CACHE_HOME=/work/cache XDG_CONFIG_HOME=/work/config XDG_DATA_HOME=/work/data XDG_RUNTIME_DIR=/work/run TMPDIR=/work/run \
-    PATH=/usr/bin LANG=ru_RU.UTF-8 QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software LD_PRELOAD=/probe.so CHECK_MODE="${3:-compare}" /app \
+    PATH=/usr/bin LANG="$lang" QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software LD_PRELOAD=/probe.so CHECK_MODE="${3:-compare}" /app \
     >"$base/preview.log" 2>&1 || { tail -30 "$base/preview.log" >&2; exit 1; }
 if grep -E 'hics-fm-qml:|Ambiguous shortcut' "$base/preview.log" >&2; then
     exit 1
