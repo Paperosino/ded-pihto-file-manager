@@ -142,8 +142,11 @@ Dialog {
             destinationInput.text = path;
             return;
         }
-        if (direction !== null)
+        if (direction !== null) {
+            if (placesOnly)
+                showPlaces = false;
             beginVisit(direction);
+        }
         pathEdited = !((enterContainer || path.startsWith("archive://")) && !localOnly ? picker.openPickerArchive(
                                                                                              path, enterContainer) :
                                                                                          picker.openDirectory(
@@ -277,6 +280,7 @@ Dialog {
     property bool showPlaces: true
     readonly property bool wide: availableWidth >= Theme.scaled(590)
     readonly property bool placesVisible: !network && showPlaces
+    readonly property bool placesOnly: placesVisible && !wide
     onOpened: {
         showPlaces = wide;
         if (!network)
@@ -418,6 +422,8 @@ Dialog {
             }
             ToolbarButton {
                 onClicked: {
+                    if (dialog.placesOnly)
+                        dialog.showPlaces = false;
                     dialog.beginVisit(0, true);
                     if (dialog.network)
                         dialog.remoteModel.visit(-1);
@@ -437,6 +443,7 @@ Dialog {
             }
             Label {
                 objectName: dialog.controlPrefix + "DestinationPath"
+                visible: dialog.network || dialog.wide
                 Layout.minimumWidth: 0
                 Layout.fillWidth: true
                 text: !dialog.network ? picker.location : dialog.listing?.scheme === "mtp"
@@ -457,7 +464,11 @@ Dialog {
                 Accessible.name: toolTipText
             }
             ToolbarButton {
-                onClicked: dialog.details = !dialog.details
+                onClicked: {
+                    if (dialog.placesOnly)
+                        dialog.showPlaces = false;
+                    dialog.details = !dialog.details;
+                }
                 objectName: dialog.controlPrefix + "ViewButton"
                 visible: !dialog.network
                 checked: dialog.details
@@ -467,7 +478,15 @@ Dialog {
                 Accessible.name: toolTipText
             }
             ToolbarButton {
-                onClicked: findBar.visibleBar ? findBar.close() : findBar.open()
+                onClicked: {
+                    if (dialog.placesOnly) {
+                        dialog.showPlaces = false;
+                        findBar.open();
+                    } else if (findBar.visibleBar)
+                        findBar.close();
+                    else
+                        findBar.open();
+                }
                 objectName: dialog.controlPrefix + "FindButton"
                 visible: !dialog.network
                 checked: findBar.visibleBar
@@ -577,6 +596,15 @@ Dialog {
                                 if (event.accepted)
                                     clear();
                             }
+                            onVisibleChanged: if (!visible && lookupPaste)
+                                                  lookupPaste.invalidateScope()
+                            Keys.onDownPressed: event => {
+                                event.accepted = !inputMethodComposing && shortcuts.count > 0;
+                                if (event.accepted) {
+                                    shortcuts.currentIndex = 0;
+                                    shortcuts.forceActiveFocus(Qt.TabFocusReason);
+                                }
+                            }
                             onAccepted: {
                                 if (text.trim() && !inputMethodComposing && shortcuts.count === 1)
                                     shortcuts.visit(shortcuts.model[0]);
@@ -631,10 +659,33 @@ Dialog {
                             model: !query ? locations : locations.filter(row =>
                                 [row.label, row.category, row.path.replace(/[\u2066-\u2069]/g, "")].some(
                                     value => value.toLocaleLowerCase().includes(query)))
+                            highlightMoveDuration: 0
+                            highlightResizeDuration: 0
+                            highlight: Rectangle {
+                                visible: shortcuts.activeFocus
+                                color: "transparent"
+                                radius: Theme.radiusMedium
+                                border.color: Theme.focusRingColor
+                                border.width: Theme.focusStrokeWidth
+                                z: 2
+                            }
+                            Keys.onReturnPressed: event => activateMatch(event)
+                            Keys.onEnterPressed: event => activateMatch(event)
+                            Keys.onUpPressed: event => {
+                                event.accepted = currentIndex === 0;
+                                if (event.accepted)
+                                    lookup.forceActiveFocus(Qt.BacktabFocusReason);
+                            }
+                            function activateMatch(event) {
+                                event.accepted = currentIndex >= 0 && currentIndex < count;
+                                if (event.accepted)
+                                    visit(model[currentIndex]);
+                            }
                             function visit(row) {
                                 if (!dialog.settled || places.busy || lookupPaste.confirmationBlocked)
                                     return;
                                 dialog.navigate(row.uri);
+                                lookupPaste.invalidateScope();
                                 lookup.clear();
                                 if (!dialog.wide)
                                     dialog.showPlaces = false;
@@ -900,7 +951,7 @@ Dialog {
                 //: %1 is the confirmation action, %2 is the number of selected files.
                 text: dialog.multiple ? qsTr("%1 (%2)").arg(dialog.confirmText).arg(
                                             dialog.selectionCount) : dialog.confirmText
-                enabled: dialog.confirmationAllowed && !dialog.rechecking && dialog.settled && (dialog.network ?
+                enabled: !dialog.placesOnly && dialog.confirmationAllowed && !dialog.rechecking && dialog.settled && (dialog.network ?
                                                                               !dialog.remoteModel.failure :
                                                                               !picker.error.length)
                          && !dialog.pathEdited && !findBar.draftPending && !destinationPaste.confirmationBlocked &&

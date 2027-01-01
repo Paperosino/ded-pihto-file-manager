@@ -18,6 +18,11 @@ uri="file:///work/D"
 label="Picker fixture"
 order=10
 MARKS
+for n in {10..39}; do
+    mkdir "$base/target$n"
+    printf '\n[[bookmark]]\nid="mark%s"\nuri="file:///work/target%s"\nlabel="Project %s"\nsection="Projects"\norder=%s\n' \
+        "$n" "$n" "$n" "$((n+10))" >>"$base/config/hics-fm/bookmarks.toml"
+done
 mkdir "$base"/home/sub{01..80} "$base"/{B,D} "$base/B/C"
 g++ -shared -fPIC -o "$base/probe.so" qa/experience/picker-history.cpp $(pkg-config --cflags --libs Qt6Quick Qt6Test)
 timeout 90 bwrap --die-with-parent --unshare-all --new-session --ro-bind /usr /usr --ro-bind-try /var/cache/fontconfig /var/cache/fontconfig \

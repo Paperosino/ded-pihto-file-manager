@@ -229,6 +229,11 @@ Item {
   search = control("pickerPlaceSearch");
   if (!window->grabWindow().save("/work/narrow.png"))
     qFatal("Missing narrow places capture");
+  if (control("pickerDestinationPath")->isVisible() || !field->isVisible() ||
+      field->property("text").toString() != "/work/home")
+    qFatal("Narrow picker must retain only the complete address field");
+  if (control("pickerConfirm")->isEnabled())
+    qFatal("Hidden folder list must not allow confirmation");
   searchFor("fixture", 1);
   QTest::keyClick(window, Qt::Key_Return);
   ready("D");
@@ -236,6 +241,28 @@ Item {
     qFatal("Stale search after visiting bookmark");
   if (!list->isVisible())
     qFatal("Cannot return to list");
+  press(control("pickerPlacesButton"));
+  searchFor("projects", 30);
+  QTest::keyClick(window, Qt::Key_Down);
+  QTest::keyClick(window, Qt::Key_Up);
+  if (!search->hasActiveFocus())
+    qFatal("Up from first place must return to search");
+  QTest::keyClick(window, Qt::Key_Down);
+  for (int i = 1; i < 30; ++i)
+    QTest::keyClick(window, Qt::Key_Down);
+  if (!QTest::qWaitFor([&] {
+        auto current = places->property("currentItem").value<QQuickItem *>();
+        return current && current->property("text").toString() == "Project 39" &&
+               places->mapRectToScene(places->boundingRect()).contains(
+                   current->mapToScene(current->boundingRect().center()));
+      }))
+    qFatal("Keyboard match not scrolled into view");
+  if (!window->grabWindow().save("/work/last-place.png"))
+    qFatal("Missing focused bookmark capture");
+  QTest::keyClick(window, Qt::Key_Return);
+  ready("target39");
+  if (!list->isVisible() || !control("pickerConfirm")->isEnabled())
+    qFatal("Cannot confirm visited folder");
   cancel();
   fprintf(stderr, "PASS picker history scroll branch cancel reopen\n");
   qApp->quit();
