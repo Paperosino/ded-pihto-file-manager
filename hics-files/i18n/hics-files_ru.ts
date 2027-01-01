@@ -2322,6 +2322,10 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
             <translation>Показывать миниатюры из кэша при наведении</translation>
         </message>
         <message>
+            <source>Transfer settings…</source>
+            <translation>Перенос настроек…</translation>
+        </message>
+        <message>
             <source>Use Qt system appearance</source>
             <translation>Системное оформление Qt</translation>
         </message>
@@ -10650,6 +10654,94 @@ Changed: %2. Errors: %3.</source>
             <source>Sort priority %1</source>
             <extracomment>%1 is the one-based priority of this column in a multi-key ordering.</extracomment>
             <translation>Приоритет сортировки %1</translation>
+        </message>
+    </context>
+    <context>
+        <name>SettingsTransfer</name>
+        <message>
+            <source>Unsupported settings version</source>
+            <translation>Эта версия настроек не поддерживается</translation>
+        </message>
+        <message>
+            <source>Settings file not found</source>
+            <translation>Файл настроек не найден</translation>
+        </message>
+        <message>
+            <source>No selected section in this file</source>
+            <translation>В файле нет выбранных разделов</translation>
+        </message>
+        <message>
+            <source>Settings changed. Preview again.</source>
+            <translation>Настройки изменились. Сравните их ещё раз.</translation>
+        </message>
+        <message>
+            <source>Could not read or write settings</source>
+            <translation>Не удалось прочитать или записать настройки</translation>
+        </message>
+        <message>
+            <source>Invalid settings file</source>
+            <translation>Некорректный файл настроек</translation>
+        </message>
+        <message>
+            <source>Exported to %1</source>
+            <extracomment>%1 is the absolute path to the exported settings file.</extracomment>
+            <translation>Настройки сохранены в %1</translation>
+        </message>
+        <message>
+            <source>No differences</source>
+            <translation>Различий нет</translation>
+        </message>
+        <message>
+            <source>Settings applied. Previous values saved for rollback.</source>
+            <translation>Настройки применены. Предыдущие значения сохранены для отката.</translation>
+        </message>
+        <message>
+            <source>Transfer settings</source>
+            <translation>Перенос настроек</translation>
+        </message>
+        <message>
+            <source>Copy settings-export.toml between configuration folders. Export replaces this file. History, servers, secrets and extension permissions are excluded.</source>
+            <translation>Скопируйте settings-export.toml между папками конфигурации. Экспорт заменит этот файл. История, серверы, секреты и разрешения расширений не переносятся.</translation>
+        </message>
+        <message>
+            <source>View</source>
+            <translation>Вид</translation>
+        </message>
+        <message>
+            <source>Interaction</source>
+            <translation>Взаимодействие</translation>
+        </message>
+        <message>
+            <source>Accessibility</source>
+            <translation>Специальные возможности</translation>
+        </message>
+        <message>
+            <source>Export</source>
+            <translation>Экспорт</translation>
+        </message>
+        <message>
+            <source>Preview import</source>
+            <translation>Сравнить перед импортом</translation>
+        </message>
+        <message>
+            <source>Preview rollback</source>
+            <translation>Сравнить перед откатом</translation>
+        </message>
+        <message>
+            <source>Default</source>
+            <translation>По умолчанию</translation>
+        </message>
+        <message>
+            <source>Close</source>
+            <translation>Закрыть</translation>
+        </message>
+        <message>
+            <source>Roll back</source>
+            <translation>Откатить</translation>
+        </message>
+        <message>
+            <source>Apply</source>
+            <translation>Применить</translation>
         </message>
     </context>
 </TS>

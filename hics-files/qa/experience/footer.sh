@@ -110,6 +110,7 @@ for n in {001..080}; do echo abc >"$base/home/file$n"; done
 fi
 g++ -shared -fPIC -o "$base/probe.so" "$probe" $(pkg-config --cflags --libs Qt6Quick Qt6Test)
 modes=("$3")
+if [[ $3 == transfer ]]; then modes+=(transfer-restart); fi
 if [[ $3 == sortkeys ]]; then modes+=(sortkeys-restart); fi
 if [[ $3 == caption ]]; then modes+=(caption-restart); fi
 mounts=()

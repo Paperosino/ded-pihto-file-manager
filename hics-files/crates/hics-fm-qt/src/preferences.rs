@@ -158,6 +158,22 @@ mod qobject {
         #[cxx_name = "requestThemeMode"]
         fn request_theme_mode(self: Pin<&mut PreferencesModel>, enabled: i32);
         #[qinvokable]
+        #[cxx_name = "transferSettings"]
+        fn transfer_settings(
+            self: Pin<&mut PreferencesModel>,
+            operation: QString,
+            sections: i32,
+            preview: QString,
+        );
+        #[qsignal]
+        #[cxx_name = "transferFinished"]
+        fn transfer_finished(
+            self: Pin<&mut PreferencesModel>,
+            operation: QString,
+            ok: bool,
+            result: QString,
+        );
+        #[qinvokable]
         #[cxx_name = "keyboardRequest"]
         fn keyboard_request(self: Pin<&mut PreferencesModel>, operation: QString, data: QString);
         #[qsignal]
@@ -173,6 +189,7 @@ mod qobject {
 }
 
 mod keyboard;
+mod transfer;
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
 use decode::*;

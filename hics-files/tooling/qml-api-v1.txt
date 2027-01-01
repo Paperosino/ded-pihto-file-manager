@@ -73,6 +73,7 @@ Hics.Files 1.0 RecoveryModel rust
 Hics.Files 1.0 RiskDialog qml
 Hics.Files 1.0 SearchDialog qml
 Hics.Files 1.0 SearchModel rust
+Hics.Files 1.0 SettingsTransfer qml
 Hics.Files 1.0 SelectionMark qml
 Hics.Files 1.0 SmartFolders qml
 Hics.Files 1.0 StorageDialog qml

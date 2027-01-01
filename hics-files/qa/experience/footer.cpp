@@ -64,6 +64,7 @@ static void probe(QQuickWindow *w, QQmlEngine *) {
 #include "toolbar-overflow.inc"
 #include "footer-sizes.inc"
 #include "qt-appearance.inc"
+#include "settings-transfer.inc"
 #include "sort-keys.inc"
 #include "icon-caption.inc"
 #include "folder-art.inc"

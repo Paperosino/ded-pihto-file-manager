@@ -2309,6 +2309,10 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
             <translation>Preview cached thumbnails on hover</translation>
         </message>
         <message>
+            <source>Transfer settings…</source>
+            <translation>Transfer settings…</translation>
+        </message>
+        <message>
             <source>Use Qt system appearance</source>
             <translation>Use Qt system appearance</translation>
         </message>
@@ -10603,6 +10607,94 @@ Changed: %2. Errors: %3.</translation>
             <source>Sort priority %1</source>
             <extracomment>%1 is the one-based priority of this column in a multi-key ordering.</extracomment>
             <translation>Sort priority %1</translation>
+        </message>
+    </context>
+    <context>
+        <name>SettingsTransfer</name>
+        <message>
+            <source>Unsupported settings version</source>
+            <translation>Unsupported settings version</translation>
+        </message>
+        <message>
+            <source>Settings file not found</source>
+            <translation>Settings file not found</translation>
+        </message>
+        <message>
+            <source>No selected section in this file</source>
+            <translation>No selected section in this file</translation>
+        </message>
+        <message>
+            <source>Settings changed. Preview again.</source>
+            <translation>Settings changed. Preview again.</translation>
+        </message>
+        <message>
+            <source>Could not read or write settings</source>
+            <translation>Could not read or write settings</translation>
+        </message>
+        <message>
+            <source>Invalid settings file</source>
+            <translation>Invalid settings file</translation>
+        </message>
+        <message>
+            <source>Exported to %1</source>
+            <extracomment>%1 is the absolute path to the exported settings file.</extracomment>
+            <translation>Exported to %1</translation>
+        </message>
+        <message>
+            <source>No differences</source>
+            <translation>No differences</translation>
+        </message>
+        <message>
+            <source>Settings applied. Previous values saved for rollback.</source>
+            <translation>Settings applied. Previous values saved for rollback.</translation>
+        </message>
+        <message>
+            <source>Transfer settings</source>
+            <translation>Transfer settings</translation>
+        </message>
+        <message>
+            <source>Copy settings-export.toml between configuration folders. Export replaces this file. History, servers, secrets and extension permissions are excluded.</source>
+            <translation>Copy settings-export.toml between configuration folders. Export replaces this file. History, servers, secrets and extension permissions are excluded.</translation>
+        </message>
+        <message>
+            <source>View</source>
+            <translation>View</translation>
+        </message>
+        <message>
+            <source>Interaction</source>
+            <translation>Interaction</translation>
+        </message>
+        <message>
+            <source>Accessibility</source>
+            <translation>Accessibility</translation>
+        </message>
+        <message>
+            <source>Export</source>
+            <translation>Export</translation>
+        </message>
+        <message>
+            <source>Preview import</source>
+            <translation>Preview import</translation>
+        </message>
+        <message>
+            <source>Preview rollback</source>
+            <translation>Preview rollback</translation>
+        </message>
+        <message>
+            <source>Default</source>
+            <translation>Default</translation>
+        </message>
+        <message>
+            <source>Close</source>
+            <translation>Close</translation>
+        </message>
+        <message>
+            <source>Roll back</source>
+            <translation>Roll back</translation>
+        </message>
+        <message>
+            <source>Apply</source>
+            <translation>Apply</translation>
         </message>
     </context>
 </TS>

@@ -139,7 +139,7 @@ ApplicationWindow {
     readonly property bool unrelatedModalOpen: trashPanel.visible || nonTrashModalOpen
     readonly property bool nonTrashModalOpen: telemetryDialog.visible || collection.visible || workspacePicker.visible || tabFinder.visible
                                               || propertyChooserLoader.showing || tarDialog.visible
-                                              || keyEditor.visible || elementHelpDialog.visible
+                                              || settingsTransfer.visible || keyEditor.visible || elementHelpDialog.visible
                                               || desktop.visible || pickerOpen
                                               || commandPalette.visible || patternDialog.visible || namedSets.visible || visitFinder.visible
                                               || undoConflict.visible || properties.visible
@@ -3099,6 +3099,13 @@ ApplicationWindow {
                                 checkable: true
                                 checked: hicsPreferences.renameSelectBasenameOnly
                                 enabled: hicsPreferences.ready && !hicsPreferences.busy
+                            }
+                            HicsMenuItem {
+                                objectName: "settingsTransferAction"
+                                text: qsTr("Transfer settings…")
+                                symbol: "import_export"
+                                enabled: hicsPreferences.ready && !hicsPreferences.busy
+                                onTriggered: Qt.callLater(settingsTransfer.open)
                             }
                             HicsMenu {
                                 objectName: "accessibilityMenu"
@@ -9755,6 +9762,9 @@ ApplicationWindow {
                 text: qsTr("Close")
             }
         }
+    }
+    SettingsTransfer {
+        id: settingsTransfer
     }
     KeyEditor {
         id: keyEditor

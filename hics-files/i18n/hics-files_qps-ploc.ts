@@ -2322,6 +2322,10 @@ Méŕĝé ĉómƀíńéš áĺĺ ƒóĺđéŕ ṕáíŕš áńđ áđđš óńĺ
             <translation>Ĥíĉš Fíĺéš: Ṕŕéṽíéŵ ĉáĉĥéđ ţĥúmƀńáíĺš óń ĥóṽéŕ···········</translation>
         </message>
         <message>
+            <source>Transfer settings…</source>
+            <translation>Ĥíĉš Fíĺéš: Ţŕáńšƒéŕ šéţţíńĝš…······</translation>
+        </message>
+        <message>
             <source>Use Qt system appearance</source>
             <translation>Ĥíĉš Fíĺéš: Úšé Qţ šýšţém áṕṕéáŕáńĉé········</translation>
         </message>
@@ -10650,6 +10654,94 @@ Changed: %2. Errors: %3.</source>
             <source>Sort priority %1</source>
             <extracomment>%1 is the one-based priority of this column in a multi-key ordering.</extracomment>
             <translation>Ĥíĉš Fíĺéš: Šóŕţ ṕŕíóŕíţý %1·····</translation>
+        </message>
+    </context>
+    <context>
+        <name>SettingsTransfer</name>
+        <message>
+            <source>Unsupported settings version</source>
+            <translation>Ĥíĉš Fíĺéš: Úńšúṕṕóŕţéđ šéţţíńĝš ṽéŕšíóń·········</translation>
+        </message>
+        <message>
+            <source>Settings file not found</source>
+            <translation>Ĥíĉš Fíĺéš: Šéţţíńĝš ƒíĺé ńóţ ƒóúńđ········</translation>
+        </message>
+        <message>
+            <source>No selected section in this file</source>
+            <translation>Ĥíĉš Fíĺéš: Ńó šéĺéĉţéđ šéĉţíóń íń ţĥíš ƒíĺé···········</translation>
+        </message>
+        <message>
+            <source>Settings changed. Preview again.</source>
+            <translation>Ĥíĉš Fíĺéš: Šéţţíńĝš ĉĥáńĝéđ. Ṕŕéṽíéŵ áĝáíń.···········</translation>
+        </message>
+        <message>
+            <source>Could not read or write settings</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóúĺđ ńóţ ŕéáđ óŕ ŵŕíţé šéţţíńĝš···········</translation>
+        </message>
+        <message>
+            <source>Invalid settings file</source>
+            <translation>Ĥíĉš Fíĺéš: Íńṽáĺíđ šéţţíńĝš ƒíĺé·······</translation>
+        </message>
+        <message>
+            <source>Exported to %1</source>
+            <extracomment>%1 is the absolute path to the exported settings file.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Éẋṕóŕţéđ ţó %1····</translation>
+        </message>
+        <message>
+            <source>No differences</source>
+            <translation>Ĥíĉš Fíĺéš: Ńó đíƒƒéŕéńĉéš····</translation>
+        </message>
+        <message>
+            <source>Settings applied. Previous values saved for rollback.</source>
+            <translation>Ĥíĉš Fíĺéš: Šéţţíńĝš áṕṕĺíéđ. Ṕŕéṽíóúš ṽáĺúéš šáṽéđ ƒóŕ ŕóĺĺƀáĉķ.··················</translation>
+        </message>
+        <message>
+            <source>Transfer settings</source>
+            <translation>Ĥíĉš Fíĺéš: Ţŕáńšƒéŕ šéţţíńĝš·····</translation>
+        </message>
+        <message>
+            <source>Copy settings-export.toml between configuration folders. Export replaces this file. History, servers, secrets and extension permissions are excluded.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóṕý šéţţíńĝš-éẋṕóŕţ.ţómĺ ƀéţŵééń ĉóńƒíĝúŕáţíóń ƒóĺđéŕš. Éẋṕóŕţ ŕéṕĺáĉéš ţĥíš ƒíĺé. Ĥíšţóŕý, šéŕṽéŕš, šéĉŕéţš áńđ éẋţéńšíóń ṕéŕmíššíóńš áŕé éẋĉĺúđéđ.····················································</translation>
+        </message>
+        <message>
+            <source>View</source>
+            <translation>Ĥíĉš Fíĺéš: Ṽíéŵ·</translation>
+        </message>
+        <message>
+            <source>Interaction</source>
+            <translation>Ĥíĉš Fíĺéš: Íńţéŕáĉţíóń···</translation>
+        </message>
+        <message>
+            <source>Accessibility</source>
+            <translation>Ĥíĉš Fíĺéš: Áĉĉéššíƀíĺíţý····</translation>
+        </message>
+        <message>
+            <source>Export</source>
+            <translation>Ĥíĉš Fíĺéš: Éẋṕóŕţ··</translation>
+        </message>
+        <message>
+            <source>Preview import</source>
+            <translation>Ĥíĉš Fíĺéš: Ṕŕéṽíéŵ ímṕóŕţ····</translation>
+        </message>
+        <message>
+            <source>Preview rollback</source>
+            <translation>Ĥíĉš Fíĺéš: Ṕŕéṽíéŵ ŕóĺĺƀáĉķ·····</translation>
+        </message>
+        <message>
+            <source>Default</source>
+            <translation>Ĥíĉš Fíĺéš: Đéƒáúĺţ··</translation>
+        </message>
+        <message>
+            <source>Close</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĺóšé·</translation>
+        </message>
+        <message>
+            <source>Roll back</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕóĺĺ ƀáĉķ···</translation>
+        </message>
+        <message>
+            <source>Apply</source>
+            <translation>Ĥíĉš Fíĺéš: Áṕṕĺý·</translation>
         </message>
     </context>
 </TS>
