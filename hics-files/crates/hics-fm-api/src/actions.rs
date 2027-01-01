@@ -16,6 +16,8 @@ use std::{
 use tokio::{io::AsyncReadExt, process::Command};
 use zeroize::Zeroizing;
 
+mod builder;
+pub use builder::{ActionFilter, PreparedAction};
 mod signed;
 
 const LIMIT: usize = 65536;
@@ -452,6 +454,15 @@ impl Action {
         declared: &[String],
         grants: &[String],
     ) -> io::Result<CommandSpec> {
+        self.selection_command(&[uri], declared, grants)
+    }
+
+    fn selection_command(
+        &self,
+        selection: &[&dyn ActionSelection],
+        declared: &[String],
+        grants: &[String],
+    ) -> io::Result<CommandSpec> {
         let check = |key: &str| {
             if declared.iter().any(|v| v == key) && grants.iter().any(|v| v == key) {
                 Ok(())
@@ -469,25 +480,27 @@ impl Action {
         };
         let mut args: Vec<OsString> = prefix.iter().map(OsString::from).collect();
         let mut total = 0;
-        for arg in &self.argv {
-            let value = match arg {
-                Argument::Literal(value) => OsString::from(value),
-                Argument::Selection(Field::Path) => {
-                    check("read:path")?;
-                    OsString::from_vec(
-                        uri.local_path().ok_or(io::ErrorKind::InvalidInput)?.to_vec(),
-                    )
-                },
-                Argument::Selection(Field::Uri) => {
-                    check("read:uri")?;
-                    OsString::from(uri.encoded_uri())
-                },
-            };
-            total += value.len();
-            if total > LIMIT {
-                return Err(io::ErrorKind::InvalidInput.into());
+        for uri in selection {
+            for arg in &self.argv {
+                let value = match arg {
+                    Argument::Literal(value) => OsString::from(value),
+                    Argument::Selection(Field::Path) => {
+                        check("read:path")?;
+                        OsString::from_vec(
+                            uri.local_path().ok_or(io::ErrorKind::InvalidInput)?.to_vec(),
+                        )
+                    },
+                    Argument::Selection(Field::Uri) => {
+                        check("read:uri")?;
+                        OsString::from(uri.encoded_uri())
+                    },
+                };
+                total += value.len();
+                if total > LIMIT {
+                    return Err(io::ErrorKind::InvalidInput.into());
+                }
+                args.push(value);
             }
-            args.push(value);
         }
         Ok(CommandSpec { program, args })
     }

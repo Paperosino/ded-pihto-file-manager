@@ -16,7 +16,9 @@ mod actions;
 pub mod unstable {
     /// Declarative actions are not part of the stable Rust API.
     pub mod actions {
-        pub use crate::actions::{ActionHost, ActionSelection, Catalog, MenuEntry};
+        pub use crate::actions::{
+            ActionFilter, ActionHost, ActionSelection, Catalog, MenuEntry, PreparedAction,
+        };
     }
 }
 
