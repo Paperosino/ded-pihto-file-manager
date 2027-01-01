@@ -1,5 +1,7 @@
 // F03/F04, packaged Qt application in an isolated fixture.
 #include <QClipboard>
+#include <QDir>
+#include <QFontMetricsF>
 #include <QGuiApplication>
 #include <QQmlEngine>
 #include <QQmlExpression>
@@ -7,6 +9,7 @@
 #include <QQuickWindow>
 #include <QTest>
 #include <QTimer>
+#include <QSignalSpy>
 static void probe(QQuickWindow *w, QQmlEngine *) {
   auto *bar = w->findChild<QQuickItem *>("addressCrumbs");
   auto *field = w->findChild<QQuickItem *>("addressField");
@@ -15,6 +18,8 @@ static void probe(QQuickWindow *w, QQmlEngine *) {
     std::exit(1);
   auto wait = [&](auto fn, const char *label) {
     if (!QTest::qWaitFor(fn, 4000)) {
+      w->grabWindow().save("/work/fail.png");
+      qWarning() << "location" << view->property("activeLocation");
       fprintf(stderr, "FAIL %s rtl=%d width=%g x=%g\n", label,
               w->property("mirrored").toBool(), bar->width(),
               bar->property("contentX").toDouble());
@@ -156,6 +161,57 @@ static void probe(QQuickWindow *w, QQmlEngine *) {
   QString deep = "/work/home";
   for (int i = 1; i <= 20; i++)
     deep += QString("/level%1").arg(i, 2, 10, QChar('0'));
+  // Construct a readable last segment above the previous 60% cap for
+  // each actual viewport. Use the delegate font, including locale fallback.
+  for (int width : {680, 1366, 1916, 2560}) {
+    w->resize(width, 720);
+    wait([&] { return w->width() == width && shown(0); }, "viewport");
+    for (int n = 0; n < 3; ++n) {
+      QSignalSpy swap(w, &QQuickWindow::frameSwapped);
+      w->update();
+      wait([&] { return !swap.isEmpty(); }, "resize frame");
+    }
+    const auto available = bar->property("availableWidth").toReal();
+    auto *label = item(0)->property("contentItem").value<QQuickItem *>();
+    if (!label || available <= 0)
+      qFatal("Missing breadcrumb content");
+    const QFontMetricsF metrics(label->property("font").value<QFont>());
+    QString leaf = "Portfolio-";
+    while (metrics.horizontalAdvance(leaf) < available * 0.72 && leaf.size() < 220)
+      leaf += "M";
+    leaf += QString::number(width % 10);
+    fprintf(stderr, "fixture width=%d available=%.1f leaf=%.1f\n", width, available, metrics.horizontalAdvance(leaf));
+    const auto location = deep + "/" + leaf;
+    if (!QDir().mkdir(location))
+      qFatal("Cannot create breadcrumb fixture");
+    go(location, location);
+    wait([&] {
+      auto *current = item(0);
+      if (!current || !shown(0) || !current->property("text").toString().contains(leaf))
+        return false;
+      auto *content = current->property("contentItem").value<QQuickItem *>();
+      return content && content->property("truncated").isValid() &&
+             !content->property("truncated").toBool() &&
+             current->width() > bar->width() * 0.6 && !shown(22);
+    }, "last directory fully readable");
+    fprintf(stderr, "leaf window=%d current=%.1f available=%.1f\n", width,
+            item(0)->width(), bar->property("availableWidth").toReal());
+    if (!w->grabWindow().save(QString("/work/leaf-%1.png").arg(width)))
+      qFatal("Cannot save breadcrumb frame");
+  }
+  const auto longPath = deep + "/" + QString(240, 'W');
+  if (!QDir().mkdir(longPath))
+    qFatal("Cannot create long breadcrumb fixture");
+  go(longPath, longPath);
+  w->resize(680, 720);
+  wait([&] {
+    return shown(0) && qAbs(item(0)->width() - bar->property("availableWidth").toReal()) < 1;
+  }, "oversize leaf uses entire viewport");
+  click(item(0), item(0)->width() / 2);
+  wait(selected, "edit oversize leaf");
+  if (!field->property("text").toString().endsWith(QString(240, 'W')))
+    qFatal("Lost full directory name");
+  escape();
   go(deep, deep);
   for (int width : {680, 1240}) {
     w->resize(width, 720);

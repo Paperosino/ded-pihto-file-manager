@@ -2158,8 +2158,14 @@ ApplicationWindow {
                                 measuredWidth = Math.max(1, contentWidth);
                             }
                             onContentWidthChanged: Qt.callLater(measureCrumbs)
-                            onModelChanged: Qt.callLater(positionViewAtBeginning)
-                            onWidthChanged: Qt.callLater(positionViewAtBeginning)
+                            function revealCurrent() {
+                                if (count > 0) {
+                                    forceLayout();
+                                    positionViewAtIndex(0, ListView.Beginning);
+                                }
+                            }
+                            onModelChanged: Qt.callLater(revealCurrent)
+                            onWidthChanged: Qt.callLater(revealCurrent)
                             objectName: "addressCrumbs"
                             x: inset + (window.mirrored ? availableWidth - width : 0)
                             width: Math.min(availableWidth, measuredWidth)
@@ -2180,8 +2186,12 @@ ApplicationWindow {
                                 // Model order is distance from the active directory in both locales.
                                 readonly property int depth: index
                                 layoutDirection: window.mirrored ? Qt.RightToLeft : Qt.LeftToRight
+                                // Give ListView the final delegate extent before Row polish.
+                                width: crumbButton.width + (depth > 0 ? separator.width : 0)
+                                onWidthChanged: if (depth === 0) Qt.callLater(crumbs.revealCurrent)
                                 height: crumbs.height
                                 ToolbarButton {
+                                    id: crumbButton
                                     onClicked: {
                                         if (segment.depth === 0) {
                                             window.focusAddress();
@@ -2194,9 +2204,12 @@ ApplicationWindow {
                                     }
                                     objectName: "crumb-" + segment.depth
                                     height: segment.height
-                                    width: Math.min(implicitWidth, Math.max(Theme.touchTargetSize,
-                                                                            Theme.scaled(40),
-                                                                            crumbs.availableWidth * 0.6))
+                                    // The current directory gets first use of the viewport.
+                                    // Ancestors stay scrollable even when it fills the bar.
+                                    width: Math.min(implicitWidth, segment.depth === 0
+                                                    ? crumbs.availableWidth
+                                                    : Math.max(Theme.touchTargetSize, Theme.scaled(40),
+                                                               crumbs.availableWidth * 0.6))
                                     text: segment.modelData
                                     checked: segment.depth === 0
                                     focusPolicy: Qt.NoFocus
@@ -2223,6 +2236,7 @@ ApplicationWindow {
                                     }
                                 }
                                 MaterialIcon {
+                                    id: separator
                                     visible: segment.depth > 0
                                     anchors.verticalCenter: parent.verticalCenter
                                     symbol: window.mirrored ? "chevron_left" : "chevron_right"
