@@ -87,6 +87,36 @@ Item {
   ready("home");
   if (back->isEnabled() || forward->isEnabled())
     qFatal("History at opening");
+  press(control("pickerViewButton"));
+  if (!picker->property("details").toBool())
+    qFatal("Table toggle");
+  press(control("pickerFindButton"));
+  auto *needle = control("filterNeedle");
+  needle->forceActiveFocus();
+  QInputMethodEvent query;
+  query.setCommitString("sub57");
+  QCoreApplication::sendEvent(needle, &query);
+  if (!QTest::qWaitFor([&] { return list->property("count").toInt() == 1; }))
+    qFatal("Filter did not narrow the list");
+  if (!QTest::qWaitFor([&] {
+        auto *current = list->property("currentItem").value<QQuickItem *>();
+        if (!current)
+          return false;
+        auto *date = current->findChild<QQuickItem *>("pickerModified0");
+        if (!date || !date->isVisible())
+          return false;
+        bool epoch = false;
+        const auto text = date->property("text").toString();
+        text.toLongLong(&epoch);
+        return !epoch && !text.isEmpty() && text != "—";
+      }))
+    qFatal("Expected a readable modification date");
+  if (!window->grabWindow().save("/work/find.png"))
+    qFatal("Missing filtered table capture");
+  QTest::keyClick(window, Qt::Key_Escape);
+  if (!QTest::qWaitFor([&] { return list->property("count").toInt() == 80; }))
+    qFatal("Clearing the filter lost rows");
+  ready("home");
   auto offset = [&] {
     return list->property("contentY").toDouble() -
            list->property("originY").toDouble();
@@ -110,7 +140,23 @@ Item {
   ready("B");
   if (!forward->isEnabled())
     qFatal("Lost C");
-  go("D");
+  auto *places = control("pickerPlaces");
+  if (!places->isVisible())
+    press(control("pickerPlacesButton"));
+  QQuickItem *favorite = nullptr;
+  if (!QTest::qWaitFor([&] {
+        auto *content = places->property("contentItem").value<QQuickItem *>();
+        if (content)
+          for (auto *item : content->childItems())
+            if (item->property("text").toString() == "Picker fixture" && item->isEnabled()) {
+              favorite = item;
+              return true;
+            }
+        return false;
+      }))
+    qFatal("Missing available bookmark");
+  press(favorite);
+  ready("D");
   if (forward->isEnabled())
     qFatal("Stale branch");
   auto cancel = [&] {
@@ -143,6 +189,25 @@ Item {
   ready("B");
   press(back);
   ready("home");
+  cancel();
+  if (!picker->setProperty("width", 480))
+    qFatal("Failed to constrain picker");
+  QMetaObject::invokeMethod(picker, "open");
+  ready("home");
+  if (picker->property("wide").toBool() || !list->isVisible())
+    qFatal("Narrow picker should start in the file list");
+  press(control("pickerPlacesButton"));
+  if (!QTest::qWaitFor([&] {
+        auto *drawer = picker->findChild<QQuickItem *>("pickerPlaces");
+        return drawer && drawer->isVisible() && !list->isVisible() &&
+               drawer->property("count").toInt() >= 3;
+      }))
+    qFatal("Places must replace the list at narrow width");
+  if (!window->grabWindow().save("/work/narrow.png"))
+    qFatal("Missing narrow places capture");
+  press(control("pickerPlacesButton"));
+  if (!list->isVisible())
+    qFatal("Cannot return to list");
   cancel();
   fprintf(stderr, "PASS picker history scroll branch cancel reopen\n");
   qApp->quit();

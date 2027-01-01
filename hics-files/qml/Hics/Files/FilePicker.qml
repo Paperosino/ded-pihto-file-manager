@@ -273,7 +273,14 @@ Dialog {
     }
     onRemoteModelChanged: if (visible)
                               reject()
+    property bool details: false
+    property bool showPlaces: true
+    readonly property bool wide: availableWidth >= Theme.scaled(590)
+    readonly property bool placesVisible: !network && showPlaces
     onOpened: {
+        showPlaces = wide;
+        if (!network)
+            placeLoader.active = true;
         past = [];
         future = [];
         pendingVisit = null;
@@ -307,6 +314,9 @@ Dialog {
         destinationPaste.invalidateScope();
     }
     onClosed: {
+        placeLoader.active = false;
+        if (findBar.visibleBar)
+            findBar.close();
         destinationPaste.invalidateScope();
         picker.stopWatching();
         if (returnFocusItem)
@@ -315,8 +325,8 @@ Dialog {
 
     parent: Overlay.overlay
     anchors.centerIn: parent
-    width: Math.min(560, parent ? parent.width - 32 : 560)
-    height: Math.min(520, parent ? parent.height - 32 : 520)
+    width: Math.min(Theme.scaled(860), parent ? parent.width - 32 : 860)
+    height: Math.min(Theme.scaled(620), parent ? parent.height - 32 : 620)
     padding: Theme.space2XL
     modal: true
     focus: true
@@ -418,7 +428,8 @@ Dialog {
                     }
                 }
                 objectName: dialog.controlPrefix + "UpButton"
-                text: qsTr("Up")
+                toolTipText: qsTr("Up")
+                Accessible.name: toolTipText
                 symbol: "arrow_upward"
                 compact: true
                 enabled: dialog.settled && (dialog.network ? !!dialog.currentUri && !!dialog.listing
@@ -426,6 +437,7 @@ Dialog {
             }
             Label {
                 objectName: dialog.controlPrefix + "DestinationPath"
+                Layout.minimumWidth: 0
                 Layout.fillWidth: true
                 text: !dialog.network ? picker.location : dialog.listing?.scheme === "mtp"
                                         && dialog.currentUri ? Format.displayPath(
@@ -436,6 +448,34 @@ Dialog {
                 elide: Text.ElideMiddle
             }
             ToolbarButton {
+                onClicked: dialog.showPlaces = !dialog.showPlaces
+                objectName: dialog.controlPrefix + "PlacesButton"
+                visible: !dialog.network
+                checked: dialog.placesVisible
+                symbol: "folder_special"
+                toolTipText: qsTranslate("PlacesSidebar", "Places")
+                Accessible.name: toolTipText
+            }
+            ToolbarButton {
+                onClicked: dialog.details = !dialog.details
+                objectName: dialog.controlPrefix + "ViewButton"
+                visible: !dialog.network
+                checked: dialog.details
+                symbol: dialog.details ? "list" : "table_rows"
+                toolTipText: dialog.details ? qsTranslate("HicsFileManager", "List")
+                                            : qsTranslate("HicsFileManager", "Table")
+                Accessible.name: toolTipText
+            }
+            ToolbarButton {
+                onClicked: findBar.visibleBar ? findBar.close() : findBar.open()
+                objectName: dialog.controlPrefix + "FindButton"
+                visible: !dialog.network
+                checked: findBar.visibleBar
+                symbol: "search"
+                toolTipText: qsTranslate("HicsFileManager", "Filter this folder")
+                Accessible.name: toolTipText
+            }
+            ToolbarButton {
                 onClicked: dialog.navigate(dialog.previousFolder)
                 objectName: dialog.controlPrefix + "PreviousFolder"
                 visible: dialog.previousFolder.length > 0
@@ -444,6 +484,14 @@ Dialog {
                 toolTipText: qsTr("Last used folder")
                 Accessible.name: toolTipText
             }
+        }
+        FilterBar {
+            id: findBar
+            objectName: dialog.controlPrefix + "Filter"
+            Layout.fillWidth: true
+            Layout.minimumWidth: 0
+            directoryModel: picker
+            returnFocusItem: moveFolderList
         }
         ArchiveEncodingBar {
             listing: picker
@@ -473,144 +521,248 @@ Dialog {
             color: Theme.error
             font.family: Theme.fontFamily
         }
-        ScrollView {
+        RowLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            clip: true
-            ScrollBar.vertical.policy: ScrollBar.AsNeeded
-            ListView {
-                id: moveFolderList
-                Keys.onRightPressed: event => {
-                    event.accepted = !!currentItem && currentItem.canEnter;
-                    if (event.accepted)
-                        currentItem.enterArchive();
-                }
-                function activateCurrent(event, toggle) {
-                    if (!event.isAutoRepeat && currentItem)
-                        currentItem.activateRow(toggle);
-                }
-                Keys.onReturnPressed: event => activateCurrent(event, false)
-                Keys.onEnterPressed: event => activateCurrent(event, false)
-                Keys.onSpacePressed: event => activateCurrent(event, true)
-                Keys.onEscapePressed: event => {
-                    event.accepted = true;
-                    dialog.reject();
-                }
-                objectName: dialog.controlPrefix + "FolderList"
-                model: dialog.network ? (dialog.currentUri ? dialog.listing.items : []) : (dialog.filteredRows ?? picker)
-                spacing: Theme.rowGap
-                activeFocusOnTab: true
-                enabled: visible
-                keyNavigationEnabled: true
-                currentIndex: count > 0 ? 0 : -1
-                // One focus outline follows the cursor, independently of selection.
-                highlightMoveDuration: 0
-                highlightResizeDuration: 0
-                highlight: Rectangle {
-                    z: 2
-                    visible: moveFolderList.activeFocus && !!moveFolderList.currentItem
-                             && moveFolderList.currentItem.visible
-                    color: "transparent"
+            Layout.minimumHeight: 0
+            Loader {
+                id: placeLoader
+                active: false
+                visible: dialog.placesVisible
+                Layout.fillHeight: true
+                Layout.fillWidth: !dialog.wide
+                Layout.preferredWidth: dialog.wide ? Theme.scaled(194) : 0
+                Layout.minimumWidth: 0
+                sourceComponent: Rectangle {
+                    color: Theme.surfaceContainer
                     radius: Theme.radiusSmall
-                    border.width: Theme.focusStrokeWidth
-                    border.color: Theme.focusRingColor
-                    Accessible.ignored: true
-                }
-                delegate: Rectangle {
-                    id: folderRow
-                    required property int index
-                    required property var model
-                    readonly property bool canEnter: !!dialog && !dialog.network &&
-                                                     ((dialog.pickDirectories && isDirectory) || (
-                                                     !dialog.localOnly && !isDirectory && enabled
-                                                     && picker.archiveCandidate(model.entryUri)))
-                    readonly property bool isDirectory: dialog.network ? model.modelData.folder :
-                                                                         model.isDirectory
-                    readonly property bool isSelected: dialog.network ? dialog.remoteRows.includes(
-                                                                            index) : model.isSelected
-                    function sourceIndex(): int {
-                        const proxy = dialog.filteredRows;
-                        return proxy ? proxy.mapToSource(proxy.index(index, 0)).row : index;
+                    PlacesModel {
+                        id: places
+                        Component.onCompleted: refresh()
                     }
-                    function enterArchive() {
-                        if (!canEnter)
-                            return;
-                        moveFolderList.forceActiveFocus();
-                        if (dialog.pickDirectories)
-                            dialog.activate(index, false);
-                        else
-                            dialog.navigate(model.entryUri, true);
-                    }
-                    function activateRow(toggle) {
-                        if (!visible || !enabled)
-                            return;
-                        if (dialog.foldersOnly && canEnter && !dialog.pickDirectories)
-                            enterArchive();
-                        else
-                            dialog.activate(sourceIndex(), toggle);
-                    }
-                    Accessible.onPressAction: folderRow.activateRow(true)
-                    objectName: dialog.controlPrefix + "Row" + index
-                    visible: folderRow.isDirectory || !dialog.foldersOnly || canEnter
-                    enabled: !!dialog && dialog.settled && (dialog.network ? !!dialog.currentUri : (
-                                                                                 folderRow.isDirectory
-                                                                                 || picker.isFileRow(
-                                                                                     sourceIndex())))
-                    Accessible.selected: isSelected
-                    height: visible ? Math.max(Theme.touchTargetSize, Theme.scaled(40)) : 0
-                    width: ListView.view.width
-                    radius: Theme.radiusSmall
-                    color: isSelected ? Theme.primaryContainer : folderHover.hovered
-                                        ? Theme.surfaceContainer : "transparent"
-                    Accessible.role: Accessible.ListItem
-                    Accessible.name: rowLabel.text
-                    HoverHandler {
-                        id: folderHover
-                    }
-                    RowLayout {
+                    ListView {
+                        id: shortcuts
+                        objectName: dialog.controlPrefix + "Places"
                         anchors.fill: parent
-                        anchors.leftMargin: Theme.spaceM
-                        anchors.rightMargin: Theme.spaceM
+                        anchors.margins: Theme.spaceS
+                        clip: true
+                        spacing: Theme.rowGap
+                        ScrollBar.vertical: ScrollBar {}
+                        model: JSON.parse(places.entries || "[]").filter(row =>
+                            row.available && row.uri.startsWith("file:///") && !row.volumeBound)
+                        header: Label {
+                            text: qsTranslate("PlacesSidebar", "Places")
+                            color: Theme.onSurface
+                            font.bold: true
+                            padding: Theme.spaceS
+                        }
+                        delegate: ToolbarButton {
+                            required property var modelData
+                            onClicked: {
+                                dialog.navigate(modelData.uri);
+                                if (!dialog.wide)
+                                    dialog.showPlaces = false;
+                                moveFolderList.forceActiveFocus();
+                            }
+                            width: shortcuts.width
+                            textAlignment: Text.AlignLeft
+                            text: modelData.id === "home" ? qsTranslate("PlacesSidebar", "Home")
+                                  : modelData.id === "root" ? qsTranslate("PlacesSidebar", "File system")
+                                  : modelData.label
+                            symbol: modelData.bookmarkId ? "bookmark" : modelData.icon
+                            checked: dialog.currentUri === modelData.uri
+                            enabled: modelData.available && dialog.settled && !places.busy
+                        }
+                    }
+                }
+            }
+            ScrollView {
+                visible: !dialog.placesVisible || dialog.wide
+                Layout.minimumWidth: 0
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                clip: true
+                ScrollBar.vertical.policy: ScrollBar.AsNeeded
+                ListView {
+                    id: moveFolderList
+                    readonly property bool table: dialog.details && !dialog.network && width >= Theme.scaled(320)
+                    readonly property bool showSize: table && !dialog.foldersOnly && width >= Theme.scaled(460)
+                    header: RowLayout {
+                        visible: moveFolderList.table
+                        width: moveFolderList.width
+                        height: visible ? implicitHeight : 0
                         spacing: Theme.spaceS
-                        MaterialIcon {
-                            objectName: dialog.controlPrefix + "Mark" + folderRow.index
-                            symbol: folderRow.isDirectory && !dialog.pickDirectories ? "folder" : !dialog.multiple ? "description" :
-                                    folderRow.isSelected ? "check_box" : "check_box_outline_blank"
-                            color: folderRow.isSelected ? Theme.onPrimaryContainer : Theme.primary
-                            font.pixelSize: Theme.iconMedium
+                        Label {
+                            Layout.fillWidth: true
+                            Layout.leftMargin: Theme.spaceM
+                            topPadding: Theme.spaceS
+                            bottomPadding: Theme.spaceS
+                            text: qsTranslate("HicsFileManager", "Name")
+                            color: Theme.mOnSurfaceVariant
+                            elide: Text.ElideRight
                         }
                         Label {
-                            id: rowLabel
-                            Layout.fillWidth: true
-                            text: dialog.network ? folderRow.model.modelData.label :
-                                                   folderRow.model.name
-                            textFormat: Text.PlainText
-                            color: folderRow.isSelected ? Theme.onPrimaryContainer :
-                                                          Theme.mOnSurface
-                            elide: Text.ElideMiddle
-                            font.family: Theme.fontFamily
+                            visible: moveFolderList.showSize
+                            Layout.preferredWidth: moveFolderList.width * 0.19
+                            text: qsTranslate("HicsFileManager", "Size")
+                            color: Theme.mOnSurfaceVariant
+                            elide: Text.ElideRight
                         }
-                        ToolbarButton {
-                            id: archiveButton
-                            onClicked: folderRow.enterArchive()
-                            objectName: dialog.controlPrefix + "Archive" + folderRow.index
-                            visible: folderRow.canEnter
-                            symbol: "chevron_right"
-                            toolTipText: dialog.pickDirectories ? qsTr("Open folder") : qsTr("Browse archive")
-                            Accessible.name: toolTipText
-                            contentColor: folderRow.isSelected ? Theme.onPrimaryContainer :
-                                                                 Theme.mOnSurface
+                        Label {
+                            Layout.preferredWidth: moveFolderList.width * 0.34
+                            Layout.rightMargin: Theme.spaceM
+                            text: qsTranslate("HicsFileManager", "Modified")
+                            color: Theme.mOnSurfaceVariant
+                            elide: Text.ElideRight
                         }
                     }
-                    Item {
-                        anchors.fill: parent
-                        anchors.rightMargin: archiveButton.visible ? archiveButton.width
-                                                                     + Theme.spaceM : 0
-                        TapHandler {
-                            onTapped: {
-                                moveFolderList.currentIndex = folderRow.index;
-                                moveFolderList.forceActiveFocus();
-                                folderRow.activateRow(true);
+                    Keys.onRightPressed: event => {
+                        event.accepted = !!currentItem && currentItem.canEnter;
+                        if (event.accepted)
+                            currentItem.enterArchive();
+                    }
+                    function activateCurrent(event, toggle) {
+                        if (!event.isAutoRepeat && currentItem)
+                            currentItem.activateRow(toggle);
+                    }
+                    Keys.onReturnPressed: event => activateCurrent(event, false)
+                    Keys.onEnterPressed: event => activateCurrent(event, false)
+                    Keys.onSpacePressed: event => activateCurrent(event, true)
+                    Keys.onEscapePressed: event => {
+                        event.accepted = true;
+                        dialog.reject();
+                    }
+                    objectName: dialog.controlPrefix + "FolderList"
+                    model: dialog.network ? (dialog.currentUri ? dialog.listing.items : []) : (dialog.filteredRows ?? picker)
+                    spacing: Theme.rowGap
+                    activeFocusOnTab: true
+                    enabled: visible
+                    keyNavigationEnabled: true
+                    currentIndex: count > 0 ? 0 : -1
+                    // One focus outline follows the cursor, independently of selection.
+                    highlightMoveDuration: 0
+                    highlightResizeDuration: 0
+                    highlight: Rectangle {
+                        z: 2
+                        visible: moveFolderList.activeFocus && !!moveFolderList.currentItem
+                                 && moveFolderList.currentItem.visible
+                        color: "transparent"
+                        radius: Theme.radiusSmall
+                        border.width: Theme.focusStrokeWidth
+                        border.color: Theme.focusRingColor
+                        Accessible.ignored: true
+                    }
+                    delegate: Rectangle {
+                        id: folderRow
+                        required property int index
+                        required property var model
+                        readonly property bool canEnter: !!dialog && !dialog.network &&
+                                                         ((dialog.pickDirectories && isDirectory) || (
+                                                         !dialog.localOnly && !isDirectory && enabled
+                                                         && picker.archiveCandidate(model.entryUri)))
+                        readonly property bool isDirectory: dialog.network ? model.modelData.folder :
+                                                                             model.isDirectory
+                        readonly property bool isSelected: dialog.network ? dialog.remoteRows.includes(
+                                                                                index) : model.isSelected
+                        function sourceIndex(): int {
+                            const proxy = dialog.filteredRows;
+                            return proxy ? proxy.mapToSource(proxy.index(index, 0)).row : index;
+                        }
+                        function enterArchive() {
+                            if (!canEnter)
+                                return;
+                            moveFolderList.forceActiveFocus();
+                            if (dialog.pickDirectories)
+                                dialog.activate(index, false);
+                            else
+                                dialog.navigate(model.entryUri, true);
+                        }
+                        function activateRow(toggle) {
+                            if (!visible || !enabled)
+                                return;
+                            if (dialog.foldersOnly && canEnter && !dialog.pickDirectories)
+                                enterArchive();
+                            else
+                                dialog.activate(sourceIndex(), toggle);
+                        }
+                        Accessible.onPressAction: folderRow.activateRow(true)
+                        objectName: dialog.controlPrefix + "Row" + index
+                        visible: folderRow.isDirectory || !dialog.foldersOnly || canEnter
+                        enabled: !!dialog && dialog.settled && (dialog.network ? !!dialog.currentUri : (
+                                                                                     folderRow.isDirectory
+                                                                                     || picker.isFileRow(
+                                                                                         sourceIndex())))
+                        Accessible.selected: isSelected
+                        height: visible ? Math.max(Theme.touchTargetSize, Theme.scaled(40)) : 0
+                        width: moveFolderList.width
+                        radius: Theme.radiusSmall
+                        color: isSelected ? Theme.primaryContainer : folderHover.hovered
+                                            ? Theme.surfaceContainer : "transparent"
+                        Accessible.role: Accessible.ListItem
+                        Accessible.name: rowLabel.text
+                        HoverHandler {
+                            id: folderHover
+                        }
+                        Item {
+                            anchors.fill: parent
+                            TapHandler {
+                                onTapped: {
+                                    moveFolderList.currentIndex = folderRow.index;
+                                    moveFolderList.forceActiveFocus();
+                                    folderRow.activateRow(true);
+                                }
+                            }
+                        }
+                        RowLayout {
+                            anchors.fill: parent
+                            anchors.leftMargin: Theme.spaceM
+                            anchors.rightMargin: Theme.spaceM
+                            spacing: Theme.spaceS
+                            MaterialIcon {
+                                objectName: dialog.controlPrefix + "Mark" + folderRow.index
+                                symbol: folderRow.isDirectory && !dialog.pickDirectories ? "folder" : !dialog.multiple ? (dialog.network ? "description" : folderRow.model.iconSymbol) :
+                                        folderRow.isSelected ? "check_box" : "check_box_outline_blank"
+                                color: folderRow.isSelected ? Theme.onPrimaryContainer : Theme.primary
+                                font.pixelSize: Theme.iconMedium
+                            }
+                            Label {
+                                id: rowLabel
+                                Layout.fillWidth: true
+                                text: dialog.network ? folderRow.model.modelData.label :
+                                                       folderRow.model.name
+                                textFormat: Text.PlainText
+                                color: folderRow.isSelected ? Theme.onPrimaryContainer :
+                                                              Theme.mOnSurface
+                                elide: Text.ElideMiddle
+                                font.family: Theme.fontFamily
+                            }
+                            ToolbarButton {
+                                id: archiveButton
+                                onClicked: folderRow.enterArchive()
+                                objectName: dialog.controlPrefix + "Archive" + folderRow.index
+                                visible: folderRow.canEnter
+                                symbol: "chevron_right"
+                                toolTipText: dialog.pickDirectories ? qsTr("Open folder") : qsTr("Browse archive")
+                                Accessible.name: toolTipText
+                                contentColor: folderRow.isSelected ? Theme.onPrimaryContainer :
+                                                                     Theme.mOnSurface
+                            }
+                            Label {
+                                visible: moveFolderList.showSize
+                                Layout.preferredWidth: moveFolderList.width * 0.19
+                                text: visible && !folderRow.isDirectory ? Format.dataSizeText(folderRow.model.sizeBytes) : "—"
+                                elide: Text.ElideRight
+                                color: folderRow.isSelected ? Theme.onPrimaryContainer : Theme.mOnSurfaceVariant
+                            }
+                            Label {
+                                objectName: dialog.controlPrefix + "Modified" + folderRow.index
+                                visible: moveFolderList.table
+                                Layout.preferredWidth: moveFolderList.width * 0.34
+                                text: visible && folderRow.model.modifiedAvailable
+                                      ? Format.relativeTimeText(folderRow.model.modifiedText, Format.clockSeconds) : "—"
+                                textFormat: Text.PlainText
+                                elide: Text.ElideRight
+                                color: folderRow.isSelected ? Theme.onPrimaryContainer : Theme.mOnSurfaceVariant
                             }
                         }
                     }
@@ -645,6 +797,13 @@ Dialog {
             }
             ToolbarButton {
                 id: confirmButton
+                contentColor: enabled ? Theme.onPrimary : Theme.mOnSurfaceVariant
+                background: Rectangle {
+                    radius: Theme.radiusMedium
+                    color: confirmButton.enabled ? Theme.primary : Theme.surfaceContainer
+                    border.width: confirmButton.activeFocus ? Theme.focusStrokeWidth : 0
+                    border.color: Theme.focusRingColor
+                }
                 onClicked: dialog.submit()
                 objectName: dialog.controlPrefix + "Confirm"
                 //: %1 is the confirmation action, %2 is the number of selected files.
@@ -653,7 +812,7 @@ Dialog {
                 enabled: dialog.confirmationAllowed && !dialog.rechecking && dialog.settled && (dialog.network ?
                                                                               !dialog.remoteModel.failure :
                                                                               !picker.error.length)
-                         && !dialog.pathEdited && !destinationPaste.confirmationBlocked &&
+                         && !dialog.pathEdited && !findBar.draftPending && !destinationPaste.confirmationBlocked &&
                          !destinationInput.inputMethodComposing && dialog.currentUri.length > 0 && (
                              (dialog.foldersOnly && !dialog.pickDirectories) || (dialog.mode === FilePicker.OpenFile
                                                     && dialog.selectionCount === 1) || (dialog.multiple
