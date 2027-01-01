@@ -87,7 +87,7 @@
   {"id": "C11", "priority": "P2", "status": "met", "sha": "8f7b6ad5f4d5f13fb7fa7e73b651f6145d57ffcf", "evidence": "settings-center.md"},
   {"id": "C12", "priority": "P2", "status": "met", "sha": "0ea5310e231c7d182dd0c0b794499626b706ee3b", "evidence": "compact-grid.md"},
   {"id": "D01", "priority": "P0", "status": "met", "sha": "a09522064ba67bc97d998a2b62a9a20143c2b6bf", "evidence": "clipboard-document.md"},
-  {"id": "D02", "priority": "P0", "status": "unassessed"},
+  {"id": "D02", "priority": "P0", "status": "met", "sha": "783bc08d5797af323daecc6c354e2d64e401eda6", "evidence": "image-actions.md"},
   {"id": "D03", "priority": "P0", "status": "unassessed"},
   {"id": "D04", "priority": "P1", "status": "unassessed"},
   {"id": "D05", "priority": "P1", "status": "unassessed"},
