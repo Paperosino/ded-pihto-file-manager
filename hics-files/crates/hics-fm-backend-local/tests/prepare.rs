@@ -42,7 +42,7 @@ async fn links_risk_indicators_and_special_files() -> Result<(), Box<dyn std::er
     let dir = tempfile::tempdir()?;
     fs::write(dir.path().join("launcher.desktop"), b"[Desktop Entry]\nExec=untrusted\n")?;
     fs::write(dir.path().join("script.txt"), b"#!/bin/sh\n")?;
-    fs::write(dir.path().join("executable"), b"plain text")?;
+    fs::write(dir.path().join("executable"), b"#!/bin/sh\nexit 0\n")?;
     fs::set_permissions(dir.path().join("executable"), fs::Permissions::from_mode(0o744))?;
     symlink("launcher.desktop", dir.path().join("alias.txt"))?;
     symlink("missing", dir.path().join("broken"))?;
@@ -241,5 +241,29 @@ async fn magic_parent_is_rejected_across_local_routes() -> Result<(), Box<dyn st
     let mut bytes = [0; 4];
     grant.file.read_exact_at(&mut bytes, 0)?;
     assert_eq!(&bytes, b"safe", "ordinary link must preserve raw name");
+    Ok(())
+}
+
+#[tokio::test]
+async fn execute_bits_alone_do_not_make_a_document_launchable()
+-> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
+    for (name, data, ask) in [
+        ("image.jpg", b"\xff\xd8\xff\xe0\x00\x10JFIF\0".as_slice(), false),
+        ("note", b"plain text", false),
+        ("fake", b"#! \n", true),
+        ("broken", b"\x7fELF", true),
+        ("relative", b"#!tool\n", true),
+    ] {
+        let path = dir.path().join(name);
+        fs::write(&path, data)?;
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o777))?;
+        let uri = Uri::from_absolute_bytes(path.as_os_str().as_bytes())?;
+        let PreparedOpen::File(file) = LocalBackend.prepare_open(&uri, context()).await? else {
+            return Err("not a file".into());
+        };
+        assert!(!file.executable, "offered to launch {name}");
+        assert_eq!(file.chooser_recommended, ask, "unexpected chooser for {name}");
+    }
     Ok(())
 }

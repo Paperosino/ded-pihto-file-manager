@@ -50,6 +50,27 @@ impl crate::LocalBackend {
     }
 }
 
+// FAT-like mounts can grant x to every document. Inspect only the pinned
+// descriptor. This is eligibility for the launch policy, not a trust verdict.
+fn launch_format(bytes: &[u8]) -> bool {
+    if let Some(script) = bytes.strip_prefix(b"#!") {
+        let line = script.split(|b| *b == b'\n').next().unwrap_or_default();
+        let interpreter = line.split(|b| matches!(b, b' ' | b'\t')).find(|s| !s.is_empty());
+        return line.len() < 254
+            && !line.contains(&0)
+            && !line.contains(&b'\r')
+            && interpreter.is_some_and(|s| s.starts_with(b"/") && s.len() > 1);
+    }
+    let [0x7f, b'E', b'L', b'F', class, order, 1, ..] = bytes else { return false };
+    let entry = match class {
+        1 if bytes.len() >= 52 => bytes.get(24..28),
+        2 if bytes.len() >= 64 => bytes.get(24..32),
+        _ => return false,
+    };
+    let kind = matches!((order, bytes.get(16..18)), (1, Some([2 | 3, 0])) | (2, Some([0, 2 | 3])));
+    kind && entry.is_some_and(|e| e.iter().any(|b| *b != 0))
+}
+
 pub(crate) fn inspect(
     uri: &Uri,
     external_file: bool,
@@ -85,9 +106,8 @@ pub(crate) fn inspect(
     let desktop_entry = desktop(uri.local_bytes())
         || desktop(resolved.as_os_str().as_encoded_bytes())
         || bytes.windows(b"[Desktop Entry]".len()).any(|part| part == b"[Desktop Entry]");
-    let executable = metadata.mode() & 0o111 != 0 && !desktop_entry;
-    let chooser_recommended = metadata.mode() & 0o111 != 0
-        || desktop_entry
+    let executable = metadata.mode() & 0o111 != 0 && !desktop_entry && launch_format(bytes);
+    let chooser_recommended = desktop_entry
         || bytes.starts_with(b"#!")
         || bytes.starts_with(b"\x7fELF")
         || bytes.starts_with(b"MZ");
