@@ -11338,6 +11338,14 @@ Changed: %2. Errors: %3.</source>
     <context>
         <name>ImageActionDialog</name>
         <message>
+            <source>Detected</source>
+            <translation>есть</translation>
+        </message>
+        <message>
+            <source>Not detected</source>
+            <translation>не обнаружено</translation>
+        </message>
+        <message>
             <source>Image copy</source>
             <translation>Копия изображения</translation>
         </message>
@@ -11352,6 +11360,23 @@ Changed: %2. Errors: %3.</source>
         <message>
             <source>Select 1–64 local PNG or JPEG files.</source>
             <translation>Выберите от 1 до 64 локальных файлов PNG или JPEG.</translation>
+        </message>
+        <message>
+            <source>Checking JPEG EXIF…</source>
+            <translation>Проверка EXIF в JPEG…</translation>
+        </message>
+        <message>
+            <source>JPEG EXIF was not checked.</source>
+            <translation>EXIF в JPEG не проверен.</translation>
+        </message>
+        <message>
+            <source>GPS %1 · Author %2 · Device %3</source>
+            <extracomment>%1, %2 and %3 indicate presence of EXIF GPS, artist and camera fields.</extracomment>
+            <translation>GPS — %1 · Автор — %2 · Устройство — %3</translation>
+        </message>
+        <message>
+            <source>First 256 KiB of JPEG only. The copy uses pixels without source EXIF. Visible details remain.</source>
+            <translation>Проверяются первые 256 КиБ JPEG. Копия создаётся из пикселей без исходного EXIF. Видимые детали остаются.</translation>
         </message>
         <message>
             <source>Move page up</source>

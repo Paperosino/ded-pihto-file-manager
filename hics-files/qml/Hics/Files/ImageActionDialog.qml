@@ -17,6 +17,10 @@ Dialog {
     property int edge: 0
     readonly property bool ready: pages.length > 0 && pages.length <= 64
     readonly property bool sameFolder: !!destination && destination === owner && location === owner.location
+    readonly property int privacy: destination?.privacyMask ?? -2
+    function flag(bit: int): string {
+        return (privacy & bit) ? qsTr("Detected") : qsTr("Not detected");
+    }
     function prepare(snapshot: string): void {
         destination = owner;
         location = owner.location;
@@ -25,6 +29,8 @@ Dialog {
         const entries = JSON.parse(snapshot || "[]");
         pages = names.length === entries.length && names.length <= 64
               ? names.map((name, i) => ({ name: name, source: entries[i] })) : [];
+        if (pages.length === 1)
+            owner.inspectPrivacy(snapshot);
         angle = 0;
         edge = 0;
         format = pages.length === 1 ? "png" : "pdf";
@@ -43,6 +49,8 @@ Dialog {
     }
     onClosed: {
         paste.invalidateScope();
+        if (destination && pages.length === 1)
+            destination.inspectPrivacy("");
         destination = null;
         pages = [];
         parent.Window.window.activeFileView.focusContent();
@@ -76,6 +84,19 @@ Dialog {
         Note {
             text: dialog.ready ? qsTr("Originals stay unchanged. PDF pages follow the order below.")
                                : qsTr("Select 1–64 local PNG or JPEG files.")
+        }
+        Note {
+            objectName: "imagePrivacy"
+            visible: dialog.pages.length === 1
+            color: Theme.primary
+            text: dialog.privacy === -1 ? qsTr("Checking JPEG EXIF…") :
+                  dialog.privacy < 0 ? qsTr("JPEG EXIF was not checked.") :
+                  //: %1, %2 and %3 indicate presence of EXIF GPS, artist and camera fields.
+                  qsTr("GPS %1 · Author %2 · Device %3").arg(dialog.flag(1)).arg(dialog.flag(2)).arg(dialog.flag(4))
+        }
+        Note {
+            visible: dialog.pages.length === 1
+            text: qsTr("First 256 KiB of JPEG only. The copy uses pixels without source EXIF. Visible details remain.")
         }
         ListView {
             id: list
@@ -210,7 +231,7 @@ Dialog {
                 objectName: "imageActionSave"
                 text: qsTr("Save")
                 checked: true
-                enabled: dialog.ready && dialog.sameFolder && !dialog.saving &&
+                enabled: (dialog.pages.length !== 1 || dialog.privacy !== -1) && dialog.ready && dialog.sameFolder && !dialog.saving &&
                          !dialog.destination.busy && !dialog.destination.creatingDirectory &&
                          !dialog.destination.volumeReadOnly && !paste.confirmationBlocked &&
                          !field.inputMethodComposing && field.text.length > 0 &&

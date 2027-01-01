@@ -66,6 +66,26 @@ pub extern "C" fn hics_preview_facts(gps: u8) -> i32 {
     if std::io::stdin().take(262145).read_to_end(&mut data).is_err() || data.len() > 262144 {
         return 121;
     }
+    if gps == 3 {
+        let flags = exif(&data)
+            .and_then(|t| {
+                let base = t.offset(4)?;
+                let has = |tag| t.ascii(base, tag).is_some_and(|s| !s.is_empty());
+                Some(
+                    u8::from(t.field(base, 0x8825, 4, 1).is_some())
+                        | (u8::from(has(0x013b)) << 1)
+                        | (u8::from(has(0x010f) || has(0x0110)) << 2),
+                )
+            })
+            .unwrap_or(0);
+        // The C++ host does not run Rust's stdout shutdown hook.
+        let mut out = std::io::stdout().lock();
+        return if out.write_all(&[b'0' + flags]).and_then(|()| out.flush()).is_ok() {
+            0
+        } else {
+            121
+        };
+    }
     if gps == 2 {
         return rename_facts(&data);
     }

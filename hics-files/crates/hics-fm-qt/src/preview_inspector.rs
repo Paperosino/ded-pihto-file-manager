@@ -175,6 +175,29 @@ pub(crate) fn rename_tags(
     Ok(result)
 }
 
+/// Only presence bits leave the sandbox. Never return raw EXIF strings or coordinates.
+pub(crate) fn privacy_flags(bytes: &[u8], cancel: &CancellationToken) -> Option<i32> {
+    let deadline = Instant::now() + Duration::from_secs(3);
+    if cancel.is_cancelled() || bytes.len() > LIMIT || !bwrap_available(cancel, deadline).ok()? {
+        return None;
+    }
+    let input = hics_fm_backend_local::sealed::sealed_input(bytes).ok()?;
+    let reply = run_helper_observed(
+        &input,
+        &helper_path().ok()?,
+        cancel,
+        deadline,
+        true,
+        &["--privacy-facts"],
+        |_| {},
+    )
+    .ok()?;
+    let ("bwrap+seccomp+landlock", [value @ b'0'..=b'7']) = isolation_header(&reply).ok()? else {
+        return None;
+    };
+    Some(i32::from(*value - b'0'))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

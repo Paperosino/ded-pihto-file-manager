@@ -26,6 +26,20 @@ if (qgetenv("FOOTER_MODE").startsWith("image")) {
           "image dialog");
   frame();
   require(item("imagePages")->property("count").toInt() == (pdf ? 2 : 1), "source count");
+  if (qgetenv("FOOTER_MODE") == "image-private") {
+    auto *note = item("imagePrivacy");
+    require(dialog->property("privacy").toInt() == 7 && note->isVisible() &&
+            note->property("text").toString().contains("GPS"), "three EXIF flags");
+    name->setProperty("text", "result");
+    frame();
+    require(w->grabWindow().save("/work/privacy.png"), "capture");
+    click(save);
+    require(QTest::qWaitFor([&] { return !dialog->property("visible").toBool() &&
+        QFile::exists("/work/home/result.png"); }, 12000), "privacy export");
+    fprintf(stderr, "PASS footer image privacy review and export\n");
+    qApp->quit();
+    return;
+  }
   if (pdf) {
     auto *page = item("imagePages")->property("currentItem").value<QQuickItem *>();
     auto *down = page ? page->findChild<QQuickItem *>("moveImageDown0") : nullptr;

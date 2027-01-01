@@ -124,6 +124,9 @@ LAUNCH
     chmod 700 "$base/launch"
     magick -size 2000x2000 xc:blue "$base/home/c.png"
     sha256sum "$base"/home/* >"$base/photos.sha"
+elif [[ $3 == image-private ]]; then
+    python3 -B qa/experience/image-privacy.py "$base/home" setup
+    sha256sum "$base/home/portrait.jpg" >"$base/originals.sha"
 elif [[ $3 == images || $3 == image-one ]]; then
     magick -size 640x320 xc:red "$base/home/a.png"
     if [[ $3 == images ]]; then magick -size 320x640 xc:blue "$base/home/b.jpg"; fi
@@ -289,4 +292,8 @@ if [[ $3 == unpack-* ]]; then
 fi
 if [[ $3 == aes-* ]]; then
     python3 -B qa/experience/aes-tree.py "$base" "$3"
+fi
+if [[ $3 == image-private ]]; then
+    sha256sum -c "$base/originals.sha"
+    python3 -B qa/experience/image-privacy.py "$base/home" verify
 fi

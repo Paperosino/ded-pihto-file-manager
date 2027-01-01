@@ -11338,6 +11338,14 @@ Changed: %2. Errors: %3.</source>
     <context>
         <name>ImageActionDialog</name>
         <message>
+            <source>Detected</source>
+            <translation>Ĥíĉš Fíĺéš: Đéţéĉţéđ··</translation>
+        </message>
+        <message>
+            <source>Not detected</source>
+            <translation>Ĥíĉš Fíĺéš: Ńóţ đéţéĉţéđ····</translation>
+        </message>
+        <message>
             <source>Image copy</source>
             <translation>Ĥíĉš Fíĺéš: Ímáĝé ĉóṕý···</translation>
         </message>
@@ -11352,6 +11360,23 @@ Changed: %2. Errors: %3.</source>
         <message>
             <source>Select 1–64 local PNG or JPEG files.</source>
             <translation>Ĥíĉš Fíĺéš: Šéĺéĉţ 1–64 ĺóĉáĺ ṔŃĜ óŕ ĴṔÉĜ ƒíĺéš.············</translation>
+        </message>
+        <message>
+            <source>Checking JPEG EXIF…</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĥéĉķíńĝ ĴṔÉĜ ÉẊÍƑ…······</translation>
+        </message>
+        <message>
+            <source>JPEG EXIF was not checked.</source>
+            <translation>Ĥíĉš Fíĺéš: ĴṔÉĜ ÉẊÍƑ ŵáš ńóţ ĉĥéĉķéđ.·········</translation>
+        </message>
+        <message>
+            <source>GPS %1 · Author %2 · Device %3</source>
+            <extracomment>%1, %2 and %3 indicate presence of EXIF GPS, artist and camera fields.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: ĜṔŠ %1 · Áúţĥóŕ %2 · Đéṽíĉé %3··········</translation>
+        </message>
+        <message>
+            <source>First 256 KiB of JPEG only. The copy uses pixels without source EXIF. Visible details remain.</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒíŕšţ 256 ĶíƁ óƒ ĴṔÉĜ óńĺý. Ţĥé ĉóṕý úšéš ṕíẋéĺš ŵíţĥóúţ šóúŕĉé ÉẊÍƑ. Ṽíšíƀĺé đéţáíĺš ŕémáíń.································</translation>
         </message>
         <message>
             <source>Move page up</source>

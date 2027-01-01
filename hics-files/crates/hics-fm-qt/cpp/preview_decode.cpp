@@ -570,6 +570,7 @@ int main(int argc, char** argv) {
     if (::fstat(STDIN_FILENO, &before) != 0 || !S_ISREG(before.st_mode)) return error("not_regular");
     if (argc > 1 && QByteArray(argv[1]) == "--image-action")
         return imageAction(input, before.st_size, app.arguments());
+    if (argc == 2 && QByteArray(argv[1]) == "--privacy-facts") return hics_preview_facts(3);
     if (argc == 2 && QByteArray(argv[1]) == "--rename-facts") return hics_preview_facts(2);
     if (argc == 2 && (QByteArray(argv[1]) == "--facts" || QByteArray(argv[1]) == "--facts-gps"))
         return hics_preview_facts(QByteArray(argv[1]) == "--facts-gps" ? 1 : 0);
