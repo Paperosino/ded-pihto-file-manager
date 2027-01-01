@@ -1,16 +1,21 @@
-if (qgetenv("FOOTER_MODE") == "names") {
+if (qgetenv("FOOTER_MODE") == "names" ||
+    qgetenv("FOOTER_MODE") == "names-add") {
+  const bool adding = qgetenv("FOOTER_MODE") == "names-add";
+  const int count = adding ? 2 : 5;
+  const int affected = adding ? 1 : 4;
   w->resize(1024, 760);
-  check(QTest::qWaitFor([&] { return v->property("count").toInt() == 5; }),
+  check(QTest::qWaitFor([&] { return v->property("count").toInt() == count; }),
         "fixture");
   QTest::keyClick(w, Qt::Key_A, Qt::ControlModifier);
   check(QTest::qWaitFor([&] {
-          return item("folderView")->property("selectionCount").toInt() == 5;
+          return item("folderView")->property("selectionCount").toInt() ==
+                 count;
         }),
         "selection");
   auto *dialog = w->findChild<QObject *>("tarDialog");
   check(dialog && QMetaObject::invokeMethod(
-                      dialog, "prepare", Q_ARG(QVariant, true),
-                      Q_ARG(QVariant, false), Q_ARG(QVariant, QString())),
+                      dialog, "prepare", Q_ARG(QVariant, !adding),
+                      Q_ARG(QVariant, adding), Q_ARG(QVariant, QString())),
         "zip prepare");
   auto *save = item("saveNameMap");
   check(QTest::qWaitFor([&] {
@@ -20,7 +25,8 @@ if (qgetenv("FOOTER_MODE") == "names") {
         "zip review");
   frame();
   check(w->grabWindow().save("/work/review.png"), "review frame");
-  check(item("nameReviewRows")->property("count").toInt() == 4, "all findings");
+  check(item("nameReviewRows")->property("count").toInt() == affected,
+        "all findings");
   int collisions = 0, restricted = 0;
   auto visit = [&](auto &&self, QQuickItem *parent) -> void {
     if (parent->objectName() == "nameRiskRow" && parent->isVisible()) {
@@ -37,15 +43,18 @@ if (qgetenv("FOOTER_MODE") == "names") {
       self(self, child);
   };
   visit(visit, item("nameReviewRows"));
-  check(collisions == 2 && restricted == 2, "four visible reasons");
-  check(!item("tarConfirm")->isEnabled(), "no secret");
+  check(collisions == (adding ? 1 : 2) && restricted == (adding ? 0 : 2),
+        "visible reasons");
+  check(item("tarConfirm")->isEnabled() == adding,
+        "confirmation available only without secret");
   click(save);
   QFile file("/work/state/hics-fm/reports/last-name-map.json");
   check(QTest::qWaitFor([&] { return file.exists() && save->isEnabled(); }),
         "map publication");
   check(file.open(QIODevice::ReadOnly), "map read");
   auto map = QJsonDocument::fromJson(file.readAll()).object();
-  check(map.value("profile") == "zip" && map.value("affected").toInt() == 4 &&
+  check(map.value("profile") == "zip" &&
+            map.value("affected").toInt() == affected &&
             map.value("uncertain").toBool(),
         "map header");
   QSet<QString> proposed, original;
@@ -61,8 +70,19 @@ if (qgetenv("FOOTER_MODE") == "names") {
     proposed.insert(next.toCaseFolded());
     original.insert(name);
   }
-  check(original.size() == 5 && proposed.size() == 5, "map bijection");
-  check(QDir("/work/home").entryList(QDir::Files).size() == 5, "no early zip");
+  check(original.size() == (adding ? 1 : 5) &&
+            proposed.size() == original.size(),
+        "map bijection");
+  check(QDir("/work/home").entryList(QDir::Files).size() == count,
+        "no early zip");
+  if (adding) {
+    check(original.contains("README") && proposed.contains("readme (3)"),
+          "implicit directory and occupied suffix");
+    QFile old("/work/archive-before"), now("/work/home/archive.zip");
+    check(old.open(QIODevice::ReadOnly) && now.open(QIODevice::ReadOnly) &&
+              old.readAll() == now.readAll(),
+          "unchanged archive bytes");
+  }
   frame();
   check(w->grabWindow().save("/work/map.png"), "map frame");
   QTest::keyClick(w, Qt::Key_Escape);

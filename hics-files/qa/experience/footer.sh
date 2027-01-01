@@ -12,7 +12,17 @@ python3 -B scripts/view_profile.py "$base/config"
 case "$4" in 100|125|150) echo -e "\n[a11y]\nui_scale = $4" >> "$base/config/hics-fm/config.toml" ;; *) exit 2 ;; esac
 probe=qa/experience/footer.cpp
 options=()
-if [[ $3 == names ]]; then
+if [[ $3 == names-add ]]; then
+    printf README >"$base/home/README"
+    python3 -B - "$base/home/archive.zip" <<'ZIP'
+from sys import argv
+from zipfile import ZipFile
+with ZipFile(argv[1], "x") as archive:
+    archive.writestr("Readme/child", "nested")
+    archive.writestr("README (2)", "reserved")
+ZIP
+    cp "$base/home/archive.zip" "$base/archive-before"
+elif [[ $3 == names ]]; then
     for name in Readme README "a:b" NUL.txt plain; do printf "%s" "$name" >"$base/home/$name"; done
 elif [[ $3 == sizes ]]; then
     mkdir "$base/home/folder"

@@ -2,19 +2,88 @@
 use super::*;
 use hics_fm_core::portability::{Risk, Target};
 
-fn prepare(snapshot: &str, profile: &str) -> Result<Value, String> {
-    let mut sources = copy_sources::decode(snapshot)?;
-    // The existing archive is the destination, never a sibling being added.
-    let profile = if let Some(index) = profile.strip_prefix("zip-add-") {
-        let index = index.parse::<usize>().map_err(|e| e.to_string())?;
-        if sources.len() != 2 || index >= sources.len() {
-            return Err("invalid archive selection".into());
-        }
-        sources.remove(index);
-        "zip"
-    } else {
-        profile
+// Read immediate children, including implicit directories and hidden names.
+// No member payloads are needed. Never treat a partial listing as an empty ZIP.
+async fn zip_names(source: Source, token: CancellationToken) -> Option<Vec<EntryName>> {
+    use hics_fm_backend_archive::{Address, ArchiveBackend};
+    let expected = source.expected?;
+    let mut cx = OpContext::new(DirGeneration(0));
+    cx.cancellation = token;
+    let same_file = || async {
+        let stat = LocalBackend
+            .stat(&source.uri, Follow::NoFollow, StatSync::Refresh, cx.child())
+            .await
+            .ok()?;
+        (stat.kind == EntryKind::File && expected.matches_observation(stat.local_identity?))
+            .then_some((stat.size, stat.mtime, stat.ctime))
     };
+    let before = same_file().await?;
+    let root = Address::container_root(&source.uri).ok()?;
+    let mut options = hics_fm_vfs::ListOptions::default();
+    options.include_hidden = true;
+    let mut stream = ArchiveBackend::default().list(&root, options, cx.child()).ok()?;
+    let result = async {
+        let mut names = Vec::new();
+        let mut bytes = 0usize;
+        loop {
+            cx.check().ok()?;
+            let batch = stream.next().await?.ok()?;
+            for entry in batch.entries {
+                bytes = bytes.checked_add(entry.name.as_bytes().len())?;
+                if entry.archive_truncated || names.len() >= 100_000 || bytes > 16 * 1024 * 1024 {
+                    return None;
+                }
+                names.push(entry.name);
+            }
+            if batch.complete {
+                return Some(names);
+            }
+        }
+    }
+    .await;
+    stream.close().await.ok()?;
+    let names = result?;
+    (before == same_file().await?).then_some(names)
+}
+
+async fn inspect(
+    snapshot: String,
+    profile: String,
+    guard: CancellationToken,
+) -> Option<(Arc<Value>, String)> {
+    let mut sources =
+        tokio::task::spawn_blocking(move || copy_sources::decode(&snapshot)).await.ok()?.ok()?;
+    let mut existing = Vec::new();
+    let mut profile = profile;
+    if let Some(index) = profile.strip_prefix("zip-add-") {
+        let index = index.parse::<usize>().ok()?;
+        if sources.len() != 2 || index >= sources.len() {
+            return None;
+        }
+        existing = zip_names(sources.remove(index), guard.clone()).await?;
+        profile = "zip".into();
+    }
+    tokio::task::spawn_blocking(move || {
+        if guard.is_cancelled() {
+            return None;
+        }
+        let map = prepare(sources, &profile, &existing).ok()?;
+        let rows = map["entries"]
+            .as_array()?
+            .iter()
+            .filter(|row| row["issues"].as_array().is_some_and(|v| !v.is_empty()))
+            .take(100)
+            .collect::<Vec<_>>();
+        let preview = json!({"affected":map["affected"],"rows":rows,"uncertain":map["uncertain"]})
+            .to_string();
+        Some((Arc::new(map), preview))
+    })
+    .await
+    .ok()
+    .flatten()
+}
+
+fn prepare(sources: Vec<Source>, profile: &str, existing: &[EntryName]) -> Result<Value, String> {
     let target = match profile {
         "fat" => Target::Fat,
         "exfat" => Target::ExFat,
@@ -35,7 +104,7 @@ fn prepare(snapshot: &str, profile: &str) -> Result<Value, String> {
     let mut entries=names.iter().zip(&sources).map(|(name,source)|json!({
         "uri":source.uri.as_str(),"original":name.edit_text(),"proposed":name.edit_text(),"issues":[]
     })).collect::<Vec<_>>();
-    let findings = target.check(&names, &[], None, 0);
+    let findings = target.check(&names, existing, None, 0);
     for finding in &findings {
         let row = &mut entries[finding.index];
         row["proposed"] = json!(finding.suggestion.as_ref().map(EntryName::edit_text));
@@ -80,26 +149,7 @@ impl qobject::CopyJob {
         let profile = profile.to_string();
         let qt = self.qt_thread();
         runtime.spawn(async move {
-            let guard = token.clone();
-            let result = tokio::task::spawn_blocking(move || {
-                if guard.is_cancelled() {
-                    return None;
-                }
-                let map = prepare(&snapshot, &profile).ok()?;
-                let rows = map["entries"]
-                    .as_array()?
-                    .iter()
-                    .filter(|row| row["issues"].as_array().is_some_and(|v| !v.is_empty()))
-                    .take(100)
-                    .collect::<Vec<_>>();
-                let preview =
-                    json!({"affected":map["affected"],"rows":rows,"uncertain":map["uncertain"]})
-                        .to_string();
-                Some((Arc::new(map), preview))
-            })
-            .await
-            .ok()
-            .flatten();
+            let result = inspect(snapshot, profile, token.clone()).await;
             crate::delivery(qt.queue(move |mut job| {
                 crate::require_gui_thread();
                 if token.is_cancelled() {
