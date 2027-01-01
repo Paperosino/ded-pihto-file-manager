@@ -7407,6 +7407,11 @@ Details: %2</translation>
             <translation>Connection cancelled.</translation>
         </message>
         <message>
+            <source>Import photos by device modification date (UTC) %1</source>
+            <extracomment>%1 is the chosen day or all dates.</extracomment>
+            <translation>Import photos by device modification date (UTC) %1</translation>
+        </message>
+        <message>
             <source>Open</source>
             <comment>verb</comment>
             <translation>Open</translation>
@@ -7452,6 +7457,16 @@ Details: %2</translation>
             <translation>Use GVfs</translation>
         </message>
         <message>
+            <source>Imported: %1 · Identical: %2 · Conflicts kept: %3</source>
+            <extracomment>%1 new files, %2 byte-identical copies, %3 conflicting names left intact.</extracomment>
+            <translation>Imported: %1 · Identical: %2 · Conflicts kept: %3</translation>
+        </message>
+        <message>
+            <source>Processed: %1 of %2</source>
+            <extracomment>%1 completed photos, %2 total photos.</extracomment>
+            <translation>Processed: %1 of %2</translation>
+        </message>
+        <message>
             <source>Check your username and password.</source>
             <translation>Check your username and password.</translation>
         </message>
@@ -7479,6 +7494,26 @@ Details: %2</translation>
         <message>
             <source>Disconnect</source>
             <translation>Disconnect</translation>
+        </message>
+        <message>
+            <source>Previous date</source>
+            <translation>Previous date</translation>
+        </message>
+        <message>
+            <source>All dates</source>
+            <translation>All dates</translation>
+        </message>
+        <message>
+            <source>Undated</source>
+            <translation>Undated</translation>
+        </message>
+        <message>
+            <source>Next date</source>
+            <translation>Next date</translation>
+        </message>
+        <message>
+            <source>Import into date folders</source>
+            <translation>Import into date folders</translation>
         </message>
         <message>
             <source>This folder is empty.</source>

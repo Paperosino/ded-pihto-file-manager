@@ -4,6 +4,7 @@
 // Request by list index. Stream length-prefixed blocks terminated by zero.
 #define _GNU_SOURCE
 #include <libmtp.h>
+#include <time.h>
 #include <endian.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -180,7 +181,9 @@ int main(int argc, char **argv) {
     LIBMTP_folder_t *tree = LIBMTP_Get_Folder_List(dev);
     if (!tree && LIBMTP_Get_Errorstack(dev)) return 5;
     uint32_t move = LIBMTP_Check_Capability(dev, LIBMTP_DEVICECAP_MoveObject) == 1;
-    if (!send_length(0x3250544d) || !send_length(move) || !write_tree(tree, 0, 1) || !send_length(0)) return 6;
+    // MTP3 adds a UTC modification day per file. Legacy clients request MTP2.
+    const int dates = getenv("HICS_MTP_DATES") != NULL;
+    if (!send_length(dates ? 0x3350544d : 0x3250544d) || !send_length(move) || !write_tree(tree, 0, 1) || !send_length(0)) return 6;
     if (tree) LIBMTP_destroy_folder_t(tree);
     qsort(folders, folder_count, sizeof folders[0], compare_id);
     for (size_t i=1; i<folder_count; ++i)
@@ -204,6 +207,20 @@ int main(int argc, char **argv) {
             if (!send_length((uint32_t)n) || !send_length(found ? found->slot : 0) ||
                 fwrite(file->filename,1,n,wire)!=n ||
                 fwrite(&size,sizeof size,1,wire)!=1) return 7;
+            if (dates) {
+                struct tm t;
+                uint32_t day = 0;
+                time_t stamp = file->modificationdate;
+                if (!stamp) {
+                    char *raw = LIBMTP_Get_String_From_Object(dev, file->item_id, LIBMTP_PROPERTY_DateModified);
+                    struct tm parsed = {0};
+                    if (raw && strptime(raw, "%Y%m%dT%H%M%S", &parsed)) stamp = timegm(&parsed);
+                    free(raw);
+                }
+                if (stamp > 0 && gmtime_r(&stamp, &t) && t.tm_year <= 8099)
+                    day = (t.tm_year + 1900) * 10000 + (t.tm_mon + 1) * 100 + t.tm_mday;
+                if (!send_length(day)) return 7;
+            }
         }
         LIBMTP_destroy_file_t(file);
     }

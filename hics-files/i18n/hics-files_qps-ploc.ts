@@ -7450,6 +7450,11 @@ Details: %2</source>
             <translation>Ĥíĉš Fíĺéš: Ĉóńńéĉţíóń ĉáńĉéĺĺéđ.·······</translation>
         </message>
         <message>
+            <source>Import photos by device modification date (UTC) %1</source>
+            <extracomment>%1 is the chosen day or all dates.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Ímṕóŕţ ṕĥóţóš ƀý đéṽíĉé móđíƒíĉáţíóń đáţé (ÚŢĈ) %1·················</translation>
+        </message>
+        <message>
             <source>Open</source>
             <comment>verb</comment>
             <translation>Ĥíĉš Fíĺéš: Óṕéń·</translation>
@@ -7495,6 +7500,16 @@ Details: %2</source>
             <translation>Ĥíĉš Fíĺéš: Úšé ĜṼƒš··</translation>
         </message>
         <message>
+            <source>Imported: %1 · Identical: %2 · Conflicts kept: %3</source>
+            <extracomment>%1 new files, %2 byte-identical copies, %3 conflicting names left intact.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Ímṕóŕţéđ: %1 · Íđéńţíĉáĺ: %2 · Ĉóńƒĺíĉţš ķéṕţ: %3·················</translation>
+        </message>
+        <message>
+            <source>Processed: %1 of %2</source>
+            <extracomment>%1 completed photos, %2 total photos.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Ṕŕóĉéššéđ: %1 óƒ %2······</translation>
+        </message>
+        <message>
             <source>Check your username and password.</source>
             <translation>Ĥíĉš Fíĺéš: Ĉĥéĉķ ýóúŕ úšéŕńámé áńđ ṕáššŵóŕđ.···········</translation>
         </message>
@@ -7522,6 +7537,26 @@ Details: %2</source>
         <message>
             <source>Disconnect</source>
             <translation>Ĥíĉš Fíĺéš: Đíšĉóńńéĉţ···</translation>
+        </message>
+        <message>
+            <source>Previous date</source>
+            <translation>Ĥíĉš Fíĺéš: Ṕŕéṽíóúš đáţé····</translation>
+        </message>
+        <message>
+            <source>All dates</source>
+            <translation>Ĥíĉš Fíĺéš: Áĺĺ đáţéš···</translation>
+        </message>
+        <message>
+            <source>Undated</source>
+            <translation>Ĥíĉš Fíĺéš: Úńđáţéđ··</translation>
+        </message>
+        <message>
+            <source>Next date</source>
+            <translation>Ĥíĉš Fíĺéš: Ńéẋţ đáţé···</translation>
+        </message>
+        <message>
+            <source>Import into date folders</source>
+            <translation>Ĥíĉš Fíĺéš: Ímṕóŕţ íńţó đáţé ƒóĺđéŕš········</translation>
         </message>
         <message>
             <source>This folder is empty.</source>

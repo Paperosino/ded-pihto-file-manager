@@ -25,6 +25,7 @@ struct Folder {
     children: Vec<Object>,
 }
 struct Object {
+    day: u32,
     label: String,
     kind: Kind,
 }
@@ -146,6 +147,7 @@ impl Browser {
         let mut child = Command::new(exe)
             .args([bus, num])
             .env_clear()
+            .env("HICS_MTP_DATES", "1")
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
@@ -188,7 +190,8 @@ impl Browser {
             valid: true,
             invalidated,
         };
-        if session.rx.read_u32_le().await.map_err(|_| GONE)? != 0x3250544d {
+        let protocol = session.rx.read_u32_le().await.map_err(|_| GONE)?;
+        if !matches!(protocol, 0x3250544d | 0x3350544d) {
             return Err(crate::StorageError::MtpNative);
         }
         session.device_move = match session.rx.read_u32_le().await.map_err(|_| GONE)? {
@@ -229,7 +232,16 @@ impl Browser {
                 } else {
                     Kind::File(index, session.rx.read_u64_le().await.map_err(|_| GONE)?)
                 };
-                session.tree.get_mut(parent).ok_or(GONE)?.children.push(Object { label, kind });
+                let day = if !directories && protocol == 0x3350544d {
+                    session.rx.read_u32_le().await.map_err(|_| GONE)?
+                } else {
+                    0
+                };
+                session.tree.get_mut(parent).ok_or(GONE)?.children.push(Object {
+                    label,
+                    kind,
+                    day,
+                });
                 index += 1;
             }
         }
@@ -310,7 +322,7 @@ impl Session {
                 Kind::Directory(_) => None,
                 Kind::File(_, n) => Some(n),
             };
-            items.push(json!({"label":object.label,"folder":directory,"guarded":false,"bytes":size.map(|n|n.to_string())}));
+            items.push(json!({"photoDay":object.photo_day(),"label":object.label,"folder":directory,"guarded":false,"bytes":size.map(|n|n.to_string())}));
             entries.push(Entry {
                 label: object.label.clone(),
                 url: url.clone(),
@@ -419,3 +431,61 @@ pub(super) async fn present(row: Value) -> Result<()> {
         Err(GONE)
     }
 }
+
+impl Object {
+    fn photo_day(&self) -> Option<String> {
+        if !matches!(self.kind, Kind::File(..))
+            || !matches!(
+                self.label.rsplit_once('.')?.1.to_ascii_lowercase().as_str(),
+                "jpg"
+                    | "jpeg"
+                    | "heic"
+                    | "heif"
+                    | "png"
+                    | "webp"
+                    | "avif"
+                    | "dng"
+                    | "cr2"
+                    | "cr3"
+                    | "arw"
+                    | "nef"
+                    | "raf"
+                    | "orf"
+                    | "rw2"
+                    | "tif"
+                    | "tiff"
+            )
+        {
+            return None;
+        }
+        let d = self.day;
+        Some(if d == 0 {
+            "Undated".to_owned()
+        } else {
+            format!("{:04}-{:02}-{:02}", d / 10000, d / 100 % 100, d % 100)
+        })
+    }
+}
+impl Session {
+    pub(super) fn photo_plan(&self, choice: &str) -> Result<Vec<(i32, String, String)>> {
+        let mut plan = Vec::new();
+        for (i, obj) in self.tree.get(self.current).ok_or(GONE)?.children.iter().enumerate() {
+            if let Some(day) = obj.photo_day()
+                && (choice == "*" || choice == day)
+            {
+                plan.push((
+                    i32::try_from(i).map_err(|_| crate::StorageError::Limit)?,
+                    day,
+                    obj.label.clone(),
+                ));
+            }
+        }
+        if plan.is_empty() {
+            return Err(crate::StorageError::Changed);
+        }
+        Ok(plan)
+    }
+}
+
+#[cfg(test)]
+mod photo_test;

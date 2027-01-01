@@ -47,7 +47,7 @@ timeout 3 bash -c 'until [[ -e /ready ]];do sleep 0.02;done'
 ln -s functions/ffs.mtp configs/c.1/
 echo dummy_udc.0 >UDC
 timeout 5 bash -c 'until [[ -e /dev/bus/usb/001/002 ]];do sleep 0.05;done'
-timeout 10 hics-fm-mtp 1 2 </dev/null >/listing
+HICS_MTP_DATES=1 timeout 10 hics-fm-mtp 1 2 </dev/null >/listing
 timeout 2 bash -c 'until [[ -e /batch-ok ]];do sleep 0.01;done'
 kill "$worker"
 wait "$worker" || [[ $? == 143 ]]
@@ -64,7 +64,7 @@ import struct
 from pathlib import Path
 data = Path("listing").read_bytes()
 magic, move, dirs = struct.unpack_from("<III", data)
-assert magic == 0x3250544d and dirs == 0
+assert magic == 0x3350544d and dirs == 0
 offset = 12
 rows = {}
 while True:
@@ -79,6 +79,9 @@ while True:
     offset += length
     size, = struct.unpack_from("<Q", data, offset)
     offset += 8
+    day, = struct.unpack_from("<I", data, offset)
+    assert day == 20260101, day
+    offset += 4
     assert name not in rows
     rows[name] = size
 assert offset == len(data)

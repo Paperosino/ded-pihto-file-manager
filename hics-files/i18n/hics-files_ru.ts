@@ -7450,6 +7450,11 @@ Details: %2</source>
             <translation>Подключение отменено.</translation>
         </message>
         <message>
+            <source>Import photos by device modification date (UTC) %1</source>
+            <extracomment>%1 is the chosen day or all dates.</extracomment>
+            <translation>Импорт снимков по дате изменения на устройстве (UTC) %1</translation>
+        </message>
+        <message>
             <source>Open</source>
             <comment>verb</comment>
             <translation>Открыть</translation>
@@ -7495,6 +7500,16 @@ Details: %2</source>
             <translation>Через GVfs</translation>
         </message>
         <message>
+            <source>Imported: %1 · Identical: %2 · Conflicts kept: %3</source>
+            <extracomment>%1 new files, %2 byte-identical copies, %3 conflicting names left intact.</extracomment>
+            <translation>Импортировано: %1 · Совпадают: %2 · Конфликты без замены: %3</translation>
+        </message>
+        <message>
+            <source>Processed: %1 of %2</source>
+            <extracomment>%1 completed photos, %2 total photos.</extracomment>
+            <translation>Обработано: %1 из %2</translation>
+        </message>
+        <message>
             <source>Check your username and password.</source>
             <translation>Проверьте имя пользователя и пароль.</translation>
         </message>
@@ -7522,6 +7537,26 @@ Details: %2</source>
         <message>
             <source>Disconnect</source>
             <translation>Отключиться</translation>
+        </message>
+        <message>
+            <source>Previous date</source>
+            <translation>Предыдущая дата</translation>
+        </message>
+        <message>
+            <source>All dates</source>
+            <translation>Все даты</translation>
+        </message>
+        <message>
+            <source>Undated</source>
+            <translation>Без даты</translation>
+        </message>
+        <message>
+            <source>Next date</source>
+            <translation>Следующая дата</translation>
+        </message>
+        <message>
+            <source>Import into date folders</source>
+            <translation>Импорт в папки по датам</translation>
         </message>
         <message>
             <source>This folder is empty.</source>

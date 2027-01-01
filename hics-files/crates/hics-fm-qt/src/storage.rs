@@ -526,17 +526,23 @@ impl qobject::StorageModel {
                             let updates=qt.clone();
                             let cancel=token.clone();
                             let mut last=None;
-                            let count=remote.import_jpegs(&source,move |done,total|{
+                            let tag=if name.is_empty(){"photos"}else{"days"};
+                            let report=move |done:usize,total:usize|{
                                 let now=std::time::Instant::now();
                                 if done<total && last.is_some_and(|t|now.duration_since(t)<Duration::from_millis(100)){return;}
                                 last=Some(now);
                                 let current=cancel.clone();
                                 crate::delivery(updates.queue(move |mut model|{ crate::require_gui_thread();
                                     if !current.is_cancelled() && model.rust().busy {
-                                        model.as_mut().set_notice(QString::from(&format!("photos:{done}:{total}")));
+                                        model.as_mut().set_notice(QString::from(&format!("{tag}:{done}:{total}")));
                                     }
                                 }));
-                            }).await?;
+                            };
+                            if !name.is_empty(){
+                                let (saved,same,conflicts)=remote.import_by_day(&source,&name,report).await?;
+                                return Ok(serde_json::json!({"notice":format!("dated:{saved}:{same}:{conflicts}")}));
+                            }
+                            let count=remote.import_jpegs(&source,report).await?;
                             return Ok(serde_json::json!({"notice":format!("photos:{count}:{count}")}));
                         }
                         if action=="download"{

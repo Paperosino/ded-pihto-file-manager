@@ -790,8 +790,14 @@ Dialog {
             color: Theme.primary
             objectName: "remoteNotice"
             textFormat: Text.PlainText
-            //: %1 is a displayed file or folder name.
-            text: service.notice.startsWith("backup:") ? qsTr("Renamed. Previous file: %1").arg(
+            text: service.notice.startsWith("dated:") ?
+                  //: %1 new files, %2 byte-identical copies, %3 conflicting names left intact.
+                  qsTr("Imported: %1 · Identical: %2 · Conflicts kept: %3").arg(service.notice.split(":")[1]).arg(service.notice.split(":")[2]).arg(service.notice.split(":")[3]) :
+                  service.notice.startsWith("days:") ?
+                  //: %1 completed photos, %2 total photos.
+                  qsTr("Processed: %1 of %2").arg(service.notice.split(":")[1]).arg(service.notice.split(":")[2]) :
+                  //: %1 is a displayed file or folder name.
+                  service.notice.startsWith("backup:") ? qsTr("Renamed. Previous file: %1").arg(
                                                              service.notice.slice(7)) :
                                                          service.notice.startsWith("sending:") ?
                                                              //: %1 is the transferred amount and %2 the total.
@@ -1389,6 +1395,53 @@ Dialog {
             color: Theme.onSurfaceVariant
             wrapMode: Text.Wrap
             textFormat: Text.PlainText
+        }
+        RowLayout {
+            id: photoImport
+            readonly property var days: dialog.cameraListing ?
+                Array.from(new Set(dialog.listing.items.map(item => item.photoDay).filter(day => !!day))).sort() : []
+            property int choice: 0
+            onDaysChanged: choice = 0
+            Layout.fillWidth: true
+            visible: days.length > 0
+            enabled: !service.busy
+            ToolbarButton {
+                onClicked: photoImport.choice--
+                enabled: photoImport.choice > 0
+                symbol: "chevron_left"
+                compact: true
+                text: qsTr("Previous date")
+            }
+            Label {
+                Layout.fillWidth: true
+                color: Theme.onSurface
+                wrapMode: Text.Wrap
+                objectName: "photoDayLabel"
+                //: %1 is the chosen day or all dates.
+                text: qsTr("Import photos by device modification date (UTC) %1").arg(
+                      !photoImport.choice ? qsTr("All dates") :
+                       photoImport.days[photoImport.choice - 1] === "Undated" ? qsTr("Undated") :
+                       photoImport.days[photoImport.choice - 1])
+            }
+            ToolbarButton {
+                onClicked: photoImport.choice++
+                objectName: "nextPhotoDay"
+                enabled: photoImport.choice < photoImport.days.length
+                symbol: "chevron_right"
+                compact: true
+                text: qsTr("Next date")
+            }
+        }
+        ToolbarButton {
+            onClicked: service.transfer("importJpeg", -1, dialog.localFolder,
+                                        photoImport.choice ? photoImport.days[photoImport.choice - 1] : "*")
+            visible: photoImport.visible
+            wrapText: true
+            Layout.fillWidth: true
+            objectName: "importPhotoDays"
+            enabled: !service.busy && !!dialog.localFolder
+            text: qsTr("Import into date folders")
+            symbol: "download"
         }
         ToolbarButton {
             onClicked: service.transfer("importJpeg", -1, dialog.localFolder, "")

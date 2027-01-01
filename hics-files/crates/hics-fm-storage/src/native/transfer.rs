@@ -13,6 +13,7 @@ use tokio::io::{AsyncRead, AsyncWrite, AsyncWriteExt};
 
 mod backoff;
 mod locking;
+mod photos;
 #[cfg(feature = "native-sftp")]
 mod recovery;
 #[cfg(feature = "native-sftp")]

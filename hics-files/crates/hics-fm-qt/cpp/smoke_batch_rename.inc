@@ -1145,16 +1145,29 @@ Item {
             if (button("downloadRemote-0") || !button("downloadRemote-1") || button("copyRemote-1") || !button("remoteQuota") ||
                 !window->grabWindow().save(m_output+".import.png")) {fail("MTP import layout");return;}
             service->setProperty("notice",QString());
-            service->setProperty("remote",QStringLiteral(R"({"scheme":"mtp","items":[{"label":"one.txt","folder":false},{"label":"Camera.jpg","folder":false}],"back":false})"));
+            service->setProperty("remote",QStringLiteral(R"({"scheme":"mtp","items":[{"label":"one.txt","folder":false},{"label":"Camera.jpg","folder":false,"photoDay":"2026-01-05"}],"back":false})"));
             service->setProperty("notice",QStringLiteral("photos:1:2"));
             p.stage=96;return;
         case 96:
             if (!button("importJpeg") || !button("remoteNotice") ||
                 !button("remoteNotice")->property("text").toString().contains("2") ||
                 !window->grabWindow().save(m_output+".photos.png")) {fail("MTP object progress");return;}
+            if (!button("importPhotoDays") || !button("nextPhotoDay")) {fail("MTP date controls");return;}
+            p.stage=210;
+            click(button("nextPhotoDay"));return;
+        case 211:
+            if (!button("photoDayLabel") || !button("photoDayLabel")->property("text").toString().contains("2026-01-05")) {fail("MTP date choice");return;}
+            service->setProperty("notice",QStringLiteral("dated:11:22:33"));
+            ++p.stage;return;
+        case 212: {
+            auto *notice=button("remoteNotice");
+            const auto report=notice ? notice->property("text").toString() : QString();
+            if (!report.contains("11") || !report.contains("22") || !report.contains("33") ||
+                !window->grabWindow().save(m_output+".photo-days.png")) {fail("MTP date report");return;}
             service->setProperty("notice",QString());
             service->setProperty("failure",QStringLiteral("unsupported"));
-            ++p.stage;return;
+            p.stage=97;return;
+        }
         case 97:
             if (!button("storageError") || !button("storageError")->property("text").toString().contains("MTP") ||
                 !window->grabWindow().save(m_output+".mtp-unsupported.png")) {fail("MTP unsupported");return;}
