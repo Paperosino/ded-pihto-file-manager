@@ -12,7 +12,28 @@ python3 -B scripts/view_profile.py "$base/config"
 case "$4" in 100|125|150) echo -e "\n[a11y]\nui_scale = $4" >> "$base/config/hics-fm/config.toml" ;; *) exit 2 ;; esac
 probe=qa/experience/footer.cpp
 options=()
-if [[ $3 == names-add ]]; then
+case "$3" in
+names-exfat|names-smbnetfs|names-unknown|names-paste)
+    mkdir "$base/out"
+    printf original >"$base/payload"
+    if [[ $3 == names-paste ]]; then printf new >"$base/home/fresh"; else printf new >"$base/home/sample"; fi
+    cc -Wall -Wextra -Werror qa/interaction/casefs.c -o "$base/fs" $(pkg-config --cflags --libs fuse3)
+    (cd "$base"; exec ./fs -s -f -o "subtype=${3#names-}" out) &
+    pid=$!
+    cleanup(){
+        if mountpoint -q "$base/out"; then fusermount3 -u "$base/out"; fi
+        if kill -0 "$pid" 2>/dev/null; then kill "$pid"; fi
+        wait "$pid" || true
+    }
+    trap cleanup EXIT
+    timeout 6 bash -c 'until mountpoint -q "$1"; do sleep .05; done' _ "$base/out"
+    test "$base/out/sample" -ef "$base/out/Sample"
+    ;;
+esac
+if [[ $3 == names-copy ]]; then
+    mkdir "$base/out"
+    printf test >"$base/home/NUL.txt"
+elif [[ $3 == names-add ]]; then
     printf README >"$base/home/README"
     python3 -B - "$base/home/archive.zip" <<'ZIP'
 from sys import argv
@@ -29,11 +50,11 @@ elif [[ $3 == sizes ]]; then
     truncate -s 987654 "$base/home/folder/nested"
     touch "$base/home/zero"
     printf abcd >"$base/home/four"
-elif [[ $3 != empty ]]; then
+elif [[ $3 != empty && $3 != names-* ]]; then
 for n in {001..080}; do echo abc >"$base/home/file$n"; done
 fi
 g++ -shared -fPIC -o "$base/probe.so" "$probe" $(pkg-config --cflags --libs Qt6Quick Qt6Test)
-timeout 90 bwrap --die-with-parent --unshare-all --new-session --ro-bind /usr /usr --ro-bind-try /var/cache/fontconfig /var/cache/fontconfig \
+timeout 90 bwrap 9>&- --die-with-parent --unshare-all --new-session --ro-bind /usr /usr --ro-bind-try /var/cache/fontconfig /var/cache/fontconfig \
     --symlink usr/lib /lib --symlink usr/lib /lib64 --ro-bind /etc /etc --proc /proc --dev /dev \
     --ro-bind "$app" /app --ro-bind "$(dirname "$app")/hics-fm-preview" /hics-fm-preview \
     --ro-bind "$base/probe.so" /probe.so --bind "$base" /work --bind "$base/home" /work/alias \

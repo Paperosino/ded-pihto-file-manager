@@ -225,6 +225,19 @@ Dialog {
         return submitWithPolicy(false);
     }
     function submitWithPolicy(automatic) {
+        if (job.busy || nameCheck.pending)
+            return;
+        if (movePending || linkMode || portalImport) {
+            dispatchCopy(automatic);
+            return;
+        }
+        waitingForScan = false;
+        nameCheck.automatic = automatic;
+        nameCheck.pending = true;
+        nameCheck.target = frozenTarget ? frozenUri : path.text;
+        copyNames.inspect(sourcesJson, "copy:" + nameCheck.target);
+    }
+    function dispatchCopy(automatic) {
         if (!automatic)
             automaticPaste = null;
         waitingForScan = false;
@@ -244,6 +257,7 @@ Dialog {
             conflictActions.request = "";
     }
     function showFor(sources, initialTarget, locked) {
+        if (nameCheck && nameCheck.pending) nameCheck.discard();
         if (!job.busy && !destination.creatingDirectory) {
             publishedBatch = null;
             automaticPaste = null;
@@ -344,11 +358,13 @@ Dialog {
     }
     onVisibleChanged: Qt.callLater(refreshConflicts)
     onSourcesJsonChanged: {
+        if (nameCheck && nameCheck.pending) nameCheck.discard();
         forgetDecisions();
         conflictActions.request = "";
         Qt.callLater(refreshConflicts);
     }
     onAboutToHide: {
+        if (nameCheck && nameCheck.pending) nameCheck.discard();
         automaticPaste = null;
         if (movePending) {
             movePending = false;
@@ -864,6 +880,7 @@ Dialog {
                 TextField {
                     id: path
                     onTextChanged: {
+                        if (nameCheck && nameCheck.pending) nameCheck.discard();
                         if (dialog.pickedUri && destination.localDestination(text) !== dialog.pickedUri)
                             dialog.pickedUri = "";
                         dialog.exceptions = [];
@@ -1681,6 +1698,80 @@ Dialog {
         id: copyTargetNamePaste
         target: targetName
         plainText: true
+    }
+    Timer {
+        onTriggered: if (nameCheck.pending && !copyNames.report) nameCheck.open()
+        interval: 150
+        running: nameCheck.pending && !copyNames.report
+    }
+    Dialog {
+        id: nameCheck
+        property bool pending: false
+        property bool automatic: false
+        property string target: ""
+        function discard(): void {
+            pending = false;
+            copyNames.inspect("", "");
+            close();
+        }
+        function proceed(): void {
+            if (!pending || !dialog.visible || job.busy || !copyNames.ready ||
+                    target !== (dialog.frozenTarget ? dialog.frozenUri : path.text)) {
+                discard();
+                return;
+            }
+            discard();
+            dialog.dispatchCopy(automatic);
+        }
+        onRejected: discard()
+        objectName: "copyNameCheck"
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+        width: Math.min(dialog.width, Theme.scaled(560))
+        padding: Theme.dialogInset
+        modal: true
+        closePolicy: Popup.CloseOnEscape
+        background: Rectangle {
+            color: Theme.surfaceContainerHigh
+            radius: Theme.radiusDialog
+            border.color: Theme.outline
+            border.width: 1
+        }
+        contentItem: ColumnLayout {
+            spacing: Theme.spaceM
+            NameReview {
+                id: copyNames
+                onReportChanged: {
+                    if (!nameCheck.pending || !report)
+                        return;
+                    if (report.skip || (!report.failed && !report.uncertain && !report.affected)) {
+                        const checked = report;
+                        Qt.callLater(function() {
+                            if (copyNames.report === checked && nameCheck.pending)
+                                nameCheck.proceed();
+                        });
+                    } else if (!nameCheck.visible) {
+                        nameCheck.open();
+                    }
+                }
+                Layout.fillWidth: true
+            }
+            RowLayout {
+                Layout.alignment: Qt.AlignRight
+                ToolbarButton {
+                    onClicked: nameCheck.discard()
+                    text: qsTr("Cancel")
+                    symbol: "close"
+                }
+                ToolbarButton {
+                    onClicked: nameCheck.proceed()
+                    objectName: "confirmCopyNames"
+                    enabled: copyNames.ready
+                    text: qsTr("Continue")
+                    symbol: "content_copy"
+                }
+            }
+        }
     }
     CopyJob {
         id: job

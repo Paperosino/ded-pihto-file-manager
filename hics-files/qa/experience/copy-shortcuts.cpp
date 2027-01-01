@@ -70,7 +70,28 @@ static void probe(QQuickWindow *w, QQuickItem *) {
           "peer");
   }
   QTest::keyClick(w, Qt::Key_A, Qt::ControlModifier);
-  press("copyToButton");
+  auto *command = item("copyToButton");
+  check(command && QTest::qWaitFor([&] { return command->isEnabled(); }),
+        "copy command available");
+  if (command->isVisible()) {
+    press("copyToButton");
+  } else {
+    press("toolbarMore");
+    auto *menu = w->findChild<QObject *>("toolbarMoreMenu");
+    check(menu && QTest::qWaitFor(
+                      [&] { return menu->property("opened").toBool(); }),
+          "overflow opened");
+    auto selected = [&] {
+      auto *list = menu->property("contentItem").value<QQuickItem *>();
+      auto *row = list ? list->property("currentItem").value<QQuickItem *>()
+                       : nullptr;
+      return row && row->property("text") == command->property("text");
+    };
+    for (int i = 0; i <= menu->property("count").toInt() && !selected(); ++i)
+      QTest::keyClick(w, Qt::Key_Down);
+    check(selected(), "copy command reachable in overflow");
+    QTest::keyClick(w, Qt::Key_Return);
+  }
   check(QTest::qWaitFor([&] { return dialog->property("opened").toBool(); }),
         "opened");
   press("copyDestinations");

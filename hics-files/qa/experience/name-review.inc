@@ -1,3 +1,185 @@
+if (qgetenv("FOOTER_MODE").startsWith("names-") &&
+    qgetenv("FOOTER_MODE") != "names-add" &&
+    qgetenv("FOOTER_MODE") != "names-copy") {
+  w->resize(1024, 760);
+  auto *copy = w->findChild<QObject *>("copyDialog");
+  auto *review = w->findChild<QObject *>("copyNameCheck");
+  check(QTest::qWaitFor([&] { return v->property("count").toInt() == 1; }),
+        "copy fixture");
+  QTest::keyClick(w, Qt::Key_A, Qt::ControlModifier);
+  auto *view = item("folderView");
+  QVariant selection;
+  check(QTest::qWaitFor(
+            [&] { return view->property("selectionCount").toInt() == 1; }) &&
+            QMetaObject::invokeMethod(view, "selectionSourcesJson",
+                                      Q_RETURN_ARG(QVariant, selection)),
+        "capture selection");
+  const auto sources = selection.toString();
+  check(sources.contains("identity") && !sources.contains("\"identity\":null"),
+        "source identity");
+  const bool paste = qgetenv("FOOTER_MODE") == "names-paste";
+  if (paste) {
+    struct statx info{};
+    check(statx(AT_FDCWD, "/work/out", 0, STATX_BASIC_STATS | STATX_MNT_ID,
+                &info) == 0,
+          "frozen destination");
+    QJsonObject identity{{"deviceMajor", int(info.stx_dev_major)},
+                         {"deviceMinor", int(info.stx_dev_minor)},
+                         {"inode", QString::number(info.stx_ino)},
+                         {"mount", QString::number(info.stx_mnt_id)},
+                         {"birth", QJsonValue::Null}};
+    auto target = QStringLiteral("file:///work/out");
+    auto frozen = QString::fromUtf8(
+        QJsonDocument(
+            QJsonArray{QJsonObject{{"uri", target}, {"identity", identity}}})
+            .toJson(QJsonDocument::Compact));
+    check(copy && review &&
+              QMetaObject::invokeMethod(
+                  copy, "startPaste", Q_ARG(QVariant, sources),
+                  Q_ARG(QVariant, target), Q_ARG(QVariant, frozen),
+                  Q_ARG(QVariant, false)),
+          "automatic paste");
+  } else {
+    check(copy && review &&
+              QMetaObject::invokeMethod(copy, "showFor",
+                                        Q_ARG(QVariant, sources),
+                                        Q_ARG(QVariant, QString("/work/out")),
+                                        Q_ARG(QVariant, false)),
+          "mounted copy");
+    auto *start = item("copyStart");
+    check(QTest::qWaitFor([&] {
+            return copy->property("opened").toBool() && start->isEnabled();
+          }),
+          "start available");
+    frame();
+    click(start);
+  }
+  check(QTest::qWaitFor([&] { return review->property("opened").toBool(); }),
+        "mounted warning");
+  check(QTest::qWaitFor([&] { return item("confirmCopyNames")->isEnabled(); }),
+        "review result");
+  frame();
+  check(w->grabWindow().save("/work/mount.png"), "mounted frame");
+  auto *save = review->findChild<QQuickItem *>("saveNameMap");
+  check(save && save->isVisible() && save->isEnabled(), "save mounted");
+  click(save);
+  QFile file("/work/state/hics-fm/reports/last-name-map.json");
+  check(QTest::qWaitFor([&] { return file.exists() && save->isEnabled(); }) &&
+            file.open(QIODevice::ReadOnly),
+        "mounted map");
+  auto map = QJsonDocument::fromJson(file.readAll()).object();
+  auto expected = qgetenv("FOOTER_MODE").mid(6);
+  if (paste)
+    expected = "unknown";
+  if (expected == "smbnetfs")
+    expected = "smb";
+  check(map.value("profile").toString().toUtf8() == expected &&
+            map.value("affected").toInt() == (paste ? 0 : 1) &&
+            map.value("uncertain").toBool() == (expected != "exfat") &&
+            map.value("entries")
+                    .toArray()
+                    .at(0)
+                    .toObject()
+                    .value("issues")
+                    .toArray()
+                    .contains("collision") == !paste,
+        "mounted collision");
+  check(!QFile::exists("/work/out/fresh") &&
+            map.value("entries").toArray().size() == 1 &&
+            map.value("entries")
+                    .toArray()
+                    .first()
+                    .toObject()
+                    .value("original")
+                    .toString() == (paste ? "fresh" : "sample"),
+        "complete preview before publication");
+  QTest::keyClick(w, Qt::Key_Escape);
+  check(QTest::qWaitFor([&] {
+          return !review->property("visible").toBool() &&
+                 !review->property("pending").toBool();
+        }),
+        "dismiss mounted");
+  QFile target("/work/out/Sample");
+  check(target.open(QIODevice::ReadOnly) && target.readAll() == "original",
+        "no early mutation");
+  fprintf(stderr, "PASS footer mounted %s\n", expected.constData());
+  qApp->quit();
+  return;
+}
+if (qgetenv("FOOTER_MODE") == "names-copy") {
+  w->resize(1024, 760);
+  auto *copy = w->findChild<QObject *>("copyDialog");
+  auto *review = w->findChild<QObject *>("copyNameCheck");
+  check(QTest::qWaitFor([&] { return v->property("count").toInt() == 1; }),
+        "copy fixture");
+  QTest::keyClick(w, Qt::Key_A, Qt::ControlModifier);
+  auto *view = item("folderView");
+  QVariant selection;
+  check(QTest::qWaitFor(
+            [&] { return view->property("selectionCount").toInt() == 1; }) &&
+            QMetaObject::invokeMethod(view, "selectionSourcesJson",
+                                      Q_RETURN_ARG(QVariant, selection)),
+        "capture selection");
+  const auto sources = selection.toString();
+  check(sources.contains("identity") && !sources.contains("\"identity\":null"),
+        "source identity");
+  const auto path = QStringLiteral("/work/out");
+  check(copy && review &&
+            QMetaObject::invokeMethod(copy, "showFor", Q_ARG(QVariant, sources),
+                                      Q_ARG(QVariant, path),
+                                      Q_ARG(QVariant, false)),
+        "open copy");
+  check(QTest::qWaitFor([&] { return copy->property("opened").toBool(); }),
+        "copy opened");
+  auto *body = review->property("contentItem").value<QQuickItem *>();
+  check(body && !body->childItems().isEmpty(), "review body");
+  auto *names = body->childItems().first();
+  // Inject a profile only at the UI boundary. The destination is real ext4.
+  auto run = [&](QString profile) {
+    check(review->setProperty("target", path) &&
+              review->setProperty("pending", true) &&
+              QMetaObject::invokeMethod(names, "inspect",
+                                        Q_ARG(QString, sources),
+                                        Q_ARG(QString, profile)),
+          "review request");
+    check(QTest::qWaitFor([&] { return review->property("opened").toBool(); }),
+          "open warning");
+    frame();
+    check(!QFile::exists("/work/out/NUL.txt"), "no early copy");
+  };
+  run("smb");
+  check(w->grabWindow().save("/work/smb.png"), "warning frame");
+  QTest::keyClick(w, Qt::Key_Escape);
+  check(QTest::qWaitFor([&] {
+          return !review->property("visible").toBool() &&
+                 !review->property("pending").toBool();
+        }),
+        "dismiss warning");
+  run("fat");
+  auto *save = names->findChild<QQuickItem *>("saveNameMap");
+  check(save && save->isVisible() && save->isEnabled(), "map action");
+  click(save);
+  QFile file("/work/state/hics-fm/reports/last-name-map.json");
+  check(QTest::qWaitFor([&] { return file.exists() && save->isEnabled(); }) &&
+            file.open(QIODevice::ReadOnly),
+        "map saved");
+  auto map = QJsonDocument::fromJson(file.readAll()).object();
+  check(map.value("profile") == "fat" && map.value("affected").toInt() == 1,
+        "fat map");
+  click(item("confirmCopyNames"));
+  QFile out("/work/out/NUL.txt");
+  if (!QTest::qWaitFor([&] { return out.exists(); }, 2500)) {
+    frame();
+    w->grabWindow().save("/work/after.png");
+  }
+  check(QTest::qWaitFor([&] { return out.exists(); }) &&
+            out.open(QIODevice::ReadOnly) && out.readAll() == "test" &&
+            QDir("/work/out").entryList(QDir::Files).size() == 1,
+        "exact name and bytes");
+  fprintf(stderr, "PASS footer names-copy\n");
+  qApp->quit();
+  return;
+}
 if (qgetenv("FOOTER_MODE") == "names" ||
     qgetenv("FOOTER_MODE") == "names-add") {
   const bool adding = qgetenv("FOOTER_MODE") == "names-add";
@@ -17,7 +199,8 @@ if (qgetenv("FOOTER_MODE") == "names" ||
                       dialog, "prepare", Q_ARG(QVariant, !adding),
                       Q_ARG(QVariant, adding), Q_ARG(QVariant, QString())),
         "zip prepare");
-  auto *save = item("saveNameMap");
+  auto *save = dialog->findChild<QQuickItem *>("saveNameMap");
+  check(save, "zip save action");
   check(QTest::qWaitFor([&] {
           return dialog->property("opened").toBool() && save->isVisible() &&
                  save->isEnabled();
@@ -25,7 +208,9 @@ if (qgetenv("FOOTER_MODE") == "names" ||
         "zip review");
   frame();
   check(w->grabWindow().save("/work/review.png"), "review frame");
-  check(item("nameReviewRows")->property("count").toInt() == affected,
+  check(dialog->findChild<QQuickItem *>("nameReviewRows")
+                ->property("count")
+                .toInt() == affected,
         "all findings");
   int collisions = 0, restricted = 0;
   auto visit = [&](auto &&self, QQuickItem *parent) -> void {
@@ -42,7 +227,7 @@ if (qgetenv("FOOTER_MODE") == "names" ||
     for (auto *child : parent->childItems())
       self(self, child);
   };
-  visit(visit, item("nameReviewRows"));
+  visit(visit, dialog->findChild<QQuickItem *>("nameReviewRows"));
   check(collisions == (adding ? 1 : 2) && restricted == (adding ? 0 : 2),
         "visible reasons");
   check(item("tarConfirm")->isEnabled() == adding,
