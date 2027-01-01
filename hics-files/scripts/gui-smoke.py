@@ -27,6 +27,8 @@ parser.add_argument("--weston-prefix", type=Path, help="Private native Weston pr
 parser.add_argument("--standalone", action="store_true", help="Native Wayland folder sort without shell, X11 or portal services")
 parser.add_argument("--shared-delete", choices=("hardlink", "reflink"))
 parser.add_argument("--copy-reflink", choices=("true", "false"))
+parser.add_argument("--report-toolbar", action="store_true",
+                    help="exercise direct report controls in a dedicated two-action toolbar profile")
 args = parser.parse_args()
 if args.copy_reflink and os.environ.get("HICS_FM_SMOKE_COPY_JOB") != "1":
     parser.error("--copy-reflink requires COPY_JOB")
@@ -922,6 +924,15 @@ with ExitStack() as link_stack, tempfile.TemporaryDirectory(prefix="hics-fm-smok
         with policy.open("x") as stream:
             stream.write(f"version = 1\n[ops.copy]\nreflink = {args.copy_reflink}\n")
     broken_views_path = private / "config/hics-fm/views.json"
+    if args.report_toolbar:
+        if not report_probe or broken_views:
+            raise SystemExit("--report-toolbar requires COPY_REPORT and a fresh view profile")
+        # The default toolbar (including overflow) is exercised by copy-reveal.cpp.
+        layout = {"labels": False, "order": ["copyToButton", "recoveryButton"], "hidden": []}
+        toolbar = {"version": 1, "compact": True, "small": layout, "full": layout}
+        broken_views_path.parent.mkdir(parents=True, exist_ok=True)
+        with broken_views_path.open("x", encoding="utf-8") as profile:
+            json.dump({"version": 1, "paneSession": {"toolbar": toolbar}}, profile)
     broken_views_body = b"{intentionally broken view preferences"
     if broken_views:
         broken_views_path.parent.mkdir(parents=True, exist_ok=True)
@@ -1321,11 +1332,16 @@ argv=[{literal="60"}]
         expect_equal(len(saved_report["requestedSources"]), saved_report["summary"]["total"], case=args.output.name)
         failures = [row for row in saved_report["results"] if row["status"] == "error"]
         successes = [row for row in saved_report["results"] if row["status"] in ("ok", "warning")]
-        expect_equal(len(failures), saved_report["summary"]["failed"], case=args.output.name)
+        skipped = [row for row in saved_report["results"] if row["status"] == "skipped"]
+        expect_equal(len(failures) + len(skipped), saved_report["summary"]["failed"], case=args.output.name)
+        expect_equal(len(failures), saved_report["summary"]["errors"], case=args.output.name)
+        expect_equal(len(skipped), saved_report["summary"]["skipped"], case=args.output.name)
         expect_equal(len(successes), saved_report["summary"]["copied"], case=args.output.name)
-        fixture_check(all(row["detail"].strip() and row["uri"] for row in failures))
+        fixture_check(all(row["detail"].strip() and row["uri"] for row in failures + skipped))
         if export_errors:
-            expect_equal(len(failures), 3, case=args.output.name)
+            expect_equal((len(failures), len(skipped)), (1, 2), case=args.output.name)
+            expect_equal({row["uri"] for row in skipped}, {(home / name).as_uri() for name in ("file2.txt", "file10.txt")}, case=args.output.name)
+            expect_equal(failures[0]["uri"], (home / folder_name).as_uri(), case=args.output.name)
             fixture_check("PASS: full error list copied from report", 'in', result.stderr)
         expect_equal(report_path.stat().st_mode & 0o777, 0o600, case=args.output.name)
         journal = [json.loads(line) for line in (private / "state/hics-fm/undo.jsonl").read_text().splitlines()]

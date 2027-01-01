@@ -13,7 +13,7 @@ Button {
     property bool compact: false
     property bool wrapText: false
     property int textAlignment: Text.AlignHCenter
-    property color contentColor: checked ? Theme.onPrimaryContainer : Theme.onSurface
+    property color contentColor: highlighted ? Theme.onPrimary : checked ? Theme.onPrimaryContainer : Theme.onSurface
     // A focused destructive button still requires deliberate Space or a pointer click.
     Keys.onPressed: event => {
         if (destructive && (event.key === Qt.Key_Enter || event.key === Qt.Key_Return))
@@ -79,7 +79,7 @@ Button {
     background: Loader {
         active: control.visible
         sourceComponent: Rectangle {
-            color: control.checked ? Theme.primaryContainer : "transparent"
+            color: control.highlighted ? Theme.primary : control.checked ? Theme.primaryContainer : "transparent"
             radius: control.down ? Theme.radiusSmall : control.checked ? Theme.radiusMedium :
                                                                          Theme.radiusLarge
 

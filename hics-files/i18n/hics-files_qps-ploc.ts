@@ -774,7 +774,7 @@ Méŕĝé ĉómƀíńéš áĺĺ ƒóĺđéŕ ṕáíŕš áńđ áđđš óńĺ
         </message>
         <message numerus="yes">
             <source>Copied: %Ln · Errors: %1 · Warnings: %2 · Not processed: %3</source>
-            <extracomment>%Ln counts copies. %1, %2 and %3 count errors, warnings and skipped entries.</extracomment>
+            <extracomment>%Ln copies, %1 errors, %2 warnings, %3 unprocessed items.</extracomment>
             <translation>
                 <numerusform>Ĥíĉš Fíĺéš: Ĉóṕíéđ: %Ln · Éŕŕóŕš: %1 · Ŵáŕńíńĝš: %2 · Ńóţ ṕŕóĉéššéđ: %3····················</numerusform>
                 <numerusform>Ĥíĉš Fíĺéš: Ĉóṕíéđ: %Ln · Éŕŕóŕš: %1 · Ŵáŕńíńĝš: %2 · Ńóţ ṕŕóĉéššéđ: %3····················</numerusform>
@@ -890,6 +890,18 @@ Méŕĝé ĉómƀíńéš áĺĺ ƒóĺđéŕ ṕáíŕš áńđ áđđš óńĺ
         <message>
             <source>Close</source>
             <translation>Ĥíĉš Fíĺéš: Ĉĺóšé·</translation>
+        </message>
+        <message>
+            <source>Copy issues</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóṕý íššúéš···</translation>
+        </message>
+        <message>
+            <source>Finished with skipped items.</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒíńíšĥéđ ŵíţĥ šķíṕṕéđ íţémš.·········</translation>
+        </message>
+        <message>
+            <source>Skipped</source>
+            <translation>Ĥíĉš Fíĺéš: Šķíṕṕéđ··</translation>
         </message>
     </context>
     <context>

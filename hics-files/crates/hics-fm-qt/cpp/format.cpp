@@ -573,6 +573,28 @@ void FormatHelper::copyPlainPath(const QString& path) const
 
 QString FormatHelper::displayPath(const QString& value) const
 {
+    // Presentation only. Never reinterpret remote authorities or fabricate a
+    // different name for invalid UTF-8, escaped separators or control bytes.
+    if (value.startsWith("file:///") && !value.startsWith("file:////")) {
+        const auto encoded = value.sliced(7);
+        static const QRegularExpression unsafe(QStringLiteral(
+            R"([?#]|%(?![0-9a-fA-F]{2})|%2[fF]|(?:^|/)(?:\.|%2[eE]){1,2}(?:/|$))"));
+        if (!encoded.contains(unsafe)) {
+            const auto bytes = QByteArray::fromPercentEncoding(encoded.toUtf8());
+            if (bytes.isValidUtf8()) {
+                const auto decoded = QString::fromUtf8(bytes);
+                static const QRegularExpression controls(QStringLiteral(
+                    R"([\p{Cc}\x{061c}\x{200e}\x{200f}\x{2028}-\x{202e}\x{2066}-\x{2069}])"));
+                if (!decoded.contains(controls))
+                    return displayLiteralPath(decoded);
+            }
+        }
+    }
+    return displayLiteralPath(value);
+}
+
+QString FormatHelper::displayLiteralPath(const QString& value) const
+{
     if (value.isEmpty()) return {};
     auto parts = value.split('/');
     for (auto& part : parts)

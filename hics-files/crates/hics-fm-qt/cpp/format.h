@@ -92,6 +92,8 @@ public:
     Q_INVOKABLE QString chord(int key, int modifiers) const;
     Q_INVOKABLE QStringList portableKeys(const QStringList& keys, const QStringList& fallback) const;
     Q_INVOKABLE QString displayName(const QString& value) const;
+    // Link payloads are literal filesystem strings, even if they look like URIs.
+    Q_INVOKABLE QString displayLiteralPath(const QString& value) const;
     Q_INVOKABLE QString displayPath(const QString& value) const;
     Q_INVOKABLE QString number(double value, int decimals = 0) const;
 

@@ -578,7 +578,7 @@ fn report_errors_until(archive: &Value, cancelled: &dyn Fn() -> bool) -> String 
         if cancelled() {
             return String::new();
         }
-        if row.get("status").and_then(Value::as_str) != Some("error") {
+        if !matches!(row.get("status").and_then(Value::as_str), Some("error" | "skipped")) {
             continue;
         }
         let uri = row.get("uri").and_then(Value::as_str).unwrap_or_default();

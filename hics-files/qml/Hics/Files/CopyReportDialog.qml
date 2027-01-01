@@ -11,6 +11,8 @@ Dialog {
     readonly property bool linkReport: !!summary.symbolicLinks || !!summary.hardlinks
     readonly property string accessibleName: linkReport ? qsTr("Link creation report") : qsTr(
                                                               "Copy report")
+    readonly property int skippedCount: summary.skipped || 0
+    readonly property int errorCount: summary.errors ?? summary.failed
     property Item returnFocusItem
     property bool showResults: false
     property bool exportFailed: false
@@ -62,6 +64,8 @@ Dialog {
             return qsTr("Warning");
         case "cancelled":
             return qsTr("Cancelled");
+        case "skipped":
+            return qsTr("Skipped");
         case "unprocessed":
             return qsTr("Not processed");
         default:
@@ -122,6 +126,7 @@ Dialog {
     }
     onOpened: {
         exportFailed = false;
+        summaryDetails.checked = false;
         showResults = false;
         closeReport.forceActiveFocus();
     }
@@ -138,7 +143,8 @@ Dialog {
     parent: Overlay.overlay
     anchors.centerIn: parent
     width: Math.min(700, parent ? parent.width - Theme.space3XL : 700)
-    height: Math.min(680, parent ? parent.height - Theme.space3XL : 680)
+    height: Math.min(showResults ? 680 : implicitHeight, 680,
+                     parent ? parent.height - Theme.space3XL : 680)
     padding: Theme.space2XL
     modal: true
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
@@ -160,6 +166,9 @@ Dialog {
         spacing: Theme.spaceS
         Label {
             visible: !dialog.showResults
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontLarge
+            font.weight: Font.DemiBold
             Layout.fillWidth: true
             text: dialog.summary.phase === 4 && dialog.linkReport ? qsTr(
                                                                         "Cancelled. Created links are kept.") :
@@ -167,36 +176,31 @@ Dialog {
                                                                     ? qsTr("Job cancelled. Completed copies are kept.") :
                                                                       dialog.summary.phase === 5
                                                                       ? qsTr("Operations stopped. The reason is listed below.") :
-                                                                        dialog.summary.failed > 0
-                                                                        ? qsTr("Finished with errors.") :
-                                                                          dialog.linkReport ? qsTr(
-                                                                                                  "Link creation finished.") :
-                                                                                              qsTr("Copy finished.")
-            color: dialog.summary.failed > 0 || dialog.summary.phase === 5 ? Theme.error :
-                                                                             Theme.mOnSurface
-
+                                            dialog.errorCount > 0 ? qsTr("Finished with errors.") :
+                                            dialog.skippedCount > 0 ? qsTr("Finished with skipped items.") :
+                                            dialog.linkReport ? qsTr("Link creation finished.") :
+                                                                qsTr("Copy finished.")
+            color: dialog.errorCount > 0 || dialog.summary.phase === 5 ? Theme.error :
+                                                                        Theme.mOnSurface
             wrapMode: Text.Wrap
         }
         Label {
             objectName: "copyReportSummary"
             Layout.fillWidth: true
-            //: %1 links, %2 errors, %3 warnings, %4 unprocessed items.
-            text: dialog.linkReport ? qsTr(
-                                          "Links created: %1 · Errors: %2 · Warnings: %3 · Not processed: %4").arg(
-                                          Format.number(dialog.summary.copied)).arg(Format.number(
-                                                                                        dialog.summary.failed)).arg(
-                                          Format.number(dialog.summary.warnings)).arg(Format.number(
-                                                                                          Math.max(0,
-                                                                                                   dialog.summary.total
-                                                                                                   - dialog.summary.processed))) :
-                                      //: %Ln counts copies. %1, %2 and %3 count errors, warnings and skipped entries.
-                                      qsTr("Copied: %Ln · Errors: %1 · Warnings: %2 · Not processed: %3",
-                                           "", Number(dialog.summary.copied) || 0).arg(Format.number(
-                                                                                           dialog.summary.failed)).arg(
-                                          Format.number(dialog.summary.warnings)).arg(Format.number(
-                                                                                          Math.max(0,
-                                                                                                   dialog.summary.total
-                                                                                                   - dialog.summary.processed)))
+            text: {
+                const remaining = Format.number(Math.max(0, dialog.summary.total - dialog.summary.processed));
+                const errors = Format.number(dialog.errorCount);
+                const warnings = Format.number(dialog.summary.warnings);
+                //: %1 links, %2 errors, %3 warnings, %4 unprocessed items.
+                const totals = dialog.linkReport ? qsTr(
+                    "Links created: %1 · Errors: %2 · Warnings: %3 · Not processed: %4").arg(
+                    Format.number(dialog.summary.copied)).arg(errors).arg(warnings).arg(remaining) :
+                    //: %Ln copies, %1 errors, %2 warnings, %3 unprocessed items.
+                    qsTr("Copied: %Ln · Errors: %1 · Warnings: %2 · Not processed: %3", "",
+                         Number(dialog.summary.copied) || 0).arg(errors).arg(warnings).arg(remaining);
+                return !dialog.skippedCount ? totals : totals + " · " +
+                    qsTranslate("CopyDialog", "Skipped: %1").arg(Format.number(dialog.skippedCount));
+            }
             color: Theme.mOnSurface
             wrapMode: Text.Wrap
         }
@@ -213,6 +217,7 @@ Dialog {
         }
         ScrollView {
             id: reportScroll
+            Layout.preferredHeight: reportDetails.implicitHeight
             objectName: "copyReportScroll"
             Layout.fillWidth: true
             Layout.fillHeight: true
@@ -221,32 +226,62 @@ Dialog {
             contentWidth: availableWidth
             clip: true
             ColumnLayout {
+                id: reportDetails
                 width: reportScroll.availableWidth
                 spacing: Theme.spaceS
-                ToolbarButton {
-                    onClicked: dialog.copyErrorList()
-                    objectName: "copyReportErrors"
-                    visible: dialog.copyJob.reportErrors.length > 0
-                    text: qsTr("Copy error list")
-                    symbol: "content_copy"
-                    contentColor: Theme.onPrimaryContainer
-                    background: Rectangle {
-                        color: parent.down || parent.hovered ? Theme.secondaryContainer :
-                                                               Theme.primaryContainer
-                        radius: parent.down ? Theme.radiusMedium : height / 2
-                        border.color: parent.activeFocus ? Theme.focusRingColor : "transparent"
-                        border.width: Theme.focusStrokeWidth
-                        Behavior on radius {
-                            enabled: Motion.effectsEnabled
-                            NumberAnimation {
-                                duration: Motion.pressDuration
-                                easing.type: Easing.BezierSpline
-                                easing.bezierCurve: Motion.pressCurve
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: Theme.spaceS
+                    ToolbarButton {
+                        onClicked: dialog.copyErrorList()
+                        objectName: "copyReportErrors"
+                        visible: dialog.copyJob.reportErrors.length > 0
+                        text: dialog.skippedCount ? qsTr("Copy issues") : qsTr("Copy error list")
+                        wrapText: true
+                        symbol: "content_copy"
+                        contentColor: Theme.onPrimaryContainer
+                        background: Rectangle {
+                            color: parent.down || parent.hovered ? Theme.secondaryContainer :
+                                                                   Theme.primaryContainer
+                            radius: parent.down ? Theme.radiusMedium : height / 2
+                            border.color: parent.activeFocus ? Theme.focusRingColor : "transparent"
+                            border.width: Theme.focusStrokeWidth
+                            Behavior on radius {
+                                enabled: Motion.effectsEnabled
+                                NumberAnimation {
+                                    duration: Motion.pressDuration
+                                    easing.type: Easing.BezierSpline
+                                    easing.bezierCurve: Motion.pressCurve
+                                }
                             }
                         }
                     }
+                    ToolbarButton {
+                        id: summaryDetails
+                        objectName: "copyReportExplanation"
+                        checkable: true
+                        text: checked ? qsTr("Hide details") : qsTr("Details")
+                        symbol: checked ? "expand_less" : "expand_more"
+                        wrapText: true
+                    }
+                    Item { Layout.fillWidth: true }
                 }
                 Label {
+                    Layout.fillWidth: true
+                    visible: dialog.summary.error.length > 0
+                    text: dialog.summary.error
+                    textFormat: Text.PlainText
+                    padding: Theme.spaceM
+                    color: Theme.onErrorContainer
+                    Accessible.role: Accessible.AlertMessage
+                    background: Rectangle {
+                        color: Theme.errorContainer
+                        radius: Theme.radiusMedium
+                    }
+                    wrapMode: Text.Wrap
+                }
+                Label {
+                    visible: summaryDetails.checked
                     Layout.fillWidth: true
                     text: qsTr(
                               "The last available report. It stays available after the dialog closes until the next job finishes. A saved report can be loaded from the operation journal after a restart.")
@@ -254,14 +289,7 @@ Dialog {
                     wrapMode: Text.Wrap
                 }
                 Label {
-                    Layout.fillWidth: true
-                    visible: dialog.summary.error.length > 0
-                    text: dialog.summary.error
-                    textFormat: Text.PlainText
-                    color: Theme.error
-                    wrapMode: Text.Wrap
-                }
-                Label {
+                    visible: summaryDetails.checked
                     Layout.fillWidth: true
                     text: qsTr(
                               "The JSON report contains every result, full failure reasons and exact URIs, including names that do not fit the preview list. Saving replaces only the app's previously exported report.")
@@ -496,43 +524,51 @@ Dialog {
                 enabled: !dialog.searchPending && dialog.pageIndex + 1 < dialog.pageData.pages
             }
         }
-        ToolbarButton {
-            onClicked: dialog.copyJob.saveReport()
-            objectName: "saveCopyReport"
-            visible: !dialog.showResults && !dialog.copyJob.savingReport
-            text: qsTr("Save the full report")
-            enabled: dialog.copyJob.hasReport && !dialog.copyJob.savingReport
-            wrapText: true
-            Layout.maximumWidth: dialog.availableWidth
-        }
-        ToolbarButton {
-            onClicked: dialog.copyJob.cancelReportSave()
-            objectName: "cancelCopyReportSave"
-            visible: !dialog.showResults && dialog.copyJob.savingReport
-            text: qsTranslate("PropertiesDialog", "Cancel")
-            symbol: "close"
-            wrapText: true
-            Layout.maximumWidth: dialog.availableWidth
-        }
-        ToolbarButton {
-            onClicked: {
-                if (dialog.undoArmed) {
-                    dialog.undoArmed = false;
-                    dialog.copyJob.undoCopy();
-                } else {
-                    dialog.undoArmed = true;
-                }
+        RowLayout {
+            Layout.fillWidth: true
+            visible: !dialog.showResults
+            spacing: Theme.spaceS
+            ToolbarButton {
+                onClicked: dialog.copyJob.saveReport()
+                objectName: "saveCopyReport"
+                highlighted: enabled && !dialog.copyJob.reportUri.length
+                visible: !dialog.showResults && !dialog.copyJob.savingReport
+                text: qsTr("Save the full report")
+                enabled: dialog.copyJob.hasReport && !dialog.copyJob.savingReport
+                wrapText: true
+                Layout.maximumWidth: dialog.availableWidth
             }
-            objectName: "undoCopyButton"
-            visible: !dialog.showResults && dialog.copyJob.canUndo
-            text: dialog.copyJob.busy ? qsTr("Undoing…") : dialog.linkReport ? (dialog.undoArmed ? qsTr(
-                                                                                                       "Confirm link removal") :
-                                                                                                   qsTr("Remove created links")) :
-                                                                               dialog.undoArmed
-                                                                               ? qsTr("Confirm undo copy") :
-                                                                                 qsTr("Undo copy")
-            symbol: "undo"
-            enabled: dialog.copyJob.canUndo && !dialog.copyJob.busy
+            ToolbarButton {
+                onClicked: dialog.copyJob.cancelReportSave()
+                objectName: "cancelCopyReportSave"
+                visible: !dialog.showResults && dialog.copyJob.savingReport
+                text: qsTranslate("PropertiesDialog", "Cancel")
+                symbol: "close"
+                wrapText: true
+                Layout.maximumWidth: dialog.availableWidth
+            }
+            ToolbarButton {
+                onClicked: {
+                    if (dialog.undoArmed) {
+                        dialog.undoArmed = false;
+                        dialog.copyJob.undoCopy();
+                    } else {
+                        dialog.undoArmed = true;
+                    }
+                }
+                objectName: "undoCopyButton"
+                visible: !dialog.showResults && dialog.copyJob.canUndo
+                text: dialog.copyJob.busy ? qsTr("Undoing…") : dialog.linkReport ? (dialog.undoArmed ? qsTr(
+                                                                                                           "Confirm link removal") :
+                                                                                                       qsTr("Remove created links")) :
+                                                                                   dialog.undoArmed
+                                                                                   ? qsTr("Confirm undo copy") :
+                                                                                     qsTr("Undo copy")
+                wrapText: true
+                symbol: "undo"
+                enabled: dialog.copyJob.canUndo && !dialog.copyJob.busy
+            }
+            Item { Layout.fillWidth: true }
         }
         ScrollView {
             id: statusScroll
@@ -566,7 +602,7 @@ Dialog {
             TextArea {
                 objectName: "copyReportLocation"
                 width: locationScroll.availableWidth
-                text: dialog.copyJob.reportUri
+                text: Format.displayPath(dialog.copyJob.reportUri)
                 readOnly: true
                 padding: Theme.spaceXS
                 selectByMouse: true
@@ -592,6 +628,7 @@ Dialog {
         RowLayout {
             anchors.right: parent.right
             anchors.rightMargin: Theme.space2XL
+            width: Math.min(implicitWidth, parent.width - Theme.space2XL * 2)
             anchors.verticalCenter: parent.verticalCenter
             spacing: Theme.spaceS
             ToolbarButton {
@@ -617,6 +654,7 @@ Dialog {
                                                                                dialog.copyJob.reportUri.lastIndexOf(
                                                                                    "/")))
                 objectName: "showCopyReportDirectory"
+                highlighted: true
                 visible: !dialog.showResults && dialog.copyJob.reportUri.length > 0
                 text: qsTr("Show report in folder")
                 wrapText: true

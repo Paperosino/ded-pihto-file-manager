@@ -7,6 +7,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QQmlContext>
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QTest>
@@ -43,28 +44,31 @@ static void probe(QQuickWindow *w, QQuickItem *) {
     QTest::keyClick(w, Qt::Key_Space);
   };
   QTest::keyClick(w, Qt::Key_A, Qt::ControlModifier);
-  auto *command = item("copyToButton");
-  check(command && QTest::qWaitFor([&] { return command->isEnabled(); }),
-        "copy command available");
-  if (command->isVisible()) {
-    press("copyToButton");
-  } else {
-    press("toolbarMore");
-    auto *menu = w->findChild<QObject *>("toolbarMoreMenu");
-    check(menu && QTest::qWaitFor(
-                      [&] { return menu->property("opened").toBool(); }),
-          "overflow opened");
-    auto selected = [&] {
-      auto *list = menu->property("contentItem").value<QQuickItem *>();
-      auto *row =
-          list ? list->property("currentItem").value<QQuickItem *>() : nullptr;
-      return row && row->property("text") == command->property("text");
-    };
-    for (int i = 0; i <= menu->property("count").toInt() && !selected(); ++i)
-      QTest::keyClick(w, Qt::Key_Down);
-    check(selected(), "copy command reachable in overflow");
-    QTest::keyClick(w, Qt::Key_Return);
-  }
+  auto toolbar = [&](const char *id) {
+    auto *command = item(id);
+    check(command && QTest::qWaitFor([&] { return command->isEnabled(); }),
+          "toolbar command available");
+    if (command->isVisible()) {
+      press(id);
+    } else {
+      press("toolbarMore");
+      auto *menu = w->findChild<QObject *>("toolbarMoreMenu");
+      check(menu && QTest::qWaitFor(
+                        [&] { return menu->property("opened").toBool(); }),
+            "overflow opened");
+      auto selected = [&] {
+        auto *list = menu->property("contentItem").value<QQuickItem *>();
+        auto *row =
+            list ? list->property("currentItem").value<QQuickItem *>() : nullptr;
+        return row && row->property("text") == command->property("text");
+      };
+      for (int i = 0; i <= menu->property("count").toInt() && !selected(); ++i)
+        QTest::keyClick(w, Qt::Key_Down);
+      check(selected(), "toolbar command reachable in overflow");
+      QTest::keyClick(w, Qt::Key_Return);
+    }
+  };
+  toolbar("copyToButton");
   check(QTest::qWaitFor([&] { return dialog->property("opened").toBool(); }),
         "opened");
   auto enter = [&](QString text) {
@@ -99,7 +103,7 @@ static void probe(QQuickWindow *w, QQuickItem *) {
           }),
           "destination");
     press("copyStart");
-    check(busy(), "copy started");
+    check(QTest::qWaitFor(busy), "copy started");
     press("copyMinimize");
     check(QTest::qWaitFor(
               [&] { return !visible() && restore->isVisible() && busy(); }),
@@ -141,7 +145,7 @@ static void probe(QQuickWindow *w, QQuickItem *) {
       QTest::keyClick(w, Qt::Key_Escape);
       check(QTest::qWaitFor([&] { return !visible() && !restore->isVisible(); }),
             "dismiss finished card");
-      press("recoveryButton");
+      toolbar("recoveryButton");
       press("lastCopyReportButton");
       qInfo() << "opened from operation journal";
     } else {
@@ -152,6 +156,77 @@ static void probe(QQuickWindow *w, QQuickItem *) {
             return report && report->property("opened").toBool();
           }),
           "report opened");
+    auto *context = qmlContext(field);
+    auto *format = context ? context->contextProperty("Format").value<QObject *>() : nullptr;
+    auto displayed = [&](const QString &input, const char *method = "displayPath") {
+      QString output;
+      check(format && QMetaObject::invokeMethod(format, method, Q_RETURN_ARG(QString, output),
+                                                Q_ARG(QString, input)), "format method");
+      return output.remove(QChar(0x2066)).remove(QChar(0x2068)).remove(QChar(0x2069));
+    };
+    check(displayed("file:///tmp/%D0%AF%20%23%2520") == "/tmp/Я #%20" &&
+          displayed("file:///") == "/" && displayed("/tmp/%20") == "/tmp/%20" &&
+          displayed("file:///a", "displayLiteralPath") == "file:///a", "local presentation");
+    for (QString value : {"file:///tmp/%FF", "file:///tmp/%00", "file:///a%2Fb",
+                          "file:///tmp/%0A", "file://host/a", "file:///a/%2e%2E/b",
+                          "file:///tmp/%E2%80%AE", "sftp://host/a%20b"})
+      check(displayed(value) == value, "ambiguous location");
+    if (journal)
+      w->resize(640, 480);
+    auto fits = [&](const char *id) {
+      auto *button = item(id);
+      if (!button || !button->isVisible() || button->height() < 44)
+        return false;
+      auto bounds = button->mapRectToScene(button->boundingRect());
+      for (auto *parent = button->parentItem(); parent; parent = parent->parentItem())
+        if (parent->clip() && !parent->mapRectToScene(parent->boundingRect()).contains(bounds))
+          return false;
+      return QRectF(QPointF(), w->size()).contains(bounds);
+    };
+    check(QTest::qWaitFor([&] { return fits("copyReportErrors") &&
+                                     fits("copyReportExplanation"); }), "summary buttons clipped");
+    press("copyReportErrors");
+    check(QTest::qWaitFor([&] {
+            auto errors = QGuiApplication::clipboard()->text();
+            return errors == job->property("reportErrors").toString() &&
+                   errors.contains("/denied.txt") && !errors.contains("/1.txt");
+          }), "copy only errors");
+    auto *scroll = item("copyReportScroll");
+    const auto initial = scroll->property("contentHeight").toReal();
+    press("copyReportExplanation");
+    check(QTest::qWaitFor([&] { return scroll->property("contentHeight").toReal() > initial; }),
+          "explanation opens");
+    press("copyReportExplanation");
+    check(QTest::qWaitFor([&] { return scroll->property("contentHeight").toReal() == initial; }),
+          "explanation folds");
+    press("saveCopyReport");
+    check(QTest::qWaitFor([&] {
+            auto *location = item("copyReportLocation");
+            auto *show = item("showCopyReportDirectory");
+            const auto uri = job->property("reportUri").toString();
+            const auto path = QUrl(uri).toLocalFile();
+            return uri.startsWith("file:///") && QFileInfo(path).isFile() &&
+                   location && location->isVisible() &&
+                   location->property("text").toString().remove(QChar(0x2066))
+                       .remove(QChar(0x2068)).remove(QChar(0x2069)) == path &&
+                   show && show->isVisible() && show->property("highlighted").toBool();
+          }), "saved report path and primary action");
+    check(QTest::qWaitFor([&] {
+            auto rect = [&](const char *id) {
+              auto *i = item(id);
+              return i->mapRectToScene(i->boundingRect());
+            };
+            auto save = rect("saveCopyReport");
+            auto show = rect("showCopyReportDirectory");
+            auto path = rect("copyReportLocation");
+            auto window = QRectF(QPointF(), w->size());
+            return (!journal || w->size() == QSize(640, 480)) &&
+                   fits("copyReportErrors") && fits("copyReportExplanation") &&
+                   window.contains(show) && window.contains(save) &&
+                   window.contains(path) && !path.intersects(show) &&
+                   !save.intersects(path);
+          }), "report actions fit");
+    check(w->grabWindow().save("/work/saved.png"), "capture saved report");
     press("viewCopyReportResults");
     press("copyReportProblems");
     auto *results = item("copyReportResults");

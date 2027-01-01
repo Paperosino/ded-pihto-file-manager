@@ -227,6 +227,7 @@ fn validate_until(report: &Value, cancelled: &dyn Fn() -> bool) -> io::Result<St
     }
     let mut processed = HashSet::new();
     let (mut copied, mut failed, mut warnings) = (0_u64, 0_u64, 0_u64);
+    let mut skipped = 0_u64;
     let mut step_count = 0_usize;
     for row in rows {
         checkpoint(cancelled)?;
@@ -246,6 +247,10 @@ fn validate_until(report: &Value, cancelled: &dyn Fn() -> bool) -> io::Result<St
                 warnings += 1;
             },
             Some("error") => failed += 1,
+            Some("skipped") => {
+                failed += 1;
+                skipped += 1;
+            },
             Some("cancelled") => {},
             _ => return Err(invalid(&crate::model::message("report_outcome", &[]).to_string())),
         }
@@ -329,6 +334,14 @@ fn validate_until(report: &Value, cancelled: &dyn Fn() -> bool) -> io::Result<St
             return Err(invalid(&crate::model::message("report_counters", &[]).to_string()));
         }
     }
+    // Older v1 reports predate the split. New skipped rows require both counters.
+    for (key, expected) in [("skipped", skipped), ("errors", failed - skipped)] {
+        if (skipped > 0 || summary.get(key).is_some())
+            && summary.get(key).and_then(Value::as_u64) != Some(expected)
+        {
+            return Err(invalid(&crate::model::message("report_counters", &[]).to_string()));
+        }
+    }
     if !matches!(summary.get("phase").and_then(|v| v.as_u64()), Some(3..=5))
         || !summary.get("error").is_some_and(|v| v.is_string())
     {
@@ -345,7 +358,7 @@ fn validate_until(report: &Value, cancelled: &dyn Fn() -> bool) -> io::Result<St
         visible_error = crate::model::message("report_truncated", &[&visible_error]).to_string();
     }
     Ok(serde_json::json!({"phase":summary["phase"],"total":requested.len(),"processed":rows.len(),
-        "copied":copied,"failed":failed,"warnings":warnings,"error":visible_error,"errorTruncated":truncated})
+        "copied":copied,"failed":failed,"skipped":skipped,"errors":failed-skipped,"warnings":warnings,"error":visible_error,"errorTruncated":truncated})
     .to_string())
 }
 #[cfg(test)]
@@ -361,6 +374,26 @@ mod tests {
                 {"uri":"file:///source/cancelled","name":"cancelled","detail":"cancelled","status":"cancelled"}],
             "summary":{"phase":4,"total":3,"processed":2,"copied":1,"failed":0,"warnings":1,"unprocessed":1,"error":"cancelled"}})
     }
+    #[test]
+    fn report_distinguishes_skips_from_errors() -> io::Result<()> {
+        let mut report = valid_report();
+        report["results"][1]["status"] = json!("skipped");
+        report["summary"]["failed"] = json!(1);
+        report["summary"]["errors"] = json!(0);
+        report["summary"]["skipped"] = json!(1);
+        let summary: Value = serde_json::from_str(&validate(&report)?)?;
+        assert_eq!(summary["skipped"], 1, "preserve explicit skips");
+        assert_eq!(summary["errors"], 0, "a skip is not a transfer error");
+        for key in ["failed", "errors", "skipped"] {
+            let mut damaged = report.clone();
+            damaged["summary"][key] = json!(2);
+            assert!(validate(&damaged).is_err(), "reject inconsistent {key}");
+            damaged["summary"][key] = Value::Null;
+            assert!(validate(&damaged).is_err(), "reject missing {key}");
+        }
+        Ok(())
+    }
+
     #[test]
     fn report_reader_retry_after_cancellation_cannot_advance_file() -> io::Result<()> {
         use std::{cell::Cell, io::Seek};

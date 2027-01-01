@@ -508,7 +508,7 @@ Rectangle {
                             + parent.gap
 
             anchors.verticalCenter: parent.verticalCenter
-            text: row.kindId === "symlink" ? Format.displayPath(detailsLoader.item?.linkTarget
+            text: row.kindId === "symlink" ? Format.displayLiteralPath(detailsLoader.item?.linkTarget
                                                                 || "…") : "—"
             textFormat: Text.PlainText
             color: Theme.mOnSurfaceVariant

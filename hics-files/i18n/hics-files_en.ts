@@ -766,7 +766,7 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
         </message>
         <message numerus="yes">
             <source>Copied: %Ln · Errors: %1 · Warnings: %2 · Not processed: %3</source>
-            <extracomment>%Ln counts copies. %1, %2 and %3 count errors, warnings and skipped entries.</extracomment>
+            <extracomment>%Ln copies, %1 errors, %2 warnings, %3 unprocessed items.</extracomment>
             <translation>
                 <numerusform>Copied: %Ln · Errors: %1 · Warnings: %2 · Not processed: %3</numerusform>
                 <numerusform>Copied: %Ln · Errors: %1 · Warnings: %2 · Not processed: %3</numerusform>
@@ -880,6 +880,18 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
         <message>
             <source>Close</source>
             <translation>Close</translation>
+        </message>
+        <message>
+            <source>Copy issues</source>
+            <translation>Copy issues</translation>
+        </message>
+        <message>
+            <source>Finished with skipped items.</source>
+            <translation>Finished with skipped items.</translation>
+        </message>
+        <message>
+            <source>Skipped</source>
+            <translation>Skipped</translation>
         </message>
     </context>
     <context>
