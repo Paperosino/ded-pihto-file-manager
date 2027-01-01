@@ -9349,6 +9349,8 @@ ApplicationWindow {
                 "fullscreen", window.fullscreenKeys, "", () => window.toggleFullScreen()), action(
                 "crashReports", qsTr("Show crash reports"), "info", [], "", () => Qt.callLater(() => crashReportsLoader.ensure(
                                                                                                          ).open())),
+            action("transfer", qsTr("Transfer settings…"), "import_export", [], preferencesReason,
+                   () => Qt.callLater(settingsTransfer.open)),
             action("indexSettings", qsTranslate("SearchDialog", "Index settings"), "search", [], "",
                    () => searchDialog.showIndexSettings(activeFileView)),
             action("windowProfiles", qsTr("Window profiles"), "tune", [], preferencesReason,
@@ -10299,12 +10301,8 @@ ApplicationWindow {
             });
         }
         contextCustom: contextEditor.kinds.some(key => !!contextEditor.profile?.[key]?.length)
-        onLaunch: code => {
-            if (code === "transfer")
-                settingsTransfer.open();
-            else
-                registry.dispatch(code);
-        }
+        commands: registry.actions
+        onLaunch: code => registry.dispatch(code)
     }
     SettingsTransfer {
         id: settingsTransfer

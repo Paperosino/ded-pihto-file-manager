@@ -11054,6 +11054,10 @@ Existing   %2</source>
             <translation>Не удалось сохранить настройку панели.</translation>
         </message>
         <message>
+            <source>Reset selected layout</source>
+            <translation>Сбросить выбранную раскладку</translation>
+        </message>
+        <message>
             <source>Reset both layouts</source>
             <translation>Сбросить оба варианта</translation>
         </message>
@@ -11481,6 +11485,18 @@ Existing   %2</source>
             <translation>Дополнительно</translation>
         </message>
         <message>
+            <source>tabs panes sessions</source>
+            <translation>вкладки панели сеансы</translation>
+        </message>
+        <message>
+            <source>back forward visits</source>
+            <translation>назад вперёд посещения</translation>
+        </message>
+        <message>
+            <source>delete undo restore</source>
+            <translation>удаление отмена восстановление</translation>
+        </message>
+        <message>
             <source>folders exclusions search data</source>
             <translation>папки исключения данные поиска</translation>
         </message>
@@ -11521,8 +11537,8 @@ Existing   %2</source>
             <translation>Профили окна</translation>
         </message>
         <message>
-            <source>standard extended professional custom</source>
-            <translation>обычный расширенный профессиональный пользовательский</translation>
+            <source>standard extended professional custom conflicts split terminal</source>
+            <translation>обычный расширенный профессиональный пользовательский конфликты разделение терминал</translation>
         </message>
         <message>
             <source>Transfer settings</source>

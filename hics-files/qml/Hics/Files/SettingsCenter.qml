@@ -7,6 +7,7 @@ import Hics.Native
 
 Dialog {
     id: center
+    required property var commands
     required property var host
     required property bool canEditArt
     required property bool toolbarCustom
@@ -63,13 +64,19 @@ Dialog {
         }
     }
     readonly property var rows: [
+        link(3, "findWindowTab", qsTranslate("HicsFileManager", "Find tabs and windows"),
+             qsTr("tabs panes sessions"), () => false),
+        link(3, "historyList", qsTranslate("HicsFileManager", "Navigation history"),
+             qsTr("back forward visits"), () => false),
+        link(7, "openTrash", qsTranslate("HicsFileManager", "Trash"),
+             qsTr("delete undo restore"), () => false),
         link(9, "indexSettings", qsTranslate("SearchDialog", "Index settings"),
              qsTr("folders exclusions search data"), () => false),
         link(8, "editToolbar", qsTr("Customize toolbar"), qsTr("buttons address bar layout"), () => toolbarCustom),
         link(8, "editContextMenus", qsTr("Customize context menus"), qsTr("right click menu"), () => contextCustom),
         link(10, "keyboardEdit", qsTr("Edit shortcuts"), qsTr("keyboard bindings keys"), () => prefs.bindingsJson !== "{}"),
         link(11, "customActions", qsTr("Custom actions"), qsTr("commands scripts"), () => !!folder && (JSON.parse(folder.actionPresets() || "null") || []).length > 0),
-        link(1, "windowProfiles", qsTr("Window profiles"), qsTr("standard extended professional custom"), () => !!host.windowProfileManaged),
+        link(1, "windowProfiles", qsTr("Window profiles"), qsTr("standard extended professional custom conflicts split terminal"), () => !!host.windowProfileManaged),
         link(11, "transfer", qsTr("Transfer settings"), qsTr("export import rollback backup"), () => false),
         setting(1, "singleClickOpen", qsTr("Open with a single click"), qsTr("one click double click mouse"), false),
         setting(1, "selectionBoxes", qsTr("Selection checkboxes"), qsTr("tick marks selection"), false),
@@ -121,7 +128,8 @@ Dialog {
         if (only.checked && !changed(row))
             return false;
         if (!search.text.trim())
-            return sections.currentIndex <= 0 || row.group === sections.currentIndex;
+            return sections.currentIndex <= 0 || row.group === sections.currentIndex ||
+                   (row.key === "windowProfiles" && [3, 7].includes(sections.currentIndex));
         const haystack = (row.title + " " + row.words + " " + row.key + " " + groups[row.group]).toLowerCase();
         return search.text.trim().toLowerCase().split(/\s+/).every(word => haystack.includes(word));
     })
@@ -273,6 +281,7 @@ Dialog {
             }
             delegate: Rectangle {
                 id: card
+                readonly property string reason: row.modified ? center.commands.find(a => a.code === row.key)?.reason ?? "" : ""
                 required property var modelData
                 required property int index
                 readonly property var row: modelData
@@ -305,7 +314,7 @@ Dialog {
                         }
                         Label {
                             Layout.fillWidth: true
-                            text: center.groups[card.row.group] + " · " +
+                            text: card.reason || center.groups[card.row.group] + " · " +
                                 (card.row.group === 5 ? qsTr("This folder") : qsTr("All windows"))
                             color: Theme.onSurfaceVariant
                             wrapMode: Text.Wrap
@@ -318,7 +327,7 @@ Dialog {
                         objectName: "setting_" + card.row.key
                         Layout.maximumWidth: line.width * 0.39
                         wrapText: true
-                        enabled: center.prefs.ready && !center.prefs.busy &&
+                        enabled: !card.reason && center.prefs.ready && !center.prefs.busy &&
                             (card.row.key !== "themeMode" || !center.prefs.qtAppearance) &&
                             (card.row.key !== "showHidden" || (!center.folder.sorting && !center.folder.refreshing)) &&
                             (card.row.key !== "purpose" || (center.view.mode === "list" && !center.folder.busy &&

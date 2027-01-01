@@ -232,6 +232,20 @@ if (qgetenv("FOOTER_MODE").startsWith("toolbar-")) {
   if (qgetenv("FOOTER_MODE") == "toolbar-edit") {
     open();
     require(w->grabWindow().save("/work/editor.png"), "editor frame");
+    auto *preview = item("toolbarLivePreview");
+    const int count = preview->property("count").toInt();
+    require(count > 0 && preview->isVisible(), "live toolbar preview");
+    click(item("toolbarClear"));
+    require(preview->property("count").toInt() == 0 && strip->isVisible(), "isolated empty draft");
+    click(item("toolbarFull"));
+    require(preview->property("count").toInt() == count, "independent full preview");
+    click(item("toolbarClear"));
+    click(item("toolbarResetSelected"));
+    require(preview->property("count").toInt() == count, "reset full layout");
+    click(item("toolbarCompact"));
+    require(preview->property("count").toInt() == 0, "compact draft preserved");
+    click(item("toolbarResetSelected"));
+    require(preview->property("count").toInt() == count, "reset compact layout");
     drag("viewButton", "selectionButton");
     click(item("toolbarSpace"));
     drag("|1", "selectionButton");

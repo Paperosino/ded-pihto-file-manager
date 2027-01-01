@@ -242,6 +242,10 @@ if [[ $3 == transfer ]]; then modes+=(transfer-restart); fi
 if [[ $3 == sortkeys ]]; then modes+=(sortkeys-restart); fi
 if [[ $3 == caption ]]; then modes+=(caption-restart); fi
 mounts=()
+if [[ $3 == window-profiles-live ]]; then
+    mounts+=(--ro-bind "${HICS_FM_QMLTERM_ROOT:?}/QMLTermWidget" /imports/QMLTermWidget)
+    options+=(QML_IMPORT_PATH=/imports SHELL=/usr/bin/bash)
+fi
 if [[ $3 == timeline ]]; then
     mounts+=(--ro-bind "$(dirname "$app")/hics-fm-media" /hics-fm-media)
 fi

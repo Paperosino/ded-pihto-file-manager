@@ -76,6 +76,12 @@ if (qgetenv("FOOTER_MODE").startsWith("context-")) {
       if (n == 0)
         click(find("contextToggle-paste"));
       if (n == 1) {
+        auto draft = [&] { return engine->newQObject(editor).property("draft").toVariant(); };
+        const auto before = draft();
+        click(find("contextToggle-copy"));
+        require(draft() != before, "change second context");
+        click(item("contextReset"));
+        require(draft() == before, "reset this context without losing first edit");
         click(find("contextToggle-copy"));
         // File actions -> Selection -> More -> Top level
         for (int step=0; step<3; ++step) click(find("contextGroup-openWith"));

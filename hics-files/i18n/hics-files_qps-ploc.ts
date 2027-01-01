@@ -11054,6 +11054,10 @@ Existing   %2</source>
             <translation>Ĥíĉš Fíĺéš: Ĉáńńóţ šáṽé ţĥíš ĺáýóúţ.········</translation>
         </message>
         <message>
+            <source>Reset selected layout</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéšéţ šéĺéĉţéđ ĺáýóúţ·······</translation>
+        </message>
+        <message>
             <source>Reset both layouts</source>
             <translation>Ĥíĉš Fíĺéš: Ŕéšéţ ƀóţĥ ĺáýóúţš······</translation>
         </message>
@@ -11481,6 +11485,18 @@ Existing   %2</source>
             <translation>Ĥíĉš Fíĺéš: Áđṽáńĉéđ··</translation>
         </message>
         <message>
+            <source>tabs panes sessions</source>
+            <translation>Ĥíĉš Fíĺéš: ţáƀš ṕáńéš šéššíóńš······</translation>
+        </message>
+        <message>
+            <source>back forward visits</source>
+            <translation>Ĥíĉš Fíĺéš: ƀáĉķ ƒóŕŵáŕđ ṽíšíţš······</translation>
+        </message>
+        <message>
+            <source>delete undo restore</source>
+            <translation>Ĥíĉš Fíĺéš: đéĺéţé úńđó ŕéšţóŕé······</translation>
+        </message>
+        <message>
             <source>folders exclusions search data</source>
             <translation>Ĥíĉš Fíĺéš: ƒóĺđéŕš éẋĉĺúšíóńš šéáŕĉĥ đáţá··········</translation>
         </message>
@@ -11521,8 +11537,8 @@ Existing   %2</source>
             <translation>Ĥíĉš Fíĺéš: Ŵíńđóŵ ṕŕóƒíĺéš·····</translation>
         </message>
         <message>
-            <source>standard extended professional custom</source>
-            <translation>Ĥíĉš Fíĺéš: šţáńđáŕđ éẋţéńđéđ ṕŕóƒéššíóńáĺ ĉúšţóm············</translation>
+            <source>standard extended professional custom conflicts split terminal</source>
+            <translation>Ĥíĉš Fíĺéš: šţáńđáŕđ éẋţéńđéđ ṕŕóƒéššíóńáĺ ĉúšţóm ĉóńƒĺíĉţš šṕĺíţ ţéŕmíńáĺ·····················</translation>
         </message>
         <message>
             <source>Transfer settings</source>

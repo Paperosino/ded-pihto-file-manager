@@ -44,6 +44,19 @@ if (qgetenv("FOOTER_MODE").startsWith("window-profiles")) {
   };
   wait(ready, "load existing state");
   trace("initial");
+#include "window-profile-live.inc"
+  const bool inlineEdit = qgetenv("FOOTER_MODE") == "window-profiles-edit";
+  QPointer<QQuickItem> input;
+  if (inlineEdit) {
+    wait([&] { return v->property("count").toInt() == 80; }, "files for editor");
+    QTest::keyClick(w, Qt::Key_Down);
+    QTest::keyClick(w, Qt::Key_F2);
+    wait([&] { return w->activeFocusItem() && w->activeFocusItem()->objectName() == "newFolderName"; },
+         "rename field");
+    input = w->activeFocusItem();
+    for (char c : QByteArray("pending")) QTest::keyClick(w, c);
+    check(input->property("text").toString() == "pending", "typed draft");
+  }
   QVariant selection;
   if (qgetenv("FOOTER_MODE") == "window-profiles-job") {
     wait([&] { return v->property("count").toInt() == 80; }, "source folder");
@@ -58,6 +71,23 @@ if (qgetenv("FOOTER_MODE").startsWith("window-profiles")) {
                                   Q_ARG(QVariant, QString("windowProfiles"))) && result.toBool(),
         "palette route");
   wait([&] { return ready() && panel->property("opened").toBool(); }, "profile dialog");
+  if (inlineEdit) {
+    press("windowPreset2");
+    auto *apply = panel->findChild<QQuickItem *>("applyWindowProfile");
+    check(apply && !apply->isEnabled() && js.property("editing").toBool() &&
+          input && input->property("text").toString() == "pending" &&
+          !state().property("managed").toBool(), "defer layout during rename");
+    QTest::keyClick(w, Qt::Key_Escape);
+    wait([&] { return !panel->property("visible").toBool(); }, "close profile dialog");
+    check(input && input->isVisible() && input->property("text").toString() == "pending",
+          "draft preserved on return");
+    input->forceActiveFocus();
+    QTest::keyClick(w, Qt::Key_Return);
+    wait([&] { return QFile::exists("/work/home/pending"); }, "complete rename");
+    fprintf(stderr, "PASS footer profile switch guarded during rename\n");
+    qApp->quit();
+    return;
+  }
 #include "window-profile-job.inc"
   if (qgetenv("FOOTER_MODE").contains("-import")) {
     check(!state().property("named").hasProperty("Work"), "local library stays private");

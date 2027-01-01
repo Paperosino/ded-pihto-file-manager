@@ -11007,6 +11007,10 @@ Existing   %2</translation>
             <translation>Cannot save this layout.</translation>
         </message>
         <message>
+            <source>Reset selected layout</source>
+            <translation>Reset selected layout</translation>
+        </message>
+        <message>
             <source>Reset both layouts</source>
             <translation>Reset both layouts</translation>
         </message>
@@ -11434,6 +11438,18 @@ Existing   %2</translation>
             <translation>Advanced</translation>
         </message>
         <message>
+            <source>tabs panes sessions</source>
+            <translation>tabs panes sessions</translation>
+        </message>
+        <message>
+            <source>back forward visits</source>
+            <translation>back forward visits</translation>
+        </message>
+        <message>
+            <source>delete undo restore</source>
+            <translation>delete undo restore</translation>
+        </message>
+        <message>
             <source>folders exclusions search data</source>
             <translation>folders exclusions search data</translation>
         </message>
@@ -11474,8 +11490,8 @@ Existing   %2</translation>
             <translation>Window profiles</translation>
         </message>
         <message>
-            <source>standard extended professional custom</source>
-            <translation>standard extended professional custom</translation>
+            <source>standard extended professional custom conflicts split terminal</source>
+            <translation>standard extended professional custom conflicts split terminal</translation>
         </message>
         <message>
             <source>Transfer settings</source>

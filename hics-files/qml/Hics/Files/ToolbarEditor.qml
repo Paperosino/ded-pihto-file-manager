@@ -60,13 +60,14 @@ Dialog {
     readonly property var extras: layout.order.concat(navigation.order).filter(key => key.startsWith("@"))
     readonly property var available: catalog ? registryModel.actions.filter(a => a.code && /^[A-Za-z0-9._-]{1,96}$/.test(a.code)
                                                 && !editing.order.includes("@" + a.code) && !(draftLayout.navigation || defaultNavigation).order.includes("@" + a.code)) : []
-    readonly property var shown: {
+    readonly property var shown: visibleKeys(layout)
+    function visibleKeys(area: var): var {
         const keys = []
         let suppressed = false
-        for (const key of layout.order) {
+        for (const key of area.order) {
             if (key.startsWith("#"))
-                suppressed = layout.hidden.includes(key)
-            else if (!suppressed && !layout.hidden.includes(key))
+                suppressed = area.hidden.includes(key)
+            else if (!suppressed && !area.hidden.includes(key))
                 keys.push(key)
         }
         return keys
@@ -94,6 +95,14 @@ Dialog {
         }
         next[next.compact ? "small" : "full"] = Object.assign({}, draftLayout, {order, hidden, labels})
         draft = next
+    }
+    function resetSelected(): void {
+        const next = Object.assign({}, draft)
+        const key = next.compact ? "small" : "full"
+        next[key] = initial()[key]
+        draft = next
+        catalog = false
+        list.positionViewAtBeginning()
     }
     function selectCompact(compact: bool): void {
         catalog = false
@@ -399,6 +408,34 @@ Dialog {
             }
         }
         ListView {
+            id: sample
+            objectName: "toolbarLivePreview"
+            Layout.fillWidth: true
+            Layout.preferredHeight: Theme.touchTargetSize
+            visible: !editor.managing && editor.visible
+            orientation: ListView.Horizontal
+            clip: true
+            spacing: Theme.spaceS
+            model: visible ? editor.visibleKeys(editor.editing) : []
+            Accessible.name: qsTranslate("ContextEditor", "Preview")
+            ScrollBar.horizontal: ScrollBar {}
+            delegate: Label {
+                required property string modelData
+                text: modelData.startsWith(":") ? "│" : modelData.startsWith("|") ? "↔" : editor.titleFor(modelData)
+                height: sample.height
+                verticalAlignment: Text.AlignVCenter
+                leftPadding: Theme.spaceS
+                rightPadding: Theme.spaceS
+                color: Theme.onSurface
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontBodyMedium
+                background: Rectangle {
+                    color: Theme.surfaceContainerHighest
+                    radius: Theme.radiusMedium
+                }
+            }
+        }
+        ListView {
             id: list
             visible: !editor.managing
             objectName: "toolbarRows"
@@ -507,6 +544,14 @@ Dialog {
         }
         RowLayout {
             ToolbarButton {
+                onClicked: editor.resetSelected()
+                visible: !editor.managing
+                objectName: "toolbarResetSelected"
+                text: qsTr("Reset selected layout")
+                symbol: "undo"
+                compact: editor.width < Theme.scaled(720)
+            }
+            ToolbarButton {
                 onClicked: {
                     editor.catalog = false
                     editor.draft = Object.assign(editor.initial(), {presets:editor.presets})
@@ -515,7 +560,7 @@ Dialog {
                 objectName: "toolbarReset"
                 text: qsTr("Reset both layouts")
                 symbol: "restart_alt"
-                compact: editor.width < Theme.scaled(530)
+                compact: editor.width < Theme.scaled(720)
             }
             Item { Layout.fillWidth: true }
             ToolbarButton {
