@@ -140,10 +140,8 @@ static void drive() {
                 return;
             }
             if (step == 18) {
-                auto path = w->findChild<QQuickItem*>("copyDestinationPath");
-                if (!path || !path->isVisible() || !path->isEnabled()) return;
                 step = -1;
-                if (!chooseFolder(w, path, target)) { QCoreApplication::exit(31); return; }
+                if (!chooseFolder(w, nullptr, target, "copyTo")) { QCoreApplication::exit(31); return; }
                 step = 19;
                 return;
             }

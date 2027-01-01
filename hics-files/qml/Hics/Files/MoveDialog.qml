@@ -13,6 +13,7 @@ FilePicker {
     category: "move"
     mode: FilePicker.SelectFolder
     accessibleName: qsTr("Move to…")
-    confirmText: qsTr("Move here")
-    confirmationAllowed: writeAllowed && sourcesJson.length > 0 && sourcesJson !== "[]"
+    readonly property bool sameDirectory: !!currentUri && currentUri === startDirectory
+    confirmText: sameDirectory ? qsTr("Choose another folder") : qsTr("Move here")
+    confirmationAllowed: !sameDirectory && writeAllowed && sourcesJson.length > 0 && sourcesJson !== "[]"
 }

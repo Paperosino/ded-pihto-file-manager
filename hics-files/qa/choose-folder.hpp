@@ -3,6 +3,7 @@
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QTest>
+#include <QSignalSpy>
 #include <QUrl>
 
 // Use the same modal chooser as the product. Never inject a path into the owner.
@@ -16,13 +17,20 @@ static bool chooseFolder(QQuickWindow *window, QQuickItem *anchor,
   auto item = [&](QString suffix) {
     return window->findChild<QQuickItem *>(prefix + suffix);
   };
-  if (!anchor || !QTest::qWaitFor([&] {
+  const bool initial = prefix == "copyTo";
+  if (!initial && (!anchor || !QTest::qWaitFor([&] {
         return anchor->isVisible() && anchor->isEnabled();
+      }))) return reject(__LINE__);
+  const auto old = initial ? QVariant() : anchor->property("text");
+  if (!initial) {
+    anchor->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_Space);
+  }
+  QObject *picker = nullptr;
+  if (!QTest::qWaitFor([&] {
+        picker = window->findChild<QObject *>(prefix + "Picker");
+        return picker != nullptr;
       })) return reject(__LINE__);
-  const auto old = anchor->property("text");
-  anchor->forceActiveFocus();
-  QTest::keyClick(window, Qt::Key_Space);
-  auto *picker = window->findChild<QObject *>(prefix + "Picker");
   if (!picker || !QTest::qWaitFor([&] {
         return picker->property("opened").toBool() && item("DestinationInput") &&
                item("DestinationInput")->isEnabled();
@@ -39,13 +47,21 @@ static bool chooseFolder(QQuickWindow *window, QQuickItem *anchor,
   if (!button || !QTest::qWaitFor([&] {
         return button->isEnabled() &&
                QUrl(picker->property("currentUri").toString()).toLocalFile() == path;
-      }) || anchor->property("text") != old) return reject(__LINE__);
+      }) || (!initial && anchor->property("text") != old)) return reject(__LINE__);
   if (cancel) {
     QTest::keyClick(window, Qt::Key_Escape);
   } else {
+    QSignalSpy rendered(window, &QQuickWindow::frameSwapped);
+    window->update();
+    if (!QTest::qWaitFor([&] {
+          return !rendered.isEmpty() && picker->property("settled").toBool() &&
+                 button->isVisible() && button->isEnabled() &&
+                 QUrl(picker->property("currentUri").toString()).toLocalFile() == path;
+        })) return reject(__LINE__);
     button->forceActiveFocus();
+    if (!button->hasActiveFocus()) return reject(__LINE__);
     QTest::keyClick(window, Qt::Key_Space);
   }
   return QTest::qWaitFor([&]{return !picker->property("visible").toBool();})
-         && (!cancel || anchor->property("text") == old);
+         && (!cancel || initial || anchor->property("text") == old);
 }

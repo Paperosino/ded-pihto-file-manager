@@ -12,6 +12,45 @@ Dialog {
     property var marked: ({})
     property var choices: ({})
     property bool review: false
+    property int currentSource: -1
+    property bool simple: false
+    property string filterKind: ""
+    required property var pair
+    required property int sourceCount
+    signal inspect(int index)
+    readonly property var filtered: {
+        if (!rows || review)
+            return rows || [];
+        const needle = search.text.trim().toLocaleLowerCase();
+        return rows.filter(row => (!filterKind || filterKind === row.kind) &&
+            (!needle || Format.displayPath(row.source).toLocaleLowerCase().includes(needle)));
+    }
+    readonly property var currentRow: rows?.find(row => row.index === currentSource) ?? null
+    readonly property var matching: currentRow && currentRow.known && currentRow.kind !== "other"
+            ? filtered.filter(row => row.known && row.kind === currentRow.kind) : []
+    function focusRow(index) {
+        currentSource = index;
+        similar.checked = false;
+        if (simple)
+            inspect(index);
+        else
+            list.currentIndex = filtered.findIndex(row => row.index === index);
+    }
+    function switchMode() {
+        simple = !simple;
+        focusRow(filtered.some(row => row.index === currentSource) ? currentSource : filtered[0].index);
+    }
+    function targets() {
+        if (!simple)
+            return marked;
+        const group = {};
+        if (similar.checked) {
+            for (const row of matching)
+                group[row.index] = true;
+        } else if (currentRow)
+            group[currentSource] = true;
+        return group;
+    }
     readonly property var rows: job.conflictTable.length ? JSON.parse(job.conflictTable) : null
     readonly property int count: Object.keys(marked).length
     readonly property int assigned: Object.keys(choices).length
@@ -26,15 +65,16 @@ Dialog {
     }
     function selectGroup(kind: string) {
         const group = {};
-        for (const row of rows)
+        for (const row of filtered)
             if (!kind || row.kind === kind)
                 group[row.index] = true;
         marked = group;
     }
     function accepts(action: string): bool {
-        if (!rows || !count || review)
+        if (!rows || review || (simple ? !currentRow || !pair : !count))
             return false;
-        return rows.every(row => !marked[row.index] || action === "skip" ||
+        const selected = targets();
+        return rows.every(row => !selected[row.index] || action === "skip" ||
                           (row.known && (action === "both" ? !!row.candidate :
                           (row.kind === "folder" || (row.kind === "file" && action === "replace")))));
     }
@@ -42,7 +82,7 @@ Dialog {
         if (!accepts(action))
             return;
         const next = Object.assign({}, choices);
-        for (const key of Object.keys(marked)) {
+        for (const key of Object.keys(targets())) {
             if (action === "skip")
                 delete next[key];
             else
@@ -131,11 +171,18 @@ Dialog {
     onAboutToShow: {
         marked = {};
         choices = {};
+        simple = false;
+        currentSource = -1;
+        filterKind = "";
+        search.clear();
         review = false;
         job.reviewConflicts(true);
     }
     onOpened: cancelButton.forceActiveFocus()
-    onClosed: job.reviewConflicts(false)
+    onClosed: {
+        searchPaste.invalidateScope();
+        job.reviewConflicts(false);
+    }
     parent: Overlay.overlay
     anchors.centerIn: parent
     width: Math.min(Theme.scaled(940), (parent?.width || 0) - Theme.spaceL)
@@ -162,10 +209,141 @@ Dialog {
                 : qsTr("Conflicts · %1    Selected · %2").arg(table.rows.length).arg(table.count)
             wrapMode: Text.Wrap
         }
+        RowLayout {
+            Layout.fillWidth: true
+            visible: !table.review && !!table.rows
+            FilenamePastePolicy {
+                id: searchPaste
+                target: search
+                plainText: true
+            }
+            TextField {
+                id: search
+                objectName: "conflictSearch"
+                Layout.fillWidth: true
+                Layout.minimumWidth: Theme.scaled(60)
+                visible: !table.simple
+                placeholderText: qsTr("Find a conflict")
+                Accessible.name: placeholderText
+                ContextMenu.menu: TextPasteMenu {
+                    editor: search
+                    policy: searchPaste
+                }
+                onTextChanged: table.marked = {}
+            }
+            ToolbarButton {
+                objectName: "filterConflictKind"
+                visible: !table.simple
+                text: !table.filterKind ? qsTr("All") : table.filterKind === "file" ? qsTr("Files") : qsTr("Folders")
+                onClicked: {
+                    table.marked = {};
+                    table.filterKind = !table.filterKind ? "file" : table.filterKind === "file" ? "folder" : "";
+                }
+            }
+            ToolbarButton {
+                objectName: "toggleConflictMode"
+                enabled: !table.count && table.filtered.length > 0 && !searchPaste.confirmationBlocked
+                text: table.simple ? qsTr("Edit plan") : qsTr("One at a time")
+                onClicked: table.switchMode()
+            }
+            Repeater {
+                model: table.simple ? [-1, 1] : []
+                delegate: ToolbarButton {
+                    required property int modelData
+                    readonly property int next: table.filtered.findIndex(row => row.index === table.currentSource) + modelData
+                    enabled: next >= 0 && next < table.filtered.length
+                    symbol: modelData < 0 ? "arrow_back" : "arrow_forward"
+                    Accessible.name: modelData < 0 ? qsTr("Previous") : qsTr("Next")
+                    onClicked: table.focusRow(table.filtered[next].index)
+                }
+            }
+        }
+        TextPasteStatus {
+            policy: searchPaste
+            Layout.fillWidth: true
+        }
+        ColumnLayout {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            visible: table.simple && !table.review
+            RowLayout {
+                Layout.fillWidth: true
+                Repeater {
+                    model: table.simple && table.pair ? [table.pair.left, table.pair.right] : []
+                    delegate: ColumnLayout {
+                        id: side
+                        required property int index
+                        required property var modelData
+                        Layout.fillWidth: true
+                        Layout.preferredWidth: 1
+                        PreviewModel {
+                            id: thumb
+                            function requestPreview() {
+                                if (side.modelData.kind === "file")
+                                    inspectThumbnail(side.modelData.uri);
+                            }
+                            Component.onCompleted: Qt.callLater(requestPreview)
+                            Component.onDestruction: cancel()
+                        }
+                        Image {
+                            visible: !!source.toString()
+                            source: thumb.imageSource
+                            Layout.preferredHeight: Theme.scaled(56)
+                            Layout.preferredWidth: Theme.scaled(56)
+                            cache: false
+                            asynchronous: true
+                            fillMode: Image.PreserveAspectFit
+                        }
+                        Label {
+                            text: side.index ? qsTranslate("CopyDialog", "Existing item") : qsTranslate("CopyDialog", "Source")
+                            color: Theme.onSurface
+                            font.bold: true
+                        }
+                        Label {
+                            Layout.fillWidth: true
+                            textFormat: Text.PlainText
+                            maximumLineCount: 2
+                            elide: Text.ElideMiddle
+                            wrapMode: Text.WrapAnywhere
+                            text: Format.displayPath(side.modelData.uri)
+                            color: Theme.onSurface
+                        }
+                        Label {
+                            Layout.fillWidth: true
+                            text: Format.dataSizeText(side.modelData.size || "") + " · " +
+                                (side.modelData.seconds ? Format.exactTimeText(side.modelData.seconds, side.modelData.nanos) : "—")
+                            wrapMode: Text.Wrap
+                            color: Theme.onSurfaceVariant
+                        }
+                    }
+                }
+            }
+            Decision {
+                action: table.choices[table.currentSource] || "skip"
+                Layout.fillWidth: true
+            }
+            ToolbarButton {
+                id: similar
+                objectName: "applySimilar"
+                checkable: true
+                visible: table.matching.length > 1
+                //: %1 counts visible, verified conflicts of exactly the same type.
+                text: qsTr("Apply to %1 similar conflicts").arg(table.matching.length)
+            }
+            ToolbarButton {
+                visible: table.pair?.left.kind === "file" && table.pair?.right.kind === "file"
+                text: qsTranslate("CopyDialog", "View differences")
+                onClicked: differences.open()
+            }
+            ConflictPreview {
+                id: differences
+                pair: table.simple ? table.pair : null
+            }
+        }
         Flow {
             Layout.fillWidth: true
             Layout.preferredHeight: implicitHeight
-            visible: !!table.rows && !table.review
+            visible: !!table.rows && !table.review && !table.simple
             ToolbarButton {
                 onClicked: table.selectGroup("")
                 objectName: "markAll"
@@ -192,7 +370,8 @@ Dialog {
             Layout.fillHeight: true
             clip: true
             spacing: Theme.spaceXS
-            model: table.rows || []
+            visible: !table.simple || table.review
+            model: table.filtered
             currentIndex: -1
             ScrollBar.vertical: ScrollBar {}
             delegate: ItemDelegate {
@@ -200,7 +379,10 @@ Dialog {
                 required property var modelData
                 readonly property string choice: table.choices[modelData.index] || "skip"
                 readonly property string target: choice === "both" ? modelData.candidate : modelData.name
-                onClicked: if (!table.review) table.toggle(modelData.index)
+                onClicked: if (!table.review) {
+                    table.focusRow(modelData.index);
+                    table.toggle(modelData.index);
+                }
                 objectName: "markConflict" + modelData.index
                 width: list.width - Theme.spaceL
                 padding: Theme.spaceS
@@ -277,7 +459,8 @@ Dialog {
         Label {
             Layout.fillWidth: true
             visible: !!table.rows
-            text: table.review ? qsTr("Permissions, ownership, ACLs or attributes may not transfer. Check the report.")
+            text: table.review && !table.assigned && table.rows?.length === table.sourceCount ? qsTr("Nothing will be copied.")
+                : table.review ? qsTr("Permissions, ownership, ACLs or attributes may not transfer. Check the report.")
                 : qsTr("Select rows, then choose an action. New conflicts are skipped. Suggested names are checked again before writing.")
             color: Theme.onSurfaceVariant
             wrapMode: Text.Wrap
@@ -296,7 +479,7 @@ Dialog {
                 onClicked: table.review = !table.review
                 objectName: "reviewTable"
                 highlighted: !table.review && enabled
-                enabled: !!table.rows && !table.count
+                enabled: !!table.rows && !table.count && !searchPaste.confirmationBlocked
                 text: table.review ? qsTr("Edit") : qsTr("Review plan")
             }
             ToolbarButton {

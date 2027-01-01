@@ -2471,6 +2471,14 @@ Méŕĝé ĉómƀíńéš áĺĺ ƒóĺđéŕ ṕáíŕš áńđ áđđš óńĺ
             <translation>Ĥíĉš Fíĺéš: Ṕášţé ţáƀ ƒŕóm áńóţĥéŕ ŵíńđóŵ··········</translation>
         </message>
         <message>
+            <source>Create copies here</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉŕéáţé ĉóṕíéš ĥéŕé······</translation>
+        </message>
+        <message>
+            <source>Copy here</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóṕý ĥéŕé···</translation>
+        </message>
+        <message>
             <source>Select one .zip or .tar archive and one regular file in the same folder.</source>
             <translation>Ĥíĉš Fíĺéš: Šéĺéĉţ óńé .žíṕ óŕ .ţáŕ áŕĉĥíṽé áńđ óńé ŕéĝúĺáŕ ƒíĺé íń ţĥé šámé ƒóĺđéŕ.·························</translation>
         </message>
@@ -2545,6 +2553,11 @@ Méŕĝé ĉómƀíńéš áĺĺ ƒóĺđéŕ ṕáíŕš áńđ áđđš óńĺ
         <message>
             <source>Could not confirm the addition. Check the archive, file name and permissions.</source>
             <translation>Ĥíĉš Fíĺéš: Ĉóúĺđ ńóţ ĉóńƒíŕm ţĥé áđđíţíóń. Ĉĥéĉķ ţĥé áŕĉĥíṽé, ƒíĺé ńámé áńđ ṕéŕmíššíóńš.··························</translation>
+        </message>
+        <message>
+            <source>Left to right · Groups %1/%2 · Copied %3</source>
+            <extracomment>%1 completed groups, %2 planned groups, %3 copied objects.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Ĺéƒţ ţó ŕíĝĥţ · Ĝŕóúṕš %1/%2 · Ĉóṕíéđ %3··············</translation>
         </message>
         <message>
             <source>Group by</source>
@@ -2626,6 +2639,11 @@ Méŕĝé ĉómƀíńéš áĺĺ ƒóĺđéŕ ṕáíŕš áńđ áđđš óńĺ
         <message>
             <source>Folders first</source>
             <translation>Ĥíĉš Fíĺéš: Ƒóĺđéŕš ƒíŕšţ····</translation>
+        </message>
+        <message>
+            <source>From %1 · Items: %2 · %3</source>
+            <extracomment>%1 source folder, %2 selected item count, %3 known size or estimate.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Ƒŕóm %1 · Íţémš: %2 · %3········</translation>
         </message>
         <message>
             <source>Clear sorting</source>
@@ -3211,6 +3229,11 @@ Méŕĝé ĉómƀíńéš áĺĺ ƒóĺđéŕ ṕáíŕš áńđ áđđš óńĺ
             <translation>Ĥíĉš Fíĺéš: Ńáṽíĝáţíóń ĥíšţóŕý······</translation>
         </message>
         <message>
+            <source>Update stopped · %1</source>
+            <extracomment>%1 summarizes the completed groups and copies.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Úṕđáţé šţóṕṕéđ · %1······</translation>
+        </message>
+        <message>
             <source>Settings…</source>
             <translation>Ĥíĉš Fíĺéš: Šéţţíńĝš…···</translation>
         </message>
@@ -3579,6 +3602,10 @@ Méŕĝé ĉómƀíńéš áĺĺ ƒóĺđéŕ ṕáíŕš áńđ áđđš óńĺ
         <message>
             <source>Move here</source>
             <translation>Ĥíĉš Fíĺéš: Móṽé ĥéŕé···</translation>
+        </message>
+        <message>
+            <source>Choose another folder</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĥóóšé áńóţĥéŕ ƒóĺđéŕ·······</translation>
         </message>
     </context>
     <context>
@@ -10246,10 +10273,6 @@ Changed: %2. Errors: %3.</source>
             <translation>Ĥíĉš Fíĺéš: Ĺéƒţ ţó ŕíĝĥţ · Áđđ %1 · Úṕđáţé %2 · %3·············</translation>
         </message>
         <message>
-            <source>No deletions. Select changed files below. Type conflicts are excluded. Close each successful copy report to continue to the next folder.</source>
-            <translation>Ĥíĉš Fíĺéš: Ńó đéĺéţíóńš. Šéĺéĉţ ĉĥáńĝéđ ƒíĺéš ƀéĺóŵ. Ţýṕé ĉóńƒĺíĉţš áŕé éẋĉĺúđéđ. Ĉĺóšé éáĉĥ šúĉĉéššƒúĺ ĉóṕý ŕéṕóŕţ ţó ĉóńţíńúé ţó ţĥé ńéẋţ ƒóĺđéŕ.···············································</translation>
-        </message>
-        <message>
             <source>Update %1</source>
             <extracomment>%1 is the relative path of a file in the left folder.</extracomment>
             <translation>Ĥíĉš Fíĺéš: Úṕđáţé %1···</translation>
@@ -10344,6 +10367,11 @@ Changed: %2. Errors: %3.</source>
         <message>
             <source>No matches</source>
             <translation>Ĥíĉš Fíĺéš: Ńó máţĉĥéš···</translation>
+        </message>
+        <message>
+            <source>Excluded: %1 · No deletions. Select changed files below.</source>
+            <extracomment>%1 counts unselected changes and incompatible objects.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Éẋĉĺúđéđ: %1 · Ńó đéĺéţíóńš. Šéĺéĉţ ĉĥáńĝéđ ƒíĺéš ƀéĺóŵ.···················</translation>
         </message>
         <message>
             <source>Previous</source>
@@ -10690,6 +10718,10 @@ Existing   %2</source>
             <translation>Ĥíĉš Fíĺéš: Ŕéáđíńĝ ĉóńƒĺíĉţš…······</translation>
         </message>
         <message>
+            <source>Find a conflict</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒíńđ á ĉóńƒĺíĉţ·····</translation>
+        </message>
+        <message>
             <source>All</source>
             <translation>Ĥíĉš Fíĺéš: Áĺĺ·</translation>
         </message>
@@ -10702,8 +10734,33 @@ Existing   %2</source>
             <translation>Ĥíĉš Fíĺéš: Ƒóĺđéŕš··</translation>
         </message>
         <message>
+            <source>Edit plan</source>
+            <translation>Ĥíĉš Fíĺéš: Éđíţ ṕĺáń···</translation>
+        </message>
+        <message>
+            <source>One at a time</source>
+            <translation>Ĥíĉš Fíĺéš: Óńé áţ á ţímé····</translation>
+        </message>
+        <message>
+            <source>Previous</source>
+            <translation>Ĥíĉš Fíĺéš: Ṕŕéṽíóúš··</translation>
+        </message>
+        <message>
+            <source>Next</source>
+            <translation>Ĥíĉš Fíĺéš: Ńéẋţ·</translation>
+        </message>
+        <message>
+            <source>Apply to %1 similar conflicts</source>
+            <extracomment>%1 counts visible, verified conflicts of exactly the same type.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Áṕṕĺý ţó %1 šímíĺáŕ ĉóńƒĺíĉţš··········</translation>
+        </message>
+        <message>
             <source>Clear selection</source>
             <translation>Ĥíĉš Fíĺéš: Ĉĺéáŕ šéĺéĉţíóń·····</translation>
+        </message>
+        <message>
+            <source>Nothing will be copied.</source>
+            <translation>Ĥíĉš Fíĺéš: Ńóţĥíńĝ ŵíĺĺ ƀé ĉóṕíéđ.········</translation>
         </message>
         <message>
             <source>Select rows, then choose an action. New conflicts are skipped. Suggested names are checked again before writing.</source>

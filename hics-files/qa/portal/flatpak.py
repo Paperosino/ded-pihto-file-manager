@@ -1,7 +1,9 @@
 """Install the exact test binary offline. Never export to the user's desktop."""
 import os
 from pathlib import Path
+import select
 import subprocess
+import time
 import sys
 import tempfile
 
@@ -28,6 +30,21 @@ with tempfile.TemporaryDirectory(dir=base, prefix="install-") as scratch:
             command.append("keyboard")
         subprocess.run(command, env=env, cwd=root, check=True)
     finally:
+        # The private session may exit just before GVfs detaches its FUSE mount.
+        # Wait for the kernel notification before TemporaryDirectory walks run/.
+        with open("/proc/self/mountinfo", "rb") as mounts:
+            events = select.poll()
+            events.register(mounts, select.POLLPRI)
+            deadline = time.monotonic() + 5
+            prefix = os.fsencode(root / "run").replace(b" ", b"\\040") + b"/"
+            while True:
+                mounts.seek(0)
+                if not any(row.split()[4].startswith(prefix) for row in mounts):
+                    break
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise RuntimeError("private portal mount still active")
+                events.poll(max(1, int(remaining * 1000)))
         for name in ("menu.png", "properties.png", "copy.png", "stalled.png", "empty.png",
                      "hidden.png", "keyboard-command.png"):
             frame = root/"home/.var/app/org.hics.Files/data/markers"/name

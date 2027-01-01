@@ -35,7 +35,7 @@ chmod 000 "$base/right/denied"
 trap 'chmod 600 "$base/right/denied"' EXIT
 home_mount=(--ro-bind "$base/home" /work/home)
 case ${3:-} in
-    duplicates-new|duplicates-old|duplicates-stale) home_mount=() ;;
+    duplicates-new|duplicates-old|duplicates-stale|update-interrupted) home_mount=() ;;
 esac
 if [[ ${3:-} == duplicates* ]]; then
     cp "$base/home/nested/test" "$base/home/copy"
@@ -109,6 +109,11 @@ if [[ ${3:-} == update* ]]; then
     printf updated >"$base/home/change"
     printf old >"$base/right/change"
     case "$3" in
+        update-ten|update-interrupted)
+            for n in {1..8}; do
+                mkdir "$base"/{home,right}/z"$n"
+                printf x > "$base/home/z$n/item"
+            done ;;
         update-text)
             printf 'one\n<em>two</em>\nend' >"$base/home/change"
             printf 'one\nend' >"$base/right/change" ;;

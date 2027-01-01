@@ -1,3 +1,4 @@
+#include "../choose-folder.hpp"
 #include <QAbstractItemModel>
 #include <QClipboard>
 #include <QDir>
@@ -92,6 +93,7 @@ static void probe(QQuickWindow *w, QQuickItem *) {
     check(selected(), "copy command reachable in overflow");
     QTest::keyClick(w, Qt::Key_Return);
   }
+  check(chooseFolder(w, nullptr, "/work", "copyTo"), "initial destination");
   check(QTest::qWaitFor([&] { return dialog->property("opened").toBool(); }),
         "opened");
   press("copyDestinations");

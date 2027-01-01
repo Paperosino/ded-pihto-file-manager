@@ -77,18 +77,9 @@ static void exercise(QQuickWindow *window, QQuickItem *view,
         },
         "copyTo");
     QTest::keyClick(window, Qt::Key_Return);
-    auto *destination = window->findChild<QObject *>("copyDestinationModel");
-    wait(
-        [&] {
-          auto *dialog = window->findChild<QObject *>("copyDialog");
-          return dialog && dialog->property("opened").toBool() && destination &&
-                 !destination->property("busy").toBool() &&
-                 destination->property("location").toString() == "/work/home";
-        },
-        "initial folder");
-    tabTo("copyDestinationPath");
-    if (!chooseFolder(window, window->activeFocusItem(), "/work/dest"))
+    if (!chooseFolder(window, nullptr, "/work/dest", "copyTo"))
       std::exit(8);
+    auto *destination = window->findChild<QObject *>("copyDestinationModel");
     wait(
         [&] {
           auto *button = item("copyHardlinks");

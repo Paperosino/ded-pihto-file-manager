@@ -110,10 +110,10 @@ Dialog {
         selected = records[records.length - 1].key;
         open();
     }
-    function startFor(view, sources, target) {
+    function startFor(view, sources, target, createCopies = false) {
         if (!primary.reportJob.busy && !primary.minimized) {
             primary.returnFocusItem = view;
-            primary.showFor(sources, target);
+            primary.showFor(sources, target, false, createCopies);
             return;
         }
         // Never evict a running job, a conflict draft or an unread report.
@@ -128,7 +128,7 @@ Dialog {
         if (!extra)
             return;
         registerJob(extra);
-        extra.showFor(sources, target);
+        extra.showFor(sources, target, false, createCopies);
     }
     function dispatch(key, command) {
         const dialog = lookup(key);

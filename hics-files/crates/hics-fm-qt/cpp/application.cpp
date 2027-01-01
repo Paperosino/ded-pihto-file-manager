@@ -1432,7 +1432,13 @@ void SmokeProbe::check() {
             connect(dialog,SIGNAL(closed()),this,SLOT(check()),Qt::QueuedConnection);
             connect(dialog,SIGNAL(opened()),this,SLOT(check()),Qt::QueuedConnection);
             QMetaObject::invokeMethod(model,"selectRow",Q_ARG(int,1),Q_ARG(int,0));view->forceActiveFocus();m_transferFigureStage=1;
-            QMetaObject::invokeMethod(root,"showCopyDialog");return;
+            // The transfer illustration starts after the destination has been chosen.
+            QVariant selected;
+            if (!QMetaObject::invokeMethod(view, "selectionSourcesJson", Q_RETURN_ARG(QVariant, selected))
+                || !QMetaObject::invokeMethod(dialog, "showFor", Q_ARG(QVariant, selected),
+                    Q_ARG(QVariant, model->property("location")), Q_ARG(QVariant, QVariant(false)),
+                    Q_ARG(QVariant, QVariant(false)))) { finishSmoke(361); }
+            return;
         }
         if(m_transferFigureStage==1) {
             if(!dialog->property("opened").toBool() || destination->property("busy").toBool() || destination->property("refreshing").toBool())return;

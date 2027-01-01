@@ -62,6 +62,7 @@ pub(in crate::comparison) struct Update {
     blocked: bool,
     directories: BTreeMap<String, LocalIdentity>,
     missing: usize,
+    candidates: usize,
     bytes: u64,
 }
 
@@ -122,6 +123,9 @@ impl Update {
         if !matches!(state, "left" | "size" | "bytes" | "time" | "type") {
             return None;
         }
+        if right.is_some() {
+            self.candidates += 1;
+        }
         if state == "type" || right.is_some() && file.kind != EntryKind::File {
             // A type conflict requires a separate decision outside this non-deleting plan.
             return None;
@@ -158,7 +162,7 @@ impl Update {
             bytes = bytes.checked_add(self.items[*i].1.source.size?)?;
         }
         Some(
-            serde_json::json!({"missing":self.missing,"bytes":bytes.to_string(),"updates":ids.len(),"blocked":self.blocked}),
+            serde_json::json!({"missing":self.missing,"bytes":bytes.to_string(),"updates":ids.len(),"excluded":self.candidates.checked_sub(ids.len())?,"blocked":self.blocked}),
         )
     }
     fn selection(&self, choice: &str) -> Option<BTreeSet<usize>> {

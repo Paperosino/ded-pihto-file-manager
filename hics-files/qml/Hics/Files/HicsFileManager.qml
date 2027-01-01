@@ -150,7 +150,7 @@ ApplicationWindow {
                                               || permanentDeleteLoader.showing
                                               || view.confirmingTrash || !!secondaryLoader.item
                                               ?.fileView.confirmingTrash
-                                              || moveDialogLoader.showing || pastePicker.visible
+                                              || copyToLoader.showing || moveDialogLoader.showing || pastePicker.visible
                                               || quickView.visible || widePlaces.editorOpen || (
                                                   narrowPlacesSidebar?.editorOpen ?? false)
     readonly property bool otherModalOpen: actionBuilderDialog.visible || contextEditor.visible || checksums.visible || diskUsage.visible || compareFolders.visible || unrelatedModalOpen || copyDialog.visible
@@ -1337,12 +1337,23 @@ ApplicationWindow {
                 return;
             }
             const picker = moveDialogLoader.ensure();
+            picker.sourceSummary = transferSummary(sourceView);
             picker.ownerModel = folder;
             picker.returnFocusItem = sourceView;
             picker.sourcesJson = sources;
             picker.startDirectory = folder.canonicalLocation(folder.location);
             picker.open();
         }
+    }
+    function transferSummary(view) {
+        const model = view.activeDirectoryModel;
+        const known = view.treeActive ? model.treeSizedSelectionCount : model.sizedSelectionCount;
+        const amount = Format.dataSizeText(view.selectionSizeBytes);
+        const size = !known ? qsTr("Size unknown") : known < view.selectionCount
+                     ? qsTr("Partial: %1").arg(amount) : qsTr("Selection size: %1").arg(amount);
+        //: %1 source folder, %2 selected item count, %3 known size or estimate.
+        return qsTr("From %1 · Items: %2 · %3").arg(Format.displayPath(model.location))
+                    .arg(view.selectionCount).arg(size);
     }
     function showCopyDialog() {
         showCopyDialogFor(activeFileView);
@@ -1351,9 +1362,14 @@ ApplicationWindow {
         const folder = sourceView.activeDirectoryModel;
         if (!folder.busy && sourceView.selectionCount > 0) {
             const sources = sourceView.selectionSourcesJson();
-            if (sources.length && sources !== "[]")
-                operations.startFor(sourceView, sources, folder.location);
-            else
+            if (sources.length && sources !== "[]") {
+                const picker = copyToLoader.ensure();
+                picker.sourceSummary = transferSummary(sourceView);
+                picker.sourcesJson = sources;
+                picker.returnFocusItem = sourceView;
+                picker.startDirectory = folder.canonicalLocation(folder.location);
+                picker.open();
+            } else
                 trashErrorBanner.show(qsTr(
                                           "The selected objects could not be identified. Refresh the folder and try again."));
         }
@@ -4049,10 +4065,9 @@ ApplicationWindow {
         id: compareFolders
         onTrashPrepared: sources => window.activeFolder.trashTreeSources(sources)
         onPrepared: requests => {
-            copyDialog.updateQueue = requests;
-            copyDialog.nextUpdate();
+            copyDialog.beginUpdate(requests);
         }
-        canUpdate: window.transferJobsIdle && !pasteJob.prepared && !copyDialog.visible
+        canUpdate: window.transferJobsIdle && !pasteJob.prepared && !copyDialog.visible && !copyDialog.minimized
         objectName: "compareFolders"
     }
     PlacesModel {
@@ -5002,6 +5017,28 @@ ApplicationWindow {
             window.beginTransfer(owner, "", target, -1, "");
         }
     }
+    DialogHost {
+        id: copyToLoader
+        sourceComponent: FilePicker {
+            id: copyToPicker
+            property string sourcesJson: ""
+            readonly property bool sameDirectory: !!currentUri && currentUri === startDirectory
+            objectName: "copyToPicker"
+            controlPrefix: "copyTo"
+            category: "copyTo"
+            localOnly: true
+            mode: FilePicker.SelectFolder
+            accessibleName: qsTr("Copy to…")
+            confirmText: sameDirectory ? qsTr("Create copies here") : qsTr("Copy here")
+            onPicked: (uris, sources) => {
+                if (!opened || uris.length !== 1 || uris[0] !== currentUri || !returnFocusItem)
+                    return;
+                const view = returnFocusItem;
+                returnFocusItem = null;
+                operations.startFor(view, sourcesJson, destination.location, sameDirectory);
+            }
+        }
+    }
     readonly property MoveDialog moveDialog: moveDialogLoader.item
     DialogHost {
         id: moveDialogLoader
@@ -5329,27 +5366,77 @@ ApplicationWindow {
     CopyDialog {
         id: copyDialog
         property var updateQueue: []
-        function nextUpdate() {
-            if (!updateQueue.length)
+        property int updateGroups: 0
+        property int updateDone: 0
+        property int updateCopied: 0
+        property bool updateStopped: false
+        property int updateEpoch: 0
+        updateSummaryText: {
+            if (!updateGroups)
+                return "";
+            //: %1 completed groups, %2 planned groups, %3 copied objects.
+            const counts = qsTr("Left to right · Groups %1/%2 · Copied %3").arg(updateDone)
+                            .arg(updateGroups).arg(updateCopied);
+            //: %1 summarizes the completed groups and copies.
+            return updateStopped ? qsTr("Update stopped · %1").arg(counts) : counts;
+        }
+        function beginUpdate(requests) {
+            if (!requests.length || visible || minimized || !window.transferJobsIdle)
                 return;
-            const part = updateQueue.shift();
-            if (!window.transferJobsIdle || pasteJob.prepared || visible ||
+            updateEpoch++;
+            updateGroups = requests.length;
+            updateDone = 0;
+            updateCopied = 0;
+            updateStopped = false;
+            updateQueue = requests;
+            nextUpdate();
+        }
+        function nextUpdate() {
+            const part = updateQueue[updateDone];
+            if (!part || !window.transferJobsIdle || pasteJob.prepared || minimized ||
                     !startPaste(part.sources, part.target, part.frozen, false)) {
+                updateStopped = true;
                 updateQueue = [];
                 return;
             }
             reportJob.updateGuard = part.guard;
         }
-        onClosed: {
-            window.openPendingCopyReport();
-            if (!updateQueue.length)
+        function finishUpdateGroup() {
+            if (!updateQueue.length || reportJob.busy || report.phase === 6)
                 return;
-            if (report.phase !== 3 || report.failed || report.skipped || report.processed !== report.total) {
+            updateCopied += report.copied || 0;
+            if (report.phase !== 3 || report.failed || report.skipped || report.warnings ||
+                    report.processed !== report.total || report.unprocessed || cancelling) {
+                updateStopped = true;
                 updateQueue = [];
                 return;
             }
-            Qt.callLater(nextUpdate);
+            updateDone++;
+            if (updateDone === updateGroups) {
+                updateQueue = [];
+                return;
+            }
+            // Let the engine publish the current entries before resetting its report.
+            const epoch = updateEpoch;
+            Qt.callLater(() => {
+                if (epoch === updateEpoch && visible && updateQueue.length)
+                    nextUpdate();
+            });
         }
+        Connections {
+            target: copyDialog.reportJob
+            function onBusyChanged() {
+                if (!copyDialog.reportJob.busy)
+                    copyDialog.finishUpdateGroup();
+            }
+        }
+        onAboutToHide: {
+            updateEpoch++;
+            updateQueue = [];
+            updateGroups = 0;
+            updateStopped = false;
+        }
+        onClosed: window.openPendingCopyReport()
         peerLocation: window.otherFileView ? window.otherFileView.activeLocation : ""
         openLocations: window.tabLocations
         placeEntries: placesModel.entries
@@ -5367,7 +5454,7 @@ ApplicationWindow {
                 if (ticket && ticket.view === window.activeFileView)
                     copyDialog.finishPaste(ticket);
             });
-            if (report.phase === 3 && !report.failed) {
+            if (report.phase === 3 && !report.failed && !updateQueue.length && !updateStopped) {
                 window.pendingMoveNotice = null;
                 window.completionTarget = {
                     folder: directory

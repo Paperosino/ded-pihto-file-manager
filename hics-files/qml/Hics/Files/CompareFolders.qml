@@ -209,7 +209,8 @@ Dialog {
             Layout.fillWidth: true
             visible: !!dialog.summary && !dialog.summary.blocked
             color: Theme.onSurface
-            text: qsTr("No deletions. Select changed files below. Type conflicts are excluded. Close each successful copy report to continue to the next folder.")
+            //: %1 counts unselected changes and incompatible objects.
+            text: qsTr("Excluded: %1 · No deletions. Select changed files below.").arg(dialog.summary?.excluded ?? 0)
             wrapMode: Text.Wrap
         }
         Row {

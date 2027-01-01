@@ -18,7 +18,7 @@ if (qgetenv("CHECK_MODE").startsWith("table")) {
   auto job = w->findChild<QObject *>("copyJob");
   auto table = w->findChild<QObject *>("conflictTable");
   require(job && field && table, "copy controls");
-  require(chooseFolder(w,field,"/work/right"),"destination picker");
+  require(chooseFolder(w, nullptr, "/work/right", "copyTo"),"destination picker");
   auto data = [](const QString &name) {
     QFile file("/work/right/" + name);
     return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
@@ -59,8 +59,39 @@ if (qgetenv("CHECK_MODE").startsWith("table")) {
   };
   int a = index("alpha.txt"), b = index("beta.txt"), d = index("group");
   require(a >= 0 && b >= 0 && d >= 0, "indexed rows");
-  click("markFiles");
-  click("assign_both");
+  if (qgetenv("CHECK_MODE") == "table-simple") {
+    auto *search = visibleItem(w->contentItem(), "conflictSearch");
+    require(search, "search");
+    search->forceActiveFocus();
+    for (char c : QByteArray("alpha")) QTest::keyClick(w, Qt::Key(Qt::Key_A + c - 'a'));
+    wait([&] { return prop("filtered").property("length").toInt() == 1; }, "filtered file");
+    QTest::keyClick(w, Qt::Key_A, Qt::ControlModifier);
+    QTest::keyClick(w, Qt::Key_Backspace);
+    wait([&] { return prop("filtered").property("length").toInt() == 3; }, "clear filter");
+    click("filterConflictKind");
+    wait([&] { return prop("filtered").property("length").toInt() == 2; }, "files only");
+    click("toggleConflictMode");
+    wait([&] {
+      auto *button = visibleItem(w->contentItem(), "assign_both");
+      return button && button->isEnabled();
+    }, "simple decision");
+    const int current = table->property("currentSource").toInt();
+    require(prop("matching").property("length").toInt() == 2 &&
+            !visibleItem(w->contentItem(), "assign_merge")->isEnabled(), "only similar files");
+    click("applySimilar");
+    click("assign_both");
+    frame();
+    require(w->grabWindow().save("/work/simple.png"), "simple screenshot");
+    click("toggleConflictMode");
+    require(table->property("assigned").toInt() == 2 &&
+            table->property("currentSource").toInt() == current, "retain assignments and row");
+    click("filterConflictKind");
+    click("filterConflictKind");
+    frame();
+  } else {
+    click("markFiles");
+    click("assign_both");
+  }
   click("markConflict" + QString::number(a));
   click("assign_replace");
   auto choices = prop("choices");

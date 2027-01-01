@@ -69,6 +69,7 @@ static void probe(QQuickWindow *w, QQuickItem *) {
     }
   };
   toolbar("copyToButton");
+  check(chooseFolder(w, nullptr, "/work", "copyTo"), "initial destination");
   check(QTest::qWaitFor([&] { return dialog->property("opened").toBool(); }),
         "opened");
   auto enter = [&](QString text) {

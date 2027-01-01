@@ -141,7 +141,9 @@ static void probe(QQuickWindow *w, QQuickItem *view) {
     const auto label = pattern.arg(pos + 1).arg(expected.size());
     check(QTest::qWaitFor(
               [&] {
-                return popup->property("opened").toBool() &&
+                auto *flight = popup->property("flight").value<QObject *>();
+                return flight && !flight->property("running").toBool() &&
+                       popup->property("opened").toBool() &&
                        popup->property("entryName").toString() ==
                            expected[pos] &&
                        popup->property("previewPosition").toInt() == pos &&
@@ -204,11 +206,30 @@ static void probe(QQuickWindow *w, QQuickItem *view) {
         "close");
   auto *copyButton = item("copyToButton");
   check(copyButton && copyButton->isEnabled(), "copy to action");
-  click(copyButton);
-  auto *copy = w->findChild<QObject *>("copyDialog");
-  check(copy &&
-            QTest::qWaitFor([&] { return copy->property("opened").toBool(); }),
-        "copy dialog");
+  if (copyButton->isVisible()) {
+    click(copyButton);
+  } else {
+    click(item("toolbarMore"));
+    auto *menu = w->findChild<QObject *>("toolbarMoreMenu");
+    check(menu && QTest::qWaitFor(
+                      [&] { return menu->property("opened").toBool(); }),
+          "overflow opened");
+    auto selected = [&] {
+      auto *list = menu->property("contentItem").value<QQuickItem *>();
+      auto *row =
+          list ? list->property("currentItem").value<QQuickItem *>() : nullptr;
+      return row && row->property("text") == copyButton->property("text");
+    };
+    for (int i = 0; i <= menu->property("count").toInt() && !selected(); ++i)
+      QTest::keyClick(w, Qt::Key_Down);
+    check(selected(), "copy command reachable in overflow");
+    QTest::keyClick(w, Qt::Key_Return);
+  }
+  QObject *copy = nullptr;
+  check(QTest::qWaitFor([&] {
+    copy = w->findChild<QObject *>("copyToPicker");
+    return copy && copy->property("opened").toBool();
+  }), "copy destination picker");
   const auto sources =
       QJsonDocument::fromJson(copy->property("sourcesJson").toString().toUtf8())
           .array();

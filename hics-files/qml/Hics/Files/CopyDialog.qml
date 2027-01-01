@@ -257,6 +257,8 @@ Dialog {
         if (!job.busy)
             conflictActions.request = "";
     }
+    property string updateSummaryText: ""
+    readonly property bool updateFinished: !!updateSummaryText && report.phase >= 3 && report.phase <= 5
     property bool redirectedBatch: false
     function chooseRemaining(target) {
         const tail = report.remainingSelection;
@@ -265,7 +267,7 @@ Dialog {
         showFor(tail, target, false);
         redirectedBatch = true;
     }
-    function showFor(sources, initialTarget, locked) {
+    function showFor(sources, initialTarget, locked, createCopies = false) {
         if (nameCheck && nameCheck.pending) nameCheck.discard();
         if (!job.busy && !destination.creatingDirectory) {
             redirectedBatch = false;
@@ -284,7 +286,7 @@ Dialog {
             forgetDecisions();
             conflictActions.request = "";
             creatingTarget = false;
-            keepBoth.checked = false;
+            keepBoth.checked = createCopies;
             destination.clearCreationError();
             job.reset();
             cancelling = false;
@@ -452,7 +454,7 @@ Dialog {
             }
             Label {
                 Layout.fillWidth: true
-                visible: !dialog.portalImport
+                visible: !dialog.updateFinished && !dialog.portalImport
                 //: The numerus argument counts entries in this operation or view. Use the plural forms of the target language.
                 text: qsTr("Selected: %Ln", "", Number(dialog.sourcesJson.length ? JSON.parse(
                                                                                        dialog.sourcesJson).length :
@@ -489,6 +491,9 @@ Dialog {
             }
             ConflictTable {
                 id: conflictTable
+                pair: dialog.pair
+                sourceCount: dialog.sourcesJson.length ? JSON.parse(dialog.sourcesJson).length : 0
+                onInspect: index => dialog.showComparison(dialog.conflicts?.indexOf(index) ?? -1)
                 onApplyPlan: encoded => {
                     if (batchReview.visible && batchReview.enabled) {
                         conflictActions.request = encoded;
@@ -501,13 +506,15 @@ Dialog {
             }
             RowLayout {
                 Layout.fillWidth: true
-                visible: !dialog.report.hardlinks && (dialog.report.phase === 0 || job.busy
+                visible: !dialog.updateFinished && !dialog.report.hardlinks && (dialog.report.phase === 0 || job.busy
                                                       || dialog.conflictsLeft > 0)
                          && dialog.sourcesJson.length > 2
                 Label {
                     objectName: "copyConflictCount"
                     Layout.fillWidth: true
-                    text: dialog.conflictsLeft >= 0 ?
+                    text: dialog.defaultSkip && !dialog.movePending && !dialog.linkMode &&
+                          dialog.conflictsLeft === conflictTable.sourceCount
+                          ? qsTranslate("ConflictTable", "Nothing will be copied.") : dialog.conflictsLeft >= 0 ?
                               //: The numerus argument counts entries in this operation or view. Use the plural forms of the target language.
                               (job.busy ? qsTr("Remaining name conflicts: %n", "",
                                                dialog.conflictsLeft) :
@@ -1318,16 +1325,25 @@ Dialog {
             }
             Label {
                 objectName: "copyNotProcessed"
-                visible: dialog.report.phase >= 3 && dialog.report.phase <= 5
+                visible: (!dialog.updateFinished || dialog.report.phase !== 3 || dialog.report.warnings || dialog.report.skipped) && dialog.report.phase >= 3 && dialog.report.phase <= 5
                 //: The numerus argument counts entries in this operation or view. Use the plural forms of the target language.
                 text: qsTr("Not processed: %n", "", dialog.report.unprocessed || 0)
                 color: Theme.mOnSurfaceVariant
                 Layout.fillWidth: true
             }
             Label {
+                objectName: "updateTotals"
+                Layout.fillWidth: true
+                visible: text.length > 0
+                text: dialog.updateSummaryText
+                color: Theme.onSurface
+                font.bold: true
+                wrapMode: Text.Wrap
+            }
+            Label {
                 objectName: "copyHumanSummary"
                 Layout.fillWidth: true
-                visible: dialog.report.phase > 0 && dialog.report.phase !== 1 && dialog.report.phase
+                visible: (!dialog.updateFinished || dialog.report.phase !== 3 || dialog.report.warnings || dialog.report.skipped) && dialog.report.phase > 0 && dialog.report.phase !== 1 && dialog.report.phase
                          !== 6
                 text: dialog.creatingLinks ?
                           //: %1 processed, %2 linked, %3 errors, %4 warnings.
@@ -1351,7 +1367,7 @@ Dialog {
             Label {
                 objectName: "copySkipped"
                 Layout.fillWidth: true
-                visible: dialog.report.phase >= 2 && dialog.report.phase <= 5
+                visible: (!dialog.updateFinished || dialog.report.phase !== 3 || dialog.report.warnings || dialog.report.skipped) && dialog.report.phase >= 2 && dialog.report.phase <= 5
                 //: %1 is the number of skipped conflicts.
                 text: qsTr("Skipped: %1").arg(Format.number(dialog.report.skipped || 0))
                 color: Theme.mOnSurfaceVariant
@@ -1650,7 +1666,7 @@ Dialog {
                                          dialog.submit()
                 onClicked: dialog.submit()
                 objectName: "copyStart"
-                visible: !dialog.portalImport && !job.busy && !dialog.report.hardlinks
+                visible: !dialog.updateFinished && !dialog.portalImport && !job.busy && !dialog.report.hardlinks
                 Layout.fillWidth: true
                 text: dialog.report.phase === 6 ? qsTr("Continue") : dialog.defaultSkip
                                                   || dialog.movePending ? qsTr("Skip") :

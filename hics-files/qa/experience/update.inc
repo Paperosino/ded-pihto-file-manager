@@ -12,17 +12,21 @@ if (qgetenv("CHECK_MODE").startsWith("update")) {
   };
   const auto incomingSize = QFile("/work/home/change").size();
   const auto original = data("change");
+  const bool interrupted = qgetenv("CHECK_MODE") == "update-interrupted";
+  const bool ten = interrupted || qgetenv("CHECK_MODE") == "update-ten";
   click("updateRight");
   frame();
-  require(summary().property("missing").toInt() == 3 &&
-              summary().property("bytes").toString() == "7" &&
+  require(summary().property("missing").toInt() == (ten ? 11 : 3) &&
+              summary().property("excluded").toInt() == 2 &&
+              summary().property("bytes").toString() == (ten ? "15" : "7") &&
               summary().property("updates").toInt() == 0,
           "only missing by default");
   click("chooseUpdate1");
   frame();
   require(summary().property("updates").toInt() == 1 &&
               summary().property("bytes").toString() ==
-                  QString::number(7 + incomingSize),
+                  QString::number((ten ? 15 : 7) + incomingSize) &&
+              summary().property("excluded").toInt() == 1,
           "one selected replacement");
   require(w->grabWindow().save("/work/plan.png"), "plan image");
   auto alter = [&] {
@@ -63,13 +67,30 @@ if (qgetenv("CHECK_MODE").startsWith("update")) {
 #include "differences.inc"
   if (qgetenv("CHECK_MODE") == "update-late")
     alter();
+  if (interrupted) {
+    QFile f("/work/home/z4/item");
+    require(f.open(QIODevice::WriteOnly) && f.write("changed") == 7, "alter next source");
+  }
+  auto *copy = w->findChild<QObject *>("copyDialog");
+  require(copy, "copy report");
+  QSignalSpy closures(copy, SIGNAL(closed()));
   click("copyReplace");
-  wait(
-      [&] {
-        return !job->property("busy").toBool() &&
-               snapshot()["phase"].toInt() >= 3;
-      },
-      "completed first group");
+  wait([&] {
+    return !job->property("busy").toBool() &&
+           (copy->property("updateStopped").toBool() ||
+            copy->property("updateDone").toInt() == (ten ? 10 : 2));
+  }, "automatic groups");
+  wait([&] { return copy->property("opened").toBool(); }, "report finished opening");
+  require(closures.isValid() && closures.isEmpty() && copy->property("opened").toBool(),
+          "single report without closing");
+  if (interrupted) {
+    require(copy->property("updateStopped").toBool() && copy->property("updateDone").toInt() == 5 &&
+            data("z3/item") == "x" && !QFile::exists("/work/right/z4/item") &&
+            !QFile::exists("/work/right/z8/item") && untouched(), "stop on changed source");
+    fprintf(stderr, "PASS compare update stopped before changed group and remaining groups\n");
+    qApp->quit();
+    return;
+  }
   if (qgetenv("CHECK_MODE") == "update-late") {
     require(snapshot()["phase"].toInt() == 5 && data("change") == "external" &&
                 untouched() && !QFile::exists("/work/right/added"),
@@ -82,14 +103,13 @@ if (qgetenv("CHECK_MODE").startsWith("update")) {
               data("change") == "updated" && untouched(),
           "first group on disk");
   frame();
-  click("copyCancel");
-  wait(
-      [&] {
-        return data("nested/child") == "more" &&
-               !job->property("busy").toBool() &&
-               snapshot()["phase"].toInt() == 3;
-      },
-      "next folder");
+  require(data("nested/child") == "more" && item("updateTotals") &&
+          item("updateTotals")->property("text").toString().contains(ten ? "10/10" : "2/2"),
+          "combined result");
+  if (ten)
+    for (int n = 1; n <= 8; ++n)
+      require(data(QString("z%1/item").arg(n)) == "x", "nested group copied");
+  require(w->grabWindow().save("/work/complete.png"), "capture update report");
   require(untouched(), "no unrelated writes");
   fprintf(stderr,
           "PASS compare update selected replacement and nested groups\n");

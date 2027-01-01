@@ -81,6 +81,9 @@ elif [[ $3 == sortkeys ]]; then
     touch -d @100 "$base/home/image.png"
     touch -d @200 "$base/home/"{a,b}.txt
     touch -d @300 "$base/home/z.txt"
+elif [[ $3 == ux-copy* ]]; then
+    mkdir "$base/empty"
+    for n in {1..11}; do printf 'payload %d' "$n" > "$base/home/file$n"; done
 elif [[ $3 == ux-full ]]; then
     touch "$base/home/$(printf "Очень-длинное-имя-%.0s" {1..6})конец.tar.gz"
 elif [[ $3 == ux-address ]]; then
@@ -256,6 +259,21 @@ if grep -E 'hics-fm-qml:|Ambiguous shortcut' "$log" >&2; then
 fi
 grep "^PASS footer" "$log"
 done
+if [[ $3 == ux-copy-same ]]; then
+    python3 -B - "$base/home" <<'PYTEST'
+from collections import Counter
+from pathlib import Path
+import sys
+home = Path(sys.argv[1])
+expected = {f"file{i}": f"payload {i}".encode() for i in range(1, 12)}
+files = {p.name: p.read_bytes() for p in home.iterdir() if p.is_file()}
+if not expected.items() <= files.items() or Counter(files.values()) != Counter(list(expected.values()) * 2):
+    raise SystemExit("Incorrect originals or copies")
+PYTEST
+fi
+if [[ $3 == ux-copy ]]; then
+    for n in {1..11}; do cmp "$base/home/file$n" "$base/empty/file$n"; done
+fi
 if [[ $3 == images || $3 == image-one ]]; then
     sha256sum -c "$base/originals.sha"
     if [[ $3 == images ]]; then

@@ -118,6 +118,7 @@ static void exercise(QQuickWindow *w, QQuickItem *view, QObject *model, QObject 
                !reason.contains("clipboard.");
     }, "refuse clipboard path");
     command("copyTo");
+    if (!chooseFolder(w, nullptr, target, "copyTo")) fail("Documents destination picker");
     auto *copyDialog = w->findChild<QObject *>("copyDialog");
     wait([&] {
         auto *path = item("copyDestinationPath");
@@ -130,13 +131,6 @@ static void exercise(QQuickWindow *w, QQuickItem *view, QObject *model, QObject 
             QTest::keyClick(w, Qt::Key_Tab);
         if (!control->hasActiveFocus() || !control->isEnabled()) fail(label);
     };
-    // The initial destination is the source folder. If conflict detection
-    // finishes before onOpened, the dialog starts on Skip, not the editor.
-    std::fprintf(stderr, "Documents copy initial focus=%s defaultSkip=%d\n",
-                 w->activeFocusItem() ? qPrintable(w->activeFocusItem()->objectName()) : "-",
-                 int(copyDialog->property("defaultSkip").toBool()));
-    tabTo(path, "destination focus");
-    if (!chooseFolder(w, path, target)) fail("Documents destination picker");
     QFile copy(target + "/a b.txt");
     auto ready = [&] {
         const auto conflicts = copyDialog->property("conflictsLeft");
@@ -149,6 +143,22 @@ static void exercise(QQuickWindow *w, QQuickItem *view, QObject *model, QObject 
     std::fprintf(stderr, "Documents copy confirmed pathMatches=1 conflicts=0 focus=copyStart\n");
     QTest::keyClick(w, Qt::Key_Space);
     auto *job = w->findChild<QObject *>("copyJob");
+    auto *names = w->findChild<QObject *>("copyNameCheck");
+    auto *consent = item("confirmCopyNames");
+    wait([&] {
+        return (job && !job->property("snapshot").toString().isEmpty()) ||
+               (names && names->property("opened").toBool() && consent && consent->isEnabled());
+    }, "copy preflight");
+    if (names && names->property("opened").toBool()) {
+        auto *summary = names->findChild<QQuickItem *>("nameReviewSummary");
+        const auto warning = QCoreApplication::translate(
+            "NameReview", "Could not check names. The receiving system may reject them.");
+        if (!summary || !summary->isVisible() || summary->property("text").toString() != warning ||
+            !ready() || copy.exists()) fail("unexpected name review");
+        tabTo(consent, "name review confirmation focus");
+        QTest::keyClick(w, Qt::Key_Space);
+        std::fprintf(stderr, "Documents keyboard accepted unavailable name preflight\n");
+    }
     wait([&] {
         if (!job || job->property("busy").toBool() || !job->property("canUndo").toBool()) return false;
         const auto report = QJsonDocument::fromJson(job->property("snapshot").toByteArray()).object();

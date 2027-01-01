@@ -2458,6 +2458,14 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
             <translation>Paste tab from another window</translation>
         </message>
         <message>
+            <source>Create copies here</source>
+            <translation>Create copies here</translation>
+        </message>
+        <message>
+            <source>Copy here</source>
+            <translation>Copy here</translation>
+        </message>
+        <message>
             <source>Select one .zip or .tar archive and one regular file in the same folder.</source>
             <translation>Select one .zip or .tar archive and one regular file in the same folder.</translation>
         </message>
@@ -2532,6 +2540,11 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
         <message>
             <source>Could not confirm the addition. Check the archive, file name and permissions.</source>
             <translation>Could not confirm the addition. Check the archive, file name and permissions.</translation>
+        </message>
+        <message>
+            <source>Left to right · Groups %1/%2 · Copied %3</source>
+            <extracomment>%1 completed groups, %2 planned groups, %3 copied objects.</extracomment>
+            <translation>Left to right · Groups %1/%2 · Copied %3</translation>
         </message>
         <message>
             <source>Group by</source>
@@ -2613,6 +2626,11 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
         <message>
             <source>Folders first</source>
             <translation>Folders first</translation>
+        </message>
+        <message>
+            <source>From %1 · Items: %2 · %3</source>
+            <extracomment>%1 source folder, %2 selected item count, %3 known size or estimate.</extracomment>
+            <translation>From %1 · Items: %2 · %3</translation>
         </message>
         <message>
             <source>Clear sorting</source>
@@ -3186,6 +3204,11 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
             <translation>Navigation history</translation>
         </message>
         <message>
+            <source>Update stopped · %1</source>
+            <extracomment>%1 summarizes the completed groups and copies.</extracomment>
+            <translation>Update stopped · %1</translation>
+        </message>
+        <message>
             <source>Settings…</source>
             <translation>Settings…</translation>
         </message>
@@ -3554,6 +3577,10 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
         <message>
             <source>Move here</source>
             <translation>Move here</translation>
+        </message>
+        <message>
+            <source>Choose another folder</source>
+            <translation>Choose another folder</translation>
         </message>
     </context>
     <context>
@@ -10199,10 +10226,6 @@ Changed: %2. Errors: %3.</translation>
             <translation>Left to right · Add %1 · Update %2 · %3</translation>
         </message>
         <message>
-            <source>No deletions. Select changed files below. Type conflicts are excluded. Close each successful copy report to continue to the next folder.</source>
-            <translation>No deletions. Select changed files below. Type conflicts are excluded. Close each successful copy report to continue to the next folder.</translation>
-        </message>
-        <message>
             <source>Update %1</source>
             <extracomment>%1 is the relative path of a file in the left folder.</extracomment>
             <translation>Update %1</translation>
@@ -10297,6 +10320,11 @@ Changed: %2. Errors: %3.</translation>
         <message>
             <source>No matches</source>
             <translation>No matches</translation>
+        </message>
+        <message>
+            <source>Excluded: %1 · No deletions. Select changed files below.</source>
+            <extracomment>%1 counts unselected changes and incompatible objects.</extracomment>
+            <translation>Excluded: %1 · No deletions. Select changed files below.</translation>
         </message>
         <message>
             <source>Previous</source>
@@ -10643,6 +10671,10 @@ Existing   %2</translation>
             <translation>Reading conflicts…</translation>
         </message>
         <message>
+            <source>Find a conflict</source>
+            <translation>Find a conflict</translation>
+        </message>
+        <message>
             <source>All</source>
             <translation>All</translation>
         </message>
@@ -10655,8 +10687,33 @@ Existing   %2</translation>
             <translation>Folders</translation>
         </message>
         <message>
+            <source>Edit plan</source>
+            <translation>Edit plan</translation>
+        </message>
+        <message>
+            <source>One at a time</source>
+            <translation>One at a time</translation>
+        </message>
+        <message>
+            <source>Previous</source>
+            <translation>Previous</translation>
+        </message>
+        <message>
+            <source>Next</source>
+            <translation>Next</translation>
+        </message>
+        <message>
+            <source>Apply to %1 similar conflicts</source>
+            <extracomment>%1 counts visible, verified conflicts of exactly the same type.</extracomment>
+            <translation>Apply to %1 similar conflicts</translation>
+        </message>
+        <message>
             <source>Clear selection</source>
             <translation>Clear selection</translation>
+        </message>
+        <message>
+            <source>Nothing will be copied.</source>
+            <translation>Nothing will be copied.</translation>
         </message>
         <message>
             <source>Select rows, then choose an action. New conflicts are skipped. Suggested names are checked again before writing.</source>

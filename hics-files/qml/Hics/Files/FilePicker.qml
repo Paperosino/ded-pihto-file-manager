@@ -38,6 +38,7 @@ Dialog {
     property string category: ""
     property string startDirectory: ""
     property string controlPrefix: "picker"
+    property string sourceSummary: ""
     property bool confirmationAllowed: true
     property Item returnFocusItem
     property string confirmText: foldersOnly ? qsTr("Select folder") : qsTr("Open")
@@ -354,6 +355,15 @@ Dialog {
     }
     contentItem: ColumnLayout {
         spacing: Theme.spaceM
+        Label {
+            objectName: dialog.controlPrefix + "SourceSummary"
+            Layout.fillWidth: true
+            visible: text.length > 0
+            text: dialog.sourceSummary
+            textFormat: Text.PlainText
+            elide: Text.ElideMiddle
+            color: Theme.mOnSurface
+        }
         RowLayout {
             Layout.fillWidth: true
             spacing: Theme.spaceS

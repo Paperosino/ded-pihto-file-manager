@@ -2471,6 +2471,14 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
             <translation>Вставить вкладку из другого окна</translation>
         </message>
         <message>
+            <source>Create copies here</source>
+            <translation>Создать копии здесь</translation>
+        </message>
+        <message>
+            <source>Copy here</source>
+            <translation>Копировать сюда</translation>
+        </message>
+        <message>
             <source>Select one .zip or .tar archive and one regular file in the same folder.</source>
             <translation>Выберите один архив .zip или .tar и один обычный файл в той же папке.</translation>
         </message>
@@ -2545,6 +2553,11 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
         <message>
             <source>Could not confirm the addition. Check the archive, file name and permissions.</source>
             <translation>Не удалось подтвердить добавление. Проверьте архив, имя файла и права доступа.</translation>
+        </message>
+        <message>
+            <source>Left to right · Groups %1/%2 · Copied %3</source>
+            <extracomment>%1 completed groups, %2 planned groups, %3 copied objects.</extracomment>
+            <translation>Слева направо · Группы: %1/%2 · Скопировано: %3</translation>
         </message>
         <message>
             <source>Group by</source>
@@ -2626,6 +2639,11 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
         <message>
             <source>Folders first</source>
             <translation>Папки сначала</translation>
+        </message>
+        <message>
+            <source>From %1 · Items: %2 · %3</source>
+            <extracomment>%1 source folder, %2 selected item count, %3 known size or estimate.</extracomment>
+            <translation>Откуда: %1 · Объектов: %2 · %3</translation>
         </message>
         <message>
             <source>Clear sorting</source>
@@ -3211,6 +3229,11 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
             <translation>История навигации</translation>
         </message>
         <message>
+            <source>Update stopped · %1</source>
+            <extracomment>%1 summarizes the completed groups and copies.</extracomment>
+            <translation>Обновление остановлено · %1</translation>
+        </message>
+        <message>
             <source>Settings…</source>
             <translation>Настройки…</translation>
         </message>
@@ -3579,6 +3602,10 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
         <message>
             <source>Move here</source>
             <translation>Переместить сюда</translation>
+        </message>
+        <message>
+            <source>Choose another folder</source>
+            <translation>Выберите другую папку</translation>
         </message>
     </context>
     <context>
@@ -10246,10 +10273,6 @@ Changed: %2. Errors: %3.</source>
             <translation>Слева направо · Добавить %1 · Обновить %2 · %3</translation>
         </message>
         <message>
-            <source>No deletions. Select changed files below. Type conflicts are excluded. Close each successful copy report to continue to the next folder.</source>
-            <translation>Без удаления. Выберите изменённые файлы ниже. Конфликты типов пропускаются. Для перехода к следующей папке закройте отчёт об успешном копировании.</translation>
-        </message>
-        <message>
             <source>Update %1</source>
             <extracomment>%1 is the relative path of a file in the left folder.</extracomment>
             <translation>Обновить %1</translation>
@@ -10344,6 +10367,11 @@ Changed: %2. Errors: %3.</source>
         <message>
             <source>No matches</source>
             <translation>Нет совпадений</translation>
+        </message>
+        <message>
+            <source>Excluded: %1 · No deletions. Select changed files below.</source>
+            <extracomment>%1 counts unselected changes and incompatible objects.</extracomment>
+            <translation>Исключено: %1 · Без удаления. Выберите изменённые файлы ниже.</translation>
         </message>
         <message>
             <source>Previous</source>
@@ -10690,6 +10718,10 @@ Existing   %2</source>
             <translation>Чтение конфликтов…</translation>
         </message>
         <message>
+            <source>Find a conflict</source>
+            <translation>Найти конфликт</translation>
+        </message>
+        <message>
             <source>All</source>
             <translation>Все</translation>
         </message>
@@ -10702,8 +10734,33 @@ Existing   %2</source>
             <translation>Папки</translation>
         </message>
         <message>
+            <source>Edit plan</source>
+            <translation>Редактор плана</translation>
+        </message>
+        <message>
+            <source>One at a time</source>
+            <translation>По одному</translation>
+        </message>
+        <message>
+            <source>Previous</source>
+            <translation>Назад</translation>
+        </message>
+        <message>
+            <source>Next</source>
+            <translation>Далее</translation>
+        </message>
+        <message>
+            <source>Apply to %1 similar conflicts</source>
+            <extracomment>%1 counts visible, verified conflicts of exactly the same type.</extracomment>
+            <translation>Применить к аналогичным (%1)</translation>
+        </message>
+        <message>
             <source>Clear selection</source>
             <translation>Снять выделение</translation>
+        </message>
+        <message>
+            <source>Nothing will be copied.</source>
+            <translation>Ничего не будет скопировано.</translation>
         </message>
         <message>
             <source>Select rows, then choose an action. New conflicts are skipped. Suggested names are checked again before writing.</source>
