@@ -99,7 +99,7 @@
   {"id": "D11", "priority": "P2", "status": "deferred", "reason": "outside-v1-ch16", "evidence": "volume-scope.md"},
   {"id": "D12", "priority": "P2", "status": "met", "sha": "b7709dbbdcaf4019b9f0138704bd1f298ae0b310", "evidence": "image-privacy.md"},
   {"id": "E01", "priority": "P0", "status": "met", "sha": "27cb39a281ca7c7b592e7bbea0c7ef74eae25de3", "evidence": "portal-filters.md"},
-  {"id": "E02", "priority": "P0", "status": "unassessed"},
+  {"id": "E02", "priority": "P0", "status": "met", "sha": "cbc5fada7c3a6315157679e6222bbf56b5bd680d", "evidence": "portal-parent.md"},
   {"id": "E03", "priority": "P1", "status": "unassessed"},
   {"id": "E04", "priority": "P1", "status": "unassessed"},
   {"id": "E05", "priority": "P1", "status": "unassessed"},
