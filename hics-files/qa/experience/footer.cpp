@@ -17,6 +17,7 @@
 #include <QGuiApplication>
 #include <QPointer>
 #include <QQmlEngine>
+#include <QQmlExpression>
 #include <QQmlProperty>
 #include <QQuickItem>
 #include <QQuickWindow>
@@ -61,6 +62,7 @@ static void probe(QQuickWindow *w, QQmlEngine *) {
     frame();
     check(label->property("contentHeight").toDouble() > 17, "large text");
   }
+#include "ux-path.inc"
 #include "ux-grid.inc"
 #include "pair-navigation.inc"
 #include "name-review.inc"

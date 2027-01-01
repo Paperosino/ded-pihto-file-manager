@@ -406,7 +406,7 @@ QString FormatHelper::elideToWidth(const QString& text, QVariantList prefixWidth
 // Limit name comparisons to the local model neighbourhood. Never look up
 // paths or modify the display role used for accessibility and file operations.
 QString FormatHelper::gridCaption(const QString& name, const QFont& font, qreal width,
-                                  QObject* model, int row, int count) const
+                                  QObject* model, int row, int count, const QString& uri) const
 {
     if (!(width > 0)) return {};
     const QFontMetricsF metrics(font);
@@ -424,9 +424,23 @@ QString FormatHelper::gridCaption(const QString& name, const QFont& font, qreal 
         }
         return first + QChar(u'\n') + last;
     };
-    QTextBoundaryFinder finder(QTextBoundaryFinder::Grapheme, body);
+    // The model strips zero-width joiners. Project the original cluster
+    // boundaries onto the safe label without reintroducing hidden controls.
+    auto original = body;
+    if (uri.contains(QStringLiteral("%E2%80%8D"), Qt::CaseInsensitive) || uri.contains(QChar(0x200d))) {
+        const auto leaf = QUrl(uri, QUrl::StrictMode).fileName(QUrl::FullyDecoded);
+        if (QString(leaf).remove(QChar(0x200d)) == body) original = leaf;
+    }
+    QTextBoundaryFinder finder(QTextBoundaryFinder::Grapheme, original);
     QList<qsizetype> cuts{0};
-    while (finder.toNextBoundary() >= 0) cuts.append(finder.position());
+    qsizetype offset = 0;
+    while (finder.toNextBoundary() >= 0) {
+        const auto boundary = finder.position();
+        const auto cluster = QStringView(original).mid(offset, boundary-offset);
+        const auto length = cluster.size() - (original == body ? 0 : cluster.count(QChar(0x200d)));
+        if (length) cuts.append(cuts.last() + length);
+        offset = boundary;
+    }
     qsizetype split = 0;
     while (split+1 < cuts.size() && fits(body.left(cuts[split+1]))) ++split;
     if (!split) return elideName(name, font, width);
@@ -631,6 +645,19 @@ QString FormatHelper::displayName(const QString& value) const
 void FormatHelper::copyPlainPath(const QString& path) const
 {
     if (!path.isEmpty()) hics::FilenameClipboardReader::publishText(path);
+}
+
+QString FormatHelper::displayLocation(const QString& uri) const
+{
+    if (uri.isEmpty() || uri.startsWith(u'/')) return displayLiteralPath(uri);
+    const QUrl url(uri, QUrl::StrictMode);
+    if (!url.isValid() || url.scheme().isEmpty()) return QStringLiteral("…");
+    if (uri.startsWith("file:///") && !url.hasQuery() && !url.hasFragment())
+        return displayPath(uri);
+    if (url.host().isEmpty() && !url.path().startsWith(u'/'))
+        return url.scheme() + QStringLiteral(":…");
+    return displayLiteralPath(url.toString(QUrl::RemoveUserInfo | QUrl::RemoveQuery
+                                          | QUrl::RemoveFragment | QUrl::FullyEncoded));
 }
 
 QString FormatHelper::displayPath(const QString& value) const

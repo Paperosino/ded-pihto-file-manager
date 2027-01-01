@@ -17,6 +17,7 @@ if (qgetenv("FOOTER_MODE").startsWith("ux-grid")) {
                   c->property("contentWidth").toReal() <= c->width()+1 &&
                   rect(grid).contains(rect(c)), "unclipped caption");
         auto name = r->property("name").toString();
+        check(text.contains("👩") == text.contains("💻") && !text.contains("👩\u2069\n"), "intact emoji");
         auto clean = text.remove(QChar(0x2068)).remove(QChar(0x2069)).remove('\n');
         auto suffix = name.contains(".tar.gz") ? ".tar.gz" : name.contains(".txt") ? ".txt" : ".pdf";
         check(clean.endsWith(suffix) && clean.contains(name.contains("-3") ? "3" : "2"),

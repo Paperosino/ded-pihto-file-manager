@@ -81,6 +81,8 @@ elif [[ $3 == sortkeys ]]; then
     touch -d @100 "$base/home/image.png"
     touch -d @200 "$base/home/"{a,b}.txt
     touch -d @300 "$base/home/z.txt"
+elif [[ $3 == ux-path ]]; then
+    mkdir "$base/home/Музыка"
 elif [[ $3 == ux-grid* ]]; then
     for i in 2 3; do
         touch "$base/home/Отчёт-январь-2026-версия-$i.pdf" "$base/home/Проект 100% 👩‍💻-версия-$i-итоговый-архив.tar.gz" "$base/home/تقرير-2026-$i-ملف-طويل-جداً.txt"

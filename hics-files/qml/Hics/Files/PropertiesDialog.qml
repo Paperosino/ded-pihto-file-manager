@@ -529,7 +529,7 @@ Dialog {
                     PropertyField {
                         Layout.fillWidth: true
                         label: qsTr("Location")
-                        value: metadata.requestedUri
+                        value: Format.displayLocation(metadata.requestedUri)
                     }
                     PropertyField {
                         objectName: "cloudStatus"

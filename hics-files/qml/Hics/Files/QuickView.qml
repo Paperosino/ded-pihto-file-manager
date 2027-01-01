@@ -905,7 +905,7 @@ Dialog {
             Label {
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
-                text: copyPreview.failed ? qsTr("Could not copy preview") : quickView.entryUri
+                text: copyPreview.failed ? qsTr("Could not copy preview") : Format.displayLocation(quickView.entryUri)
                 color: copyPreview.failed ? Theme.error : Theme.mOnSurfaceVariant
                 elide: Text.ElideMiddle
                 font.pixelSize: Theme.fontSmall

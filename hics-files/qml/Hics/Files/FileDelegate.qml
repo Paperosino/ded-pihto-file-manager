@@ -731,7 +731,7 @@ Rectangle {
             id: captionLabel
             readonly property string plainCaption: !visible || row.disposing ? "" : row.controller.compactGrid
                 ? Format.elideName(row.name, font, width)
-                : Format.gridCaption(row.name, font, width, row.controller.directoryModel, row.index, row.controller.entryCount)
+                : Format.gridCaption(row.name, font, width, row.controller.directoryModel, row.index, row.controller.entryCount, row.entryUri)
             readonly property string highlighted: visible ? row.marked(plainCaption) : ""
             // REQ-A11Y-012: the caption is the row's name drawn again under the icon.
             Accessible.ignored: true
