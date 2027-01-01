@@ -1675,7 +1675,7 @@ ApplicationWindow {
     font.family: Theme.fontFamily
     header: Rectangle {
         enabled: !activeFileView.newFolderEditing
-        height: Math.max(Theme.scaled(window.width < 1400 && actionStrip.visible ? 120 : 72), headerGrid.implicitHeight
+        height: Math.max(Theme.scaled(headerGrid.columns === 1 && actionStrip.visible ? 120 : 72), headerGrid.implicitHeight
                          + Theme.medium * 2)
         color: Theme.surfaceContainer
         GridLayout {
@@ -1684,19 +1684,44 @@ ApplicationWindow {
             // columns only fit once the window leaves room for navigation plus actions.
             // Below that the rows stack; at 1100 px a two-column grid pushed the actions
             // toolbar sixty pixels past the window edge.
-            columns: window.width < 1400 ? 1 : 2
+            columns: toolbarEditor.navigation.rows === 2 || window.width <
+                     (toolbarEditor.navigation.rows === 1 ? 1200 : 1400) ? 1 : 2
             rowSpacing: Theme.small
             columnSpacing: Theme.small
             anchors.fill: parent
             anchors.margins: Theme.medium
-            RowLayout {
+            GridLayout {
+                id: navigationStripItem
                 objectName: "navigationToolbar"
                 Layout.fillWidth: true
-                spacing: window.narrowPlaces ? Theme.spaceXS : Theme.small
+                columnSpacing: window.narrowPlaces ? Theme.spaceXS : Theme.small
+                readonly property var slots: toolbarEditor.navKeys.filter(k =>
+                    (k !== "firstLocationTab" || window.tabLocations.length === 1) &&
+                    (window.width >= 900 || (!k.startsWith(":") && !k.startsWith("|"))))
+                Repeater {
+                    model: navigationStripItem.slots.filter(k => k.startsWith("|") || k.startsWith(":"))
+                    delegate: Item {
+                        required property string modelData
+                        Layout.row: 0
+                        Layout.column: 2 + navigationStripItem.slots.indexOf(modelData)
+                        Layout.fillWidth: modelData.startsWith("|")
+                        implicitWidth: Theme.spaceXS
+                        implicitHeight: Theme.iconStandard
+                        Rectangle {
+                            anchors.centerIn: parent
+                            width: 1
+                            height: parent.height
+                            color: Theme.outline
+                            visible: parent.modelData.startsWith(":")
+                        }
+                    }
+                }
                 NavigationButton {
                     id: applicationMenuButton
                     onClicked: window.openApplicationMenu()
                     objectName: "applicationMenuButton"
+                    Layout.row: 0
+                    Layout.column: 0
                     text: qsTr("Application menu")
                     toolTipText: qsTr("Application menu")
                     symbol: "menu"
@@ -1905,6 +1930,9 @@ ApplicationWindow {
                 NavigationButton {
                     onClicked: registry.dispatch("places")
                     objectName: "placesButton"
+                    Layout.row: 0
+                    Layout.column: 2 + navigationStripItem.slots.indexOf("placesButton")
+                    visible: navigationStripItem.slots.includes("placesButton")
                     text: qsTr("Places")
                     symbol: "folder_special"
                     compact: true
@@ -1913,6 +1941,8 @@ ApplicationWindow {
                 NavigationButton {
                     onClicked: window.returnToResults()
                     objectName: "returnToResults"
+                    Layout.row: 0
+                    Layout.column: 1
                     visible: window.resultReturn?.pane === window.activeFileView &&
                              window.resultReturn?.key === window.trail(window.activeTab).key
                     enabled: !window.anyModalOpen && !window.activeFolder?.busy
@@ -1923,6 +1953,9 @@ ApplicationWindow {
                 HistoryButton {
                     delta: -1
                     objectName: "backButton"
+                    Layout.row: 0
+                    Layout.column: 2 + navigationStripItem.slots.indexOf("backButton")
+                    visible: navigationStripItem.slots.includes("backButton")
                     text: qsTr("Back")
                     symbol: "arrow_back"
                     enabled: activeFileView.canNavigateBack
@@ -1930,6 +1963,9 @@ ApplicationWindow {
                 HistoryButton {
                     delta: 1
                     objectName: "forwardButton"
+                    Layout.row: 0
+                    Layout.column: 2 + navigationStripItem.slots.indexOf("forwardButton")
+                    visible: navigationStripItem.slots.includes("forwardButton")
                     text: qsTr("Forward")
                     symbol: "arrow_forward"
                     enabled: activeFileView.canNavigateForward
@@ -1937,6 +1973,9 @@ ApplicationWindow {
                 NavigationButton {
                     onClicked: activeFileView.navigateHome()
                     objectName: "homeButton"
+                    Layout.row: 0
+                    Layout.column: 2 + navigationStripItem.slots.indexOf("homeButton")
+                    visible: navigationStripItem.slots.includes("homeButton")
                     text: qsTr("Home")
                     symbol: "home"
                     compact: true
@@ -1944,6 +1983,9 @@ ApplicationWindow {
                 NavigationButton {
                     onClicked: activeFileView.navigateUp()
                     objectName: "upButton"
+                    Layout.row: 0
+                    Layout.column: 2 + navigationStripItem.slots.indexOf("upButton")
+                    visible: navigationStripItem.slots.includes("upButton")
                     enabled: activeFileView.canNavigateUp
                     toolTipText: {
                         const parent = activeFileView.parentTarget;
@@ -1962,15 +2004,19 @@ ApplicationWindow {
                 }
                 NewHereButton {
                     objectName: "firstLocationTab"
-                    visible: window.tabLocations.length === 1
+                    Layout.row: 0
+                    Layout.column: 2 + navigationStripItem.slots.indexOf("firstLocationTab")
+                    visible: navigationStripItem.slots.includes("firstLocationTab")
                 }
                 Item {
                     id: pathBar
                     objectName: "navigationPathBar"
+                    Layout.row: 0
+                    Layout.column: 2 + navigationStripItem.slots.indexOf("navigationPathBar")
                     readonly property bool editing: address.activeFocus || address.text
                                                     !== folder.location
                     readonly property string location: activeFileView.activeLocation
-                    Layout.minimumWidth: headerGrid.columns === 2 ? Math.round(headerGrid.width * 0.39) : Theme.scaled(140)
+                    Layout.minimumWidth: headerGrid.columns === 2 ? Math.round(headerGrid.width * toolbarEditor.navigation.percent / 100) : Theme.scaled(140)
                     Layout.fillWidth: true
                     implicitHeight: Math.max(address.implicitHeight, editPath.implicitHeight)
                     LayoutMirroring.enabled: false
@@ -2195,6 +2241,8 @@ ApplicationWindow {
                         event.accepted = true;
                     }
                     objectName: "cancelAddressButton"
+                    Layout.row: 0
+                    Layout.column: navigationStripItem.slots.length + 2
                     text: qsTr("Discard path input")
                     symbol: "close"
                     compact: true
@@ -5366,6 +5414,7 @@ ApplicationWindow {
         id: toolbarEditor
         store: primaryFolder
         registryModel: registry
+        navigationStrip: navigationStripItem
         strip: actionStrip
     }
     PairedNavigation {

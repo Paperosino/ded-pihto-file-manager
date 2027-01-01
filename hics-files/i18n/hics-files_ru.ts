@@ -10094,6 +10094,35 @@ Changed: %2. Errors: %3.</source>
     <context>
         <name>ToolbarEditor</name>
         <message>
+            <source>Address bar</source>
+            <translation>Адресная строка</translation>
+        </message>
+        <message>
+            <source>Fixed divider</source>
+            <translation>Разделитель</translation>
+        </message>
+        <message>
+            <source>Navigation</source>
+            <translation>Навигация</translation>
+        </message>
+        <message>
+            <source>Auto</source>
+            <translation>Авто</translation>
+        </message>
+        <message>
+            <source>One row</source>
+            <translation>Один ряд</translation>
+        </message>
+        <message>
+            <source>Two rows</source>
+            <translation>Два ряда</translation>
+        </message>
+        <message>
+            <source>Address %1%</source>
+            <extracomment>%1 is the minimum address bar width as a percentage of the toolbar.</extracomment>
+            <translation>Адрес %1%</translation>
+        </message>
+        <message>
             <source>View and selection</source>
             <translation>Вид и выделение</translation>
         </message>

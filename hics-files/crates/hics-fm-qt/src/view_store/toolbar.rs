@@ -15,7 +15,46 @@ struct Profile {
 
 #[derive(Deserialize, serde::Serialize)]
 #[serde(deny_unknown_fields)]
+struct Navigation {
+    order: Vec<String>,
+    hidden: Vec<String>,
+    percent: u8,
+    rows: u8,
+}
+
+impl Navigation {
+    fn valid(&self) -> bool {
+        let keys: BTreeSet<_> = self.order.iter().map(String::as_str).collect();
+        let base = [
+            "placesButton",
+            "backButton",
+            "forwardButton",
+            "homeButton",
+            "upButton",
+            "firstLocationTab",
+            "navigationPathBar",
+        ];
+        self.rows <= 2
+            && matches!(self.percent, 35 | 39 | 45 | 50)
+            && keys.len() == self.order.len()
+            && keys.len() <= base.len() + 4
+            && base.iter().all(|key| keys.contains(key))
+            && keys.iter().all(|key| {
+                base.contains(key) || matches!(key.as_bytes(), [b'|' | b':', b'1'..=b'4'])
+            })
+            && self
+                .hidden
+                .iter()
+                .all(|key| base.contains(&key.as_str()) && key != "navigationPathBar")
+            && self.hidden.iter().collect::<BTreeSet<_>>().len() == self.hidden.len()
+    }
+}
+
+#[derive(Deserialize, serde::Serialize)]
+#[serde(deny_unknown_fields)]
 struct Layout {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    navigation: Option<Navigation>,
     labels: bool,
     order: Vec<String>,
     hidden: Vec<String>,
@@ -23,7 +62,10 @@ struct Layout {
 
 impl Layout {
     fn valid(&self) -> bool {
-        let Self { labels: _, order, hidden } = self;
+        let Self { labels: _, order, hidden, navigation } = self;
+        if !navigation.as_ref().is_none_or(Navigation::valid) {
+            return false;
+        }
         let keys: BTreeSet<_> = order.iter().collect();
         order.len() <= 96
             && keys.len() == order.len()

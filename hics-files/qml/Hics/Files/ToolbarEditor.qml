@@ -9,6 +9,19 @@ Dialog {
     required property var store
     required property var registryModel
     required property Item strip
+    required property Item navigationStrip
+    property bool editingNavigation: false
+    readonly property var defaultNavigation: ({order:["placesButton","backButton","forwardButton","homeButton",
+        "upButton","firstLocationTab","navigationPathBar"], hidden:[], percent:39, rows:0})
+    readonly property var navigation: layout.navigation || defaultNavigation
+    readonly property var navKeys: navigation.order.filter(key => !navigation.hidden.includes(key))
+    readonly property var draftLayout: !draft ? layout : draft.compact ? draft.small : draft.full
+    function changeNavigation(values: var): void {
+        const next = Object.assign({}, draft)
+        next[next.compact ? "small" : "full"] = Object.assign({}, draftLayout,
+            {navigation:Object.assign({}, draftLayout.navigation || defaultNavigation, values)})
+        draft = next
+    }
     readonly property var defaults: [
         "#view", "selectionButton", "viewButton", "sortSlot", "openMenuButton",
         "#edit", "copyFilesButton", "copyToButton", "pasteFilesButton", "moveToButton", "renameButton",
@@ -24,7 +37,7 @@ Dialog {
     property bool failed: false
     readonly property var current: profile || initial()
     readonly property var layout: current.compact ? current.small : current.full
-    readonly property var editing: !draft ? layout : draft.compact ? draft.small : draft.full
+    readonly property var editing: editingNavigation ? (draftLayout.navigation || defaultNavigation) : draftLayout
     readonly property var extras: layout.order.filter(key => key.startsWith("@"))
     readonly property var available: catalog ? registryModel.actions.filter(a => a.code && /^[A-Za-z0-9._-]{1,96}$/.test(a.code)
                                                 && !editing.order.includes("@" + a.code)) : []
@@ -44,6 +57,7 @@ Dialog {
                 full:{labels:true, order:defaults.slice(), hidden:[]}}
     }
     function showEditor(): void {
+        editingNavigation = false
         draft = JSON.parse(JSON.stringify(current))
         failed = false
         catalog = false
@@ -51,9 +65,13 @@ Dialog {
         list.currentIndex = 0
         list.forceActiveFocus()
     }
-    function replaceLayout(order: var, hidden: var, labels: bool): void {
+    function replaceLayout(order: var, hidden: var, labels: var): void {
         const next = Object.assign({}, draft)
-        next[next.compact ? "small" : "full"] = {order, hidden, labels}
+        if (editingNavigation) {
+            changeNavigation({order, hidden})
+            return
+        }
+        next[next.compact ? "small" : "full"] = Object.assign({}, draftLayout, {order, hidden, labels})
         draft = next
     }
     function selectCompact(compact: bool): void {
@@ -62,10 +80,12 @@ Dialog {
         list.currentIndex = 0
     }
     function titleFor(key: string): string {
+        if (key === "navigationPathBar") return qsTr("Address bar")
+        if (key.startsWith(":")) return qsTr("Fixed divider")
         if (key.startsWith("#")) return groups[key] || key
         if (key.startsWith("|")) return qsTr("Flexible space")
         if (key.startsWith("@")) return registryModel.actions.find(a => a.code === key.slice(1))?.title || key.slice(1)
-        const button = Array.from(strip.children).find(c => c.objectName === key)
+        const button = Array.from((editingNavigation ? navigationStrip : strip).children).find(c => c.objectName === key)
         return button?.text || key
     }
     function toggleKey(key: string): void {
@@ -82,10 +102,10 @@ Dialog {
         list.currentIndex = at
         list.positionViewAtIndex(at, ListView.Contain)
     }
-    function addSpace(): void {
+    function addSpace(prefix: string): void {
         let n = 1
-        while (editing.order.includes("|" + n)) ++n
-        insert("|" + n)
+        while (editing.order.includes(prefix + n)) ++n
+        insert(prefix + n)
     }
     function remove(key: string): void {
         replaceLayout(editing.order.filter(k => k !== key), editing.hidden.filter(k => k !== key), editing.labels)
@@ -164,29 +184,69 @@ Dialog {
             }
             Item { Layout.fillWidth: true }
             ToolbarButton {
+                objectName: "toolbarNavigation"
+                onClicked: {
+                    editor.catalog = false
+                    editor.editingNavigation = !editor.editingNavigation
+                    list.currentIndex = 0
+                    list.positionViewAtBeginning()
+                }
+                text: qsTr("Navigation")
+                symbol: "explore"
+                compact: editor.width < Theme.scaled(560)
+                checked: editor.editingNavigation
+            }
+            ToolbarButton {
                 onClicked: editor.replaceLayout(editor.editing.order, editor.editing.hidden, !editor.editing.labels)
+                visible: !editor.editingNavigation
                 objectName: "toolbarLabels"
                 text: qsTr("Labels")
                 symbol: "view_list"
                 compact: editor.width < Theme.scaled(480)
-                checked: editor.editing.labels
+                checked: editor.draftLayout.labels
             }
         }
         RowLayout {
             ToolbarButton {
+                visible: editor.editingNavigation
+                objectName: "toolbarRowsMode"
+                text: !editor.editing.rows ? qsTr("Auto") : editor.editing.rows === 1 ? qsTr("One row") : qsTr("Two rows")
+                onClicked: editor.changeNavigation({rows:(editor.editing.rows + 1) % 3})
+            }
+            ToolbarButton {
+                visible: editor.editingNavigation
+                objectName: "toolbarPathWidth"
+                //: %1 is the minimum address bar width as a percentage of the toolbar.
+                text: qsTr("Address %1%").arg(editor.editing.percent || 39)
+                onClicked: {
+                    const sizes = [35, 39, 45, 50]
+                    editor.changeNavigation({percent:sizes[(sizes.indexOf(editor.editing.percent) + 1) % 4]})
+                }
+            }
+            ToolbarButton {
+                visible: editor.editingNavigation
+                enabled: editor.editing.order.length < 11
+                objectName: "toolbarDivider"
+                text: qsTr("Fixed divider")
+                symbol: "vertical_align_center"
+                compact: true
+                onClicked: editor.addSpace(":")
+            }
+            ToolbarButton {
                 onClicked: editor.catalog = !editor.catalog
+                visible: !editor.editingNavigation
                 objectName: "toolbarCatalog"
                 text: editor.catalog ? qsTr("Back") : qsTr("Add command")
                 symbol: editor.catalog ? "arrow_back" : "add"
                 enabled: editor.catalog || editor.editing.order.length < 96
             }
             ToolbarButton {
-                onClicked: editor.addSpace()
+                onClicked: editor.addSpace("|")
                 objectName: "toolbarSpace"
                 text: qsTr("Flexible space")
                 symbol: "add"
                 visible: !editor.catalog
-                enabled: editor.editing.order.length < 96
+                enabled: editor.editing.order.length < (editor.editingNavigation ? 11 : 96)
                 compact: editor.width < Theme.scaled(480)
             }
             Item { Layout.fillWidth: true }
@@ -195,7 +255,7 @@ Dialog {
                 objectName: "toolbarClear"
                 text: qsTr("Hide all")
                 symbol: "remove"
-                visible: !editor.catalog
+                visible: !editor.catalog && !editor.editingNavigation
                 compact: true
             }
         }
@@ -215,7 +275,7 @@ Dialog {
                 required property int index
                 readonly property string key: editor.catalog ? "@" + (editor.available[index]?.code ?? "") : editor.editing.order[index] ?? ""
                 readonly property bool group: key.startsWith("#")
-                readonly property bool removable: key.startsWith("@") || key.startsWith("|")
+                readonly property bool removable: key.startsWith("@") || key.startsWith("|") || key.startsWith(":")
                 readonly property bool hidden: editor.editing.hidden.includes(key)
                 objectName: "toolbarRow-" + key
                 width: list.width - Theme.spaceL
@@ -275,6 +335,7 @@ Dialog {
                     }
                     ToolbarButton {
                         onClicked: editor.catalog ? editor.insert(row.key) : row.removable ? editor.remove(row.key) : editor.toggleKey(row.key)
+                        enabled: row.key !== "navigationPathBar"
                         objectName: "toolbarToggle-" + row.key
                         text: editor.catalog ? qsTr("Add command") : row.removable ? qsTr("Remove") : row.hidden ? qsTr("Show") : qsTr("Hide")
                         symbol: editor.catalog ? "add" : row.removable ? "remove" : "visibility"

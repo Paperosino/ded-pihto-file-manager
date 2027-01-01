@@ -86,6 +86,49 @@ if (qgetenv("FOOTER_MODE").startsWith("toolbar-")) {
                 select->x() - view->x() - view->width() > 50,
             "real ordered buttons and flexible space");
   };
+  if (qgetenv("FOOTER_MODE").startsWith("toolbar-nav")) {
+    w->resize(1920, 900);
+    frame();
+    const bool restart = qgetenv("FOOTER_MODE") == "toolbar-nav-restart";
+    if (!restart) {
+      open();
+      click(item("toolbarNavigation"));
+      click(find("toolbarToggle-placesButton"));
+      drag("homeButton", "backButton");
+      click(item("toolbarRowsMode"));
+      click(item("toolbarPathWidth"));
+      drag("navigationPathBar", "forwardButton");
+      click(item("toolbarDivider"));
+      click(item("toolbarSpace"));
+      require(w->grabWindow().save("/work/navigation.png"), "capture");
+      apply();
+    }
+    const auto nav = saved()["small"].toObject()["navigation"].toObject();
+    require(nav["percent"].toInt() == 45 && nav["rows"].toInt() == 1 &&
+            nav["order"].toArray().size() == 9, "navigation profile");
+    require(!item("placesButton")->isVisible() &&
+            rect(item("homeButton")).right() < rect(item("backButton")).left(),
+            "navigation order and visibility");
+    require(rect(item("navigationPathBar")).right() < rect(item("forwardButton")).left(), "address moved");
+    require(item("navigationPathBar")->width() > 840, "address reservation");
+    require(w->grabWindow().save("/work/navigation-result.png"), "layout");
+    if (restart) {
+      open();
+      click(item("toolbarNavigation"));
+      click(item("toolbarRowsMode"));
+      apply();
+      require(rect(strip).top() >= rect(item("navigationToolbar")).bottom(), "two rows");
+      open();
+      click(item("toolbarReset"));
+      apply();
+      require(item("placesButton")->isVisible() &&
+              rect(item("backButton")).right() < rect(item("homeButton")).left(),
+              "restore navigation defaults");
+    }
+    fprintf(stderr, "PASS footer navigation restart=%d\n", restart);
+    qApp->quit();
+    return;
+  }
   if (qgetenv("FOOTER_MODE") == "toolbar-edit") {
     open();
     require(w->grabWindow().save("/work/editor.png"), "editor frame");

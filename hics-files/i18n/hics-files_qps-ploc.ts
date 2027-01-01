@@ -10094,6 +10094,35 @@ Changed: %2. Errors: %3.</source>
     <context>
         <name>ToolbarEditor</name>
         <message>
+            <source>Address bar</source>
+            <translation>Ĥíĉš Fíĺéš: Áđđŕéšš ƀáŕ···</translation>
+        </message>
+        <message>
+            <source>Fixed divider</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒíẋéđ đíṽíđéŕ····</translation>
+        </message>
+        <message>
+            <source>Navigation</source>
+            <translation>Ĥíĉš Fíĺéš: Ńáṽíĝáţíóń···</translation>
+        </message>
+        <message>
+            <source>Auto</source>
+            <translation>Ĥíĉš Fíĺéš: Áúţó·</translation>
+        </message>
+        <message>
+            <source>One row</source>
+            <translation>Ĥíĉš Fíĺéš: Óńé ŕóŵ··</translation>
+        </message>
+        <message>
+            <source>Two rows</source>
+            <translation>Ĥíĉš Fíĺéš: Ţŵó ŕóŵš··</translation>
+        </message>
+        <message>
+            <source>Address %1%</source>
+            <extracomment>%1 is the minimum address bar width as a percentage of the toolbar.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Áđđŕéšš %1%···</translation>
+        </message>
+        <message>
             <source>View and selection</source>
             <translation>Ĥíĉš Fíĺéš: Ṽíéŵ áńđ šéĺéĉţíóń······</translation>
         </message>
