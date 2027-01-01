@@ -184,7 +184,7 @@ Rectangle {
         Item {
             id: listIconSlot
             anchors.centerIn: iconSlot
-            width: Math.min(iconSlot.width, iconSlot.font.pixelSize)
+            width: row.controller.listThumbnailSize || Math.min(iconSlot.width, iconSlot.font.pixelSize)
             height: width
             visible: !selectionBox.active
         }
@@ -499,6 +499,7 @@ Rectangle {
         sourceComponent: Component {
             Item {
                 id: thumbnailSlot
+                objectName: "fileThumbnailSlot"
                 readonly property bool ready: picture.ready
                 // Reused delegates must drop old pixels even for edits at the same URI.
                 readonly property string generation: JSON.stringify([row.entryUri, row.sizeBytes,

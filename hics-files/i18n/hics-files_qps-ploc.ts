@@ -1522,6 +1522,15 @@ Méŕĝé ĉómƀíńéš áĺĺ ƒóĺđéŕ ṕáíŕš áńđ áđđš óńĺ
             <translation>Ĥíĉš Fíĺéš: Ţĥé šýšţém ĉóúĺđ ńóţ óṕéń ţĥé ƒíĺé. Ĉĥéĉķ ţĥé đéƒáúĺţ áṕṕĺíĉáţíóń áńđ áĉĉéšš ṕéŕmíššíóńš.·······························</translation>
         </message>
         <message>
+            <source>%1 px</source>
+            <extracomment>%1 is the side length of a list thumbnail in pixels.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: %1 ṕẋ·</translation>
+        </message>
+        <message>
+            <source>List thumbnail size</source>
+            <translation>Ĥíĉš Fíĺéš: Ĺíšţ ţĥúmƀńáíĺ šížé······</translation>
+        </message>
+        <message>
             <source>Show selection checkboxes</source>
             <translation>Ĥíĉš Fíĺéš: Šĥóŵ šéĺéĉţíóń ĉĥéĉķƀóẋéš········</translation>
         </message>

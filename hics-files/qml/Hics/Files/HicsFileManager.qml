@@ -2953,6 +2953,25 @@ ApplicationWindow {
                                         }
                                     }
                                 }
+                                HicsMenu {
+                                    objectName: "listThumbnailMenu"
+                                    title: qsTr("List thumbnail size")
+                                    Repeater {
+                                        model: [0, 32, 48, 64]
+                                        delegate: MenuOption {
+                                            required property int modelData
+                                            objectName: "listThumbnail" + modelData
+                                            //: %1 is the side length of a list thumbnail in pixels.
+                                            text: modelData > 0 ? qsTr("%1 px").arg(modelData) : qsTr("Automatic")
+                                            checkable: true
+                                            checked: hicsPreferences.listThumbnailSize === modelData
+                                            onTriggered: {
+                                                hicsPreferences.requestListThumbnailSize(modelData);
+                                                checked = Qt.binding(() => hicsPreferences.listThumbnailSize === modelData);
+                                            }
+                                        }
+                                    }
+                                }
                                 HicsMenuItem {
                                     onTriggered: {
                                         registry.dispatch("toggleDensity");

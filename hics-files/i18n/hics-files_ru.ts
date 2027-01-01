@@ -1522,6 +1522,15 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
             <translation>Не удалось открыть файл. Проверьте приложение по умолчанию и права доступа.</translation>
         </message>
         <message>
+            <source>%1 px</source>
+            <extracomment>%1 is the side length of a list thumbnail in pixels.</extracomment>
+            <translation>%1 пикс.</translation>
+        </message>
+        <message>
+            <source>List thumbnail size</source>
+            <translation>Размер миниатюр списка</translation>
+        </message>
+        <message>
             <source>Show selection checkboxes</source>
             <translation>Показывать флажки выделения</translation>
         </message>

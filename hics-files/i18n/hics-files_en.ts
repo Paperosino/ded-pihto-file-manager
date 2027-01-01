@@ -1509,6 +1509,15 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
             <translation>The system could not open the file. Check the default application and access permissions.</translation>
         </message>
         <message>
+            <source>%1 px</source>
+            <extracomment>%1 is the side length of a list thumbnail in pixels.</extracomment>
+            <translation>%1 px</translation>
+        </message>
+        <message>
+            <source>List thumbnail size</source>
+            <translation>List thumbnail size</translation>
+        </message>
+        <message>
             <source>Show selection checkboxes</source>
             <translation>Show selection checkboxes</translation>
         </message>

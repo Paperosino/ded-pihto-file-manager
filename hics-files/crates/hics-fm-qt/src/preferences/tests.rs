@@ -764,3 +764,23 @@ fn preset_restore_preserves_fields_and_rejects_reuse() -> TestResult {
     }
     Ok(())
 }
+
+#[test]
+fn list_thumbnail_size_roundtrips_with_density() -> TestResult {
+    let dir = tempfile::tempdir()?;
+    let path = dir.path().join("config.toml");
+    fs::write(&path, "version=1\n[view]\nselection_boxes=true\n")?;
+    for size in [32, 48, 64, 0] {
+        save_setting(&path, Change::ListThumbnailSize(size)).map_err(|e| e.details)?;
+        save_setting(&path, Change::CompactRows(true)).map_err(|e| e.details)?;
+        let policy = load_policies(&path).map_err(|e| e.details)?;
+        assert_eq!(policy.11.list_thumbnail_size, size);
+        assert!(policy.11.selection_boxes);
+        assert!(policy.8);
+    }
+    for value in ["true", "-1", "63", "128"] {
+        fs::write(&path, format!("version=1\n[view]\nlist_thumbnail_size={value}\n"))?;
+        assert!(load_policies(&path).is_err());
+    }
+    Ok(())
+}

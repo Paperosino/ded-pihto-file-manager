@@ -299,9 +299,11 @@ FocusScope {
                                                                      activeLocation) : ""
     property int zoomLevel: Theme.defaultZoom
     readonly property int iconSize: Theme.iconSizes[zoomLevel]
-    readonly property int rowHeight: Math.max(Theme.touchRowMinimum, Math.round(
+    readonly property int listThumbnailSize: mode === "list" && hicsPreferences.listThumbnailSize > 0
+                                                 ? Theme.scaled(hicsPreferences.listThumbnailSize) : 0
+    readonly property int rowHeight: Math.max(Theme.touchRowMinimum, listThumbnailSize + Theme.rowIconInset, Math.round(
                                                   Theme.fileRowHeights[zoomLevel] * Theme.uiScale))
-    readonly property int rowIconWidth: Math.ceil(rowIconMetrics.advanceWidth)
+    readonly property int rowIconWidth: Math.max(listThumbnailSize, Math.ceil(rowIconMetrics.advanceWidth))
     // Preserve every requested column on narrow panes; only the viewport shrinks.
     property string propertyId: ""
     readonly property var propertyLabels: ({

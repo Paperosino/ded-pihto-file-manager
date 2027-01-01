@@ -75,6 +75,8 @@ ZIP
     cp "$base/home/archive.zip" "$base/archive-before"
 elif [[ $3 == names ]]; then
     for name in Readme README "a:b" NUL.txt plain; do printf "%s" "$name" >"$base/home/$name"; done
+elif [[ $3 == thumbs ]]; then
+    magick -size 96x96 gradient:orange-purple "$base/home/image.png"
 elif [[ $3 == sizes ]]; then
     mkdir "$base/home/folder"
     truncate -s 987654 "$base/home/folder/nested"
@@ -85,6 +87,7 @@ for n in {001..080}; do echo abc >"$base/home/file$n"; done
 fi
 g++ -shared -fPIC -o "$base/probe.so" "$probe" $(pkg-config --cflags --libs Qt6Quick Qt6Test)
 modes=("$3")
+if [[ $3 == thumbs ]]; then modes+=(thumbs-restart); fi
 if [[ $3 == widths ]]; then modes+=(widths-restart); fi
 if [[ $3 == builder-edit ]]; then modes+=(builder-restart); fi
 if [[ $3 == context-edit ]]; then modes+=(context-restart); fi

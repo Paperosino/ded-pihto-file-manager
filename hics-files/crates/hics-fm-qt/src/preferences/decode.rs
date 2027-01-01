@@ -74,6 +74,15 @@ pub(super) fn decode(bytes: &[u8]) -> Result<DocumentMut, Failure> {
         if table.get("hover_preview").is_some_and(|item| item.as_bool().is_none()) {
             return Err(Failure::new("invalid", "view.hover_preview must be a boolean"));
         }
+        if table
+            .get("list_thumbnail_size")
+            .is_some_and(|item| !matches!(item.as_integer(), Some(0 | 32 | 48 | 64)))
+        {
+            return Err(Failure::new(
+                "invalid",
+                "view.list_thumbnail_size expects 0, 32, 48 or 64",
+            ));
+        }
         if table.get("selection_boxes").is_some_and(|item| item.as_bool().is_none()) {
             return Err(Failure::new("invalid", "view.selection_boxes must be a boolean"));
         }
@@ -221,6 +230,12 @@ pub(super) fn policies(document: &DocumentMut) -> Policies {
             .and_then(|n| i32::try_from(n).ok())
             .unwrap_or(700),
         DesktopPolicy {
+            list_thumbnail_size: document
+                .get("view")
+                .and_then(|v| v.get("list_thumbnail_size"))
+                .and_then(toml_edit::Item::as_integer)
+                .and_then(|n| i32::try_from(n).ok())
+                .unwrap_or(0),
             selection_boxes: document
                 .get("view")
                 .and_then(|v| v.get("selection_boxes"))

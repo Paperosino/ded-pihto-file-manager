@@ -18,6 +18,7 @@ mod qobject {
         #[qproperty(bool, telemetry_enabled, cxx_name = "telemetryEnabled", READ, NOTIFY)]
         #[qproperty(bool, telemetry_decided, cxx_name = "telemetryDecided", READ, NOTIFY)]
         #[qproperty(bool, hover_preview, cxx_name = "hoverPreview", READ, NOTIFY)]
+        #[qproperty(i32, list_thumbnail_size, cxx_name = "listThumbnailSize", READ, NOTIFY)]
         #[qproperty(bool, selection_boxes, cxx_name = "selectionBoxes", READ, NOTIFY)]
         #[qproperty(
             bool,
@@ -119,6 +120,9 @@ mod qobject {
         #[cxx_name = "requestHoverPreview"]
         fn request_hover_preview(self: Pin<&mut PreferencesModel>, enabled: bool);
         #[qinvokable]
+        #[cxx_name = "requestListThumbnailSize"]
+        fn request_list_thumbnail_size(self: Pin<&mut PreferencesModel>, size: i32);
+        #[qinvokable]
         #[cxx_name = "requestSelectionBoxes"]
         fn request_selection_boxes(self: Pin<&mut PreferencesModel>, enabled: bool);
         #[qinvokable]
@@ -198,6 +202,7 @@ pub struct PreferencesModelRust {
     telemetry_enabled: bool,
     telemetry_decided: bool,
     hover_preview: bool,
+    list_thumbnail_size: i32,
     selection_boxes: bool,
     rename_select_basename_only: bool,
     ui_scale: i32,
@@ -223,6 +228,7 @@ enum Change {
     AutoMount(bool),
     Telemetry(bool),
     HoverPreview(bool),
+    ListThumbnailSize(i32),
     SelectionBoxes(bool),
     RenameSelection(bool),
     UiScale(i32),
@@ -255,6 +261,7 @@ enum SizeUnits {
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 struct DesktopPolicy {
+    list_thumbnail_size: i32,
     selection_boxes: bool,
     telemetry: Option<bool>,
     auto_mount: bool,
@@ -306,6 +313,7 @@ impl Default for PreferencesModelRust {
             telemetry_enabled: false,
             telemetry_decided: false,
             hover_preview: false,
+            list_thumbnail_size: 0,
             selection_boxes: false,
             rename_select_basename_only: true,
             ui_scale: 100,
@@ -333,6 +341,9 @@ impl Change {
             Self::AutoMount(enabled) => ("storage", "auto_mount_removable", value(enabled)),
             Self::Telemetry(enabled) => ("telemetry", "enabled", value(enabled)),
             Self::HoverPreview(enabled) => ("view", "hover_preview", value(enabled)),
+            Self::ListThumbnailSize(size) => {
+                ("view", "list_thumbnail_size", value(i64::from(size)))
+            },
             Self::SelectionBoxes(enabled) => ("view", "selection_boxes", value(enabled)),
             Self::RenameSelection(enabled) => {
                 ("interaction", "rename_select_basename_only", value(enabled))
@@ -576,6 +587,13 @@ impl qobject::PreferencesModel {
         }
         self.as_mut().start(Some(Change::HoverPreview(enabled)));
     }
+    fn request_list_thumbnail_size(mut self: Pin<&mut Self>, size: i32) {
+        if !matches!(size, 0 | 32 | 48 | 64) || *self.busy() || !*self.ready() {
+            return;
+        }
+        self.as_mut().start(Some(Change::ListThumbnailSize(size)));
+    }
+
     fn request_selection_boxes(mut self: Pin<&mut Self>, enabled: bool) {
         if *self.busy() || !*self.ready() {
             return;
@@ -674,7 +692,7 @@ impl qobject::PreferencesModel {
                     compact_rows,
                     theme_mode,
                     drag_open_folder_ms,
-                    DesktopPolicy { telemetry, auto_mount, selection_boxes },
+                    DesktopPolicy { telemetry, auto_mount, selection_boxes, list_thumbnail_size },
                 ),
                 bindings,
             )) => {
@@ -693,6 +711,7 @@ impl qobject::PreferencesModel {
                 self.as_mut().rust_mut().telemetry_enabled = telemetry.unwrap_or(false);
                 self.as_mut().rust_mut().telemetry_decided = telemetry.is_some();
                 self.as_mut().rust_mut().hover_preview = hover_preview;
+                self.as_mut().rust_mut().list_thumbnail_size = list_thumbnail_size;
                 self.as_mut().rust_mut().selection_boxes = selection_boxes;
                 self.as_mut().rust_mut().rename_select_basename_only = rename_basename;
                 self.as_mut().rust_mut().ui_scale = ui_scale;
@@ -714,6 +733,7 @@ impl qobject::PreferencesModel {
                     self.as_mut().rust_mut().telemetry_enabled = false;
                     self.as_mut().rust_mut().telemetry_decided = false;
                     self.as_mut().rust_mut().hover_preview = false;
+                    self.as_mut().rust_mut().list_thumbnail_size = 0;
                     self.as_mut().rust_mut().selection_boxes = false;
                     self.as_mut().rust_mut().rename_select_basename_only = true;
                     self.as_mut().rust_mut().ui_scale = 100;
@@ -746,6 +766,7 @@ impl qobject::PreferencesModel {
         self.as_mut().telemetry_enabled_changed();
         self.as_mut().telemetry_decided_changed();
         self.as_mut().hover_preview_changed();
+        self.as_mut().list_thumbnail_size_changed();
         self.as_mut().selection_boxes_changed();
         self.as_mut().rename_select_basename_only_changed();
         self.as_mut().ui_scale_changed();

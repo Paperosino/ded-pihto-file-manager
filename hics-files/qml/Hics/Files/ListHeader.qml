@@ -279,13 +279,16 @@ Item {
             required property Item cell
             required property string title
             readonly property real boundary: row.x + cell.x + (row.rtl ? 0 : cell.width)
-            x: Math.max(0, Math.min(header.contentWidth - width,
-                        boundary + (row.rtl ? -1 : 1) * (column === 1 ? width : row.gap) / 2 - width / 2))
+            readonly property real divider: boundary + (row.rtl ? -1 : 1)
+                                            * (column === 1 ? width : row.gap) / 2
+            x: Math.max(0, Math.min(header.contentWidth - width, divider - width / 2))
             width: header.handleWidth
             height: header.implicitHeight
             z: 1
             Rectangle {
-                x: Math.round((parent.width - width) / 2)
+                objectName: "columnDivider"
+                // The hit area moves inward at the viewport edge. Keep the line in the gap.
+                x: Math.round(Math.max(0, Math.min(grip.width - width, grip.divider - grip.x)))
                 anchors.verticalCenter: parent.verticalCenter
                 // REQ-A11Y-012: the divider between two columns is decoration.
                 Accessible.ignored: true
