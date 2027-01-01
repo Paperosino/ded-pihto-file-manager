@@ -67,3 +67,18 @@ Wayland, отдельные CSV и отметки от входа в main до �
 дополнительных. Отрицательный контроль отклоняет 8/780 даже при 8/1040
 с добором. Все 16 тестов unittest discover прошли. Пересчёт motion-response6336
 даёт 2236 основных интервалов, reference_pass=false (репетиция).
+
+## Комплект для физических измерений на a78e0a4d
+
+У mbench6332 установленный MotionMorph.qml имел SHA-256 b85c33db…,
+текущий исходник d589d9fe…. Не использовать старый комплект для зачёта.
+Новый каталог /mnt/SSD200/recovery.lKF5Eb2k/motion-reference-a78e0a4d
+содержит runtime, bench/sample, bench/Scene.qml, build.log, revision и
+SHA256SUMS. Выполнять sha256sum -c SHA256SUMS из этого каталога до и после
+серий. SHA-256 исполняемого файла
+76e3bd0961743504c9d09e29550e627107ac3e7ac956059a877e69a2da704719.
+Библиотека и sample собраны в Release на Qt 6.12.1. cmp подтвердил
+MotionMorph.qml и Scene.qml, libs.log подтвердил загрузку libMotionQuick
+и плагина из этого runtime. Диагностическая пара offscreen/software
+дала Full 28 и Off 80, Reduced запустился отдельно. Физических замеров
+нет. DP-3 оставлен на 164,998 Гц, USB-накопителей нет.
