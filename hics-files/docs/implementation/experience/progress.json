@@ -106,7 +106,7 @@
   {"id": "E06", "priority": "P1", "status": "met", "sha": "a84d551688955612263d8c16abaa405ee1899cd3", "evidence": "cloud-status.md"},
   {"id": "E07", "priority": "P1", "status": "partial", "sha": "d7338a4776f465ab72b04504de9857a8e8479dec", "evidence": "removal-busy.md", "reason": "external-physical-usb"},
   {"id": "E08", "priority": "P1", "status": "met", "sha": "8dc02eab4420ea9e897cd335413bed541fcfde0c", "evidence": "terminal-link.md"},
-  {"id": "E09", "priority": "P2", "status": "unassessed"},
+  {"id": "E09", "priority": "P2", "status": "met", "sha": "e96c9aba7e6d9852e6a01893ef6111c4d8dccb84", "evidence": "previous-versions.md"},
   {"id": "E10", "priority": "P2", "status": "unassessed"},
   {"id": "E11", "priority": "P2", "status": "unassessed"},
   {"id": "E12", "priority": "P2", "status": "unassessed"},
