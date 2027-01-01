@@ -132,8 +132,19 @@ Dialog {
         fullPreviewDelay.running || preview.busy || image.status === Image.Loading)
     readonly property bool skipFrame: !directory && (imageFailed || preview.kind === "error" ||
         preview.errorCode.length > 0 || (photosOnly && preview.kind !== "image"))
-    onWaitingForFrameChanged: if (!waitingForFrame) Qt.callLater(flight.refreshTarget)
-    onBodyTextChanged: if (visible) Qt.callLater(flight.refreshTarget)
+    // A changed model can precede the text node's first rendered frame.
+    // Refresh once after presentation, before freezing the return texture.
+    property bool capturePending: false
+    onWaitingForFrameChanged: if (!waitingForFrame && visible) capturePending = true
+    onBodyTextChanged: if (visible) capturePending = true
+    Connections {
+        target: quickView.capturePending && quickView.visible
+                ? quickView.motionStage.Window.window : null
+        function onFrameSwapped(): void {
+            quickView.capturePending = false;
+            quickView.flight.refreshTarget();
+        }
+    }
     onPlayingChanged: {
         scanOffset = 0;
         remainingSlides = playing ? Math.max(0, browseCount - 1) : 0;
@@ -442,6 +453,7 @@ Dialog {
                                                                           && quickView.contentItem.activeFocus)));
     }
     onAboutToHide: {
+        capturePending = false;
         updateFlightSource();
         flight.expanded = false;
         // Do not flash an unsupported-file message while the cancelled request fades out.

@@ -115,8 +115,16 @@ static void run(QQuickWindow *w, QAbstractItemModel *model) {
   if (!preview->property("opened").toBool() ||
       !preview->property("waitingForFrame").toBool())
     qFatal("Third Space did not start a pending read");
+  // Sample the synchronous key reaction without QtTest pumping animation
+  // frames between press and release (especially during PNG recording).
+  auto dispatch = [&](Qt::Key k) {
+    for (auto type : {QEvent::KeyPress, QEvent::KeyRelease}) {
+      QKeyEvent event(type, k, Qt::NoModifier);
+      QCoreApplication::sendEvent(w, &event);
+    }
+  };
   const auto beforeChange = rect();
-  key(Qt::Key_Right);
+  dispatch(Qt::Key_Right);
   if (!moving() || qAbs(rect().height() - beforeChange.height()) > 60)
     qFatal("Interrupted flight snapped to the destination");
   expect(
@@ -142,7 +150,9 @@ static void run(QQuickWindow *w, QAbstractItemModel *model) {
     qFatal("Preview lost its window or did not finish handing off");
   frame("alpha");
   const auto alpha = w->grabWindow();
-  key(Qt::Key_Escape);
+  dispatch(Qt::Key_Escape);
+  if (!moving() || !flight->property("liveTransfer").toBool())
+    qFatal("Expected an active return at Escape");
   const auto returning = w->grabWindow();
   returning.save("/work/return.png");
   const auto offset = (rect().center() - target.center()).toPoint();
