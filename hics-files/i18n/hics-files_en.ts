@@ -8640,6 +8640,14 @@ Details: %2</translation>
             <translation>Artist</translation>
         </message>
         <message>
+            <source>Suggested fields</source>
+            <translation>Suggested fields</translation>
+        </message>
+        <message>
+            <source>All metadata fields</source>
+            <translation>All metadata fields</translation>
+        </message>
+        <message>
             <source>Trim spaces</source>
             <translation>Trim spaces</translation>
         </message>
@@ -8666,6 +8674,16 @@ Details: %2</translation>
         <message>
             <source>Insert chain</source>
             <translation>Insert chain</translation>
+        </message>
+        <message>
+            <source>All: %1 · Changes: %2</source>
+            <extracomment>%1 is the total row count and %2 counts names that would change.</extracomment>
+            <translation>All: %1 · Changes: %2</translation>
+        </message>
+        <message>
+            <source>Only problems: %1</source>
+            <extracomment>%1 counts invalid, conflicting and excluded names.</extracomment>
+            <translation>Only problems: %1</translation>
         </message>
         <message>
             <source>Original name</source>
@@ -8910,11 +8928,6 @@ Details: %2</translation>
         <message>
             <source>Exclude conflicting items</source>
             <translation>Exclude conflicting items</translation>
-        </message>
-        <message>
-            <source>All: %1</source>
-            <extracomment>%1 is the total number of preview rows.</extracomment>
-            <translation>All: %1</translation>
         </message>
         <message>
             <source>Errors: %1</source>

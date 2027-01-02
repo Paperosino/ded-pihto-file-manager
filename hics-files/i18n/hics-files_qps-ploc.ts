@@ -8685,6 +8685,14 @@ Details: %2</source>
             <translation>Ĥíĉš Fíĺéš: Áŕţíšţ··</translation>
         </message>
         <message>
+            <source>Suggested fields</source>
+            <translation>Ĥíĉš Fíĺéš: Šúĝĝéšţéđ ƒíéĺđš·····</translation>
+        </message>
+        <message>
+            <source>All metadata fields</source>
+            <translation>Ĥíĉš Fíĺéš: Áĺĺ méţáđáţá ƒíéĺđš······</translation>
+        </message>
+        <message>
             <source>Trim spaces</source>
             <translation>Ĥíĉš Fíĺéš: Ţŕím šṕáĉéš···</translation>
         </message>
@@ -8711,6 +8719,16 @@ Details: %2</source>
         <message>
             <source>Insert chain</source>
             <translation>Ĥíĉš Fíĺéš: Íńšéŕţ ĉĥáíń····</translation>
+        </message>
+        <message>
+            <source>All: %1 · Changes: %2</source>
+            <extracomment>%1 is the total row count and %2 counts names that would change.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Áĺĺ: %1 · Ĉĥáńĝéš: %2·······</translation>
+        </message>
+        <message>
+            <source>Only problems: %1</source>
+            <extracomment>%1 counts invalid, conflicting and excluded names.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Óńĺý ṕŕóƀĺémš: %1·····</translation>
         </message>
         <message>
             <source>Original name</source>
@@ -8955,11 +8973,6 @@ Details: %2</source>
         <message>
             <source>Exclude conflicting items</source>
             <translation>Ĥíĉš Fíĺéš: Éẋĉĺúđé ĉóńƒĺíĉţíńĝ íţémš········</translation>
-        </message>
-        <message>
-            <source>All: %1</source>
-            <extracomment>%1 is the total number of preview rows.</extracomment>
-            <translation>Ĥíĉš Fíĺéš: Áĺĺ: %1··</translation>
         </message>
         <message>
             <source>Errors: %1</source>

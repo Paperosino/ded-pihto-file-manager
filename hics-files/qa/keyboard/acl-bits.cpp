@@ -125,6 +125,7 @@ static void exercise(QQuickWindow *window, QQuickItem *view, QObject *model) {
                loaded(stage == "edit" ? 0650 : 0620);
       },
       "properties");
+  press("propertiesTab1");
   press("editAclButton");
   wait([&] { return opened("aclEditor"); }, "access editor");
   if (stage == "edit") {

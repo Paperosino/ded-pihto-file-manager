@@ -82,6 +82,11 @@ static void probe(QQuickWindow *w, QQuickItem *) {
          conflict ? "Conflict" : "Error");
     auto original = json();
     check(!batch->property("canApply").toBool(), "invalid plan");
+    press("batchFilterProblems");
+    check(visible().size() == 2 && dialog->property("changeCount").toInt() == 498
+              && json() == original && !batch->property("canApply").toBool(),
+          "problems only must preserve all 500 verdicts");
+    press("batchFilterProblems");
     jump(0, 0);
     jump(2, 99);
     jump(0, 0);
@@ -111,7 +116,9 @@ static void probe(QQuickWindow *w, QQuickItem *) {
         "unchanged");
   press("batchFilterUnchanged");
   check(dialog->property("rowFilter") == "", "toggle");
+  check(dialog->property("changeCount").toInt() == 0, "unchanged count");
   edit("{name}-{n}", "Changed");
+  check(dialog->property("changeCount").toInt() == 500, "change count");
   check(batch->property("canApply").toBool() &&
             rows().first().toObject()["new"].toString().endsWith("-1.txt") &&
             rows().last().toObject()["new"].toString().endsWith("-500.txt"),

@@ -1,6 +1,14 @@
 if (!qgetenv("RENAME_TAGS").isEmpty()) {
   const auto mode = qgetenv("RENAME_TAGS");
   const bool photo = mode == "photo";
+  const auto *relevant = photo ? "chip_taken" : "chip_track";
+  const auto *extra = photo ? "chip_track" : "chip_taken";
+  check(item(relevant) && item(relevant)->isVisible() && item(extra) &&
+        !item(extra)->isVisible(), "suggested metadata fields");
+  press("batchAllTags");
+  check(item(extra)->isVisible(), "explicit metadata fields");
+  press("batchAllTags");
+  check(!item(extra)->isVisible(), "return to suggestions");
   auto set = [&](QQuickItem *input, QString value) {
     input->forceActiveFocus();
     QTest::keyClick(w, Qt::Key_A, Qt::ControlModifier);

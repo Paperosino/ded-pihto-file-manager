@@ -40,11 +40,16 @@ Dialog {
     // Project the frozen preview only. Never feed a filtered subset back to preview/apply.
     property string rowFilter: ""
     property int problemIndex: -1
+    property bool photoSelection: false
+    property bool musicSelection: false
+    readonly property var problemRows: rows.filter(entry => ["Error", "Conflict", "Excluded"].includes(entry.verdict))
+    readonly property int changeCount: rows.filter(entry => entry.verdict === "Changed").length
     readonly property var errorRows: rows.filter(entry => entry.verdict === "Error")
     readonly property var conflictRows: rows.filter(entry => entry.verdict === "Conflict" ||
                                                     entry.verdict === "Excluded")
     readonly property var unchangedRows: rows.filter(entry => entry.verdict === "Unchanged")
-    readonly property var visibleRows: rowFilter === "Error" ? errorRows : rowFilter === "Conflict"
+    readonly property var visibleRows: rowFilter === "Problems" ? problemRows :
+                                       rowFilter === "Error" ? errorRows : rowFilter === "Conflict"
                                        ? conflictRows : rowFilter === "Unchanged" ? unchangedRows : rows
     onRowsChanged: resetProjection("")
     function resetProjection(filter) {
@@ -199,6 +204,14 @@ Dialog {
         sourceOwner = owner;
         sourceFolder = folder;
         page = 0;
+        // Extensions only rank suggestions. The engine verifies the actual tags.
+        const selection = JSON.parse(sources);
+        photoSelection = selection.some(entry => /\.jpe?g$/i.test(entry.uri));
+        musicSelection = selection.some(entry => /\.mp3$/i.test(entry.uri));
+        allTags.checked = false;
+        chips.source = "name";
+        chips.caption = qsTr("Name");
+        chips.steps = [];
         renameModel.begin(sources);
         open();
         initializing = false;
@@ -567,6 +580,11 @@ Dialog {
                 }
                 Flow {
                     id: chips
+                    readonly property var examples: ({
+                        name: "IMG_042", ext: "jpg", nn: "01", date: "2026-03-14",
+                        parent: "Photos", taken: "2024-02-01", camera: "Camera Alpha",
+                        track: "01", artist: "Test Band"
+                    })
                     property string source: "name"
                     property string caption: qsTr("Name")
                     property var steps: []
@@ -583,9 +601,23 @@ Dialog {
                                 chips.caption = text
                             }
                             objectName: "chip_" + modelData[0]
+                            visible: allTags.checked || (["camera", "taken"].includes(modelData[0])
+                                     ? dialog.photoSelection : !["track", "artist"].includes(modelData[0])
+                                       || dialog.musicSelection)
                             text: modelData[1]
+                            Accessible.description: ToolTip.text
+                            ToolTip.text: "{" + modelData[0] + "} → " + chips.examples[modelData[0]]
+                            ToolTip.visible: hovered || activeFocus
+                            ToolTip.delay: 450
                             prominent: builder.checked && chips.source === modelData[0]
                         }
+                    }
+                    ActionButton {
+                        id: allTags
+                        objectName: "batchAllTags"
+                        visible: !dialog.photoSelection || !dialog.musicSelection
+                        checkable: true
+                        text: checked ? qsTr("Suggested fields") : qsTr("All metadata fields")
                     }
                 }
                 Flow {
@@ -916,7 +948,7 @@ Dialog {
         }
         GridLayout {
             Layout.fillWidth: true
-            columns: dialog.availableWidth < Theme.scaled(680) ? 2 : 5
+            columns: dialog.availableWidth < Theme.scaled(680) ? 2 : 6
             columnSpacing: Theme.spaceXS
             rowSpacing: Theme.spaceXS
             component PreviewFilter: ToolbarButton {
@@ -930,8 +962,15 @@ Dialog {
             PreviewFilter {
                 objectName: "batchFilterAll"
                 filter: ""
-                //: %1 is the total number of preview rows.
-                text: qsTr("All: %1").arg(Format.number(dialog.rows.length))
+                //: %1 is the total row count and %2 counts names that would change.
+                text: qsTr("All: %1 · Changes: %2").arg(Format.number(dialog.rows.length)).arg(Format.number(dialog.changeCount))
+            }
+            PreviewFilter {
+                objectName: "batchFilterProblems"
+                filter: "Problems"
+                enabled: dialog.problemRows.length > 0
+                //: %1 counts invalid, conflicting and excluded names.
+                text: qsTr("Only problems: %1").arg(Format.number(dialog.problemRows.length))
             }
             PreviewFilter {
                 objectName: "batchFilterErrors"
@@ -958,7 +997,6 @@ Dialog {
                 objectName: "batchNextProblem"
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
-                Layout.columnSpan: parent.columns === 2 ? 2 : 1
                 wrapText: true
                 text: qsTr("Next problem")
                 enabled: dialog.errorRows.length + dialog.conflictRows.length > 0

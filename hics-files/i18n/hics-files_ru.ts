@@ -8685,6 +8685,14 @@ Details: %2</source>
             <translation>Исполнитель</translation>
         </message>
         <message>
+            <source>Suggested fields</source>
+            <translation>Рекомендуемые поля</translation>
+        </message>
+        <message>
+            <source>All metadata fields</source>
+            <translation>Все поля метаданных</translation>
+        </message>
+        <message>
             <source>Trim spaces</source>
             <translation>Убрать пробелы по краям</translation>
         </message>
@@ -8711,6 +8719,16 @@ Details: %2</source>
         <message>
             <source>Insert chain</source>
             <translation>Вставить цепочку</translation>
+        </message>
+        <message>
+            <source>All: %1 · Changes: %2</source>
+            <extracomment>%1 is the total row count and %2 counts names that would change.</extracomment>
+            <translation>Всего: %1 · Изменений: %2</translation>
+        </message>
+        <message>
+            <source>Only problems: %1</source>
+            <extracomment>%1 counts invalid, conflicting and excluded names.</extracomment>
+            <translation>Только проблемы: %1</translation>
         </message>
         <message>
             <source>Original name</source>
@@ -8955,11 +8973,6 @@ Details: %2</source>
         <message>
             <source>Exclude conflicting items</source>
             <translation>Исключить конфликтующие объекты</translation>
-        </message>
-        <message>
-            <source>All: %1</source>
-            <extracomment>%1 is the total number of preview rows.</extracomment>
-            <translation>Все: %1</translation>
         </message>
         <message>
             <source>Errors: %1</source>
