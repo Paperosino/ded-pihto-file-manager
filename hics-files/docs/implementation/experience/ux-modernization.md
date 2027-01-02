@@ -1666,3 +1666,32 @@ keyboard/surfaces 12–22, с выбором Home по id и Open with чере�
 update-translations --check, delegate_budget, check-motion, visual/fields,
 visual/hierarchy и check-contrast прошли. Проверки не имитировали все IME.
 Статусы основного реестра без изменений.
+
+### Навигация по спискам и возврат к файлу после e3a9c71c
+
+Раньше Git после обновления выбирал первый доступный файл, текст изменений
+нельзя было выделить, а при смене архива можно было остаться в середине
+чужого перечня путей. Теперь Git восстанавливает строку по ключу при F5
+и Ctrl+R, при исчезновении выбирает первый доступный для просмотра файл.
+Enter открывает изменения, Ctrl+A и Ctrl+C работают с текстом только для
+чтения, Alt+Left возвращает к списку. Новый архив начинает показ с первого
+пути, даже если длина списка не поменялась.
+
+ReviewList объединяет 14 списков в 13 компонентах. Home и End ограничены
+загруженными строками. PageUp и PageDown ориентируются на край видимой
+области. В отчёте копирования Alt+PageUp и Alt+PageDown вызывают штатные
+кнопки пагинации, Enter раскрывает или сворачивает подробности. В коллекции
+Enter показывает файл в папке только при доступности того же действия мышью.
+
+Проверки eng7675, polish7676 на изолированной dev-сборке d2a8072b,
+Qt offscreen. Все 14 запусков прошли. В qa/experience проверены
+git-inspector с установленным помощником и без него, comparison
+(usage-pages, usage, sha-many, duplicates-pages, compare), footer
+(unpack-keep, unpack-invalid, names при 100%), collection и workspaces.
+В qa/report-cancel/run прошли operations и metadata, в keyboard/surfaces
+сценарии 12–22. Снимки в polish7676/git/{rows,diff}.png и
+polish7676/collection/missing.png. Проверены выделение текста Git и возврат
+к файлу, границы страницы из 100 строк, отмена и повтор пагинации, оба Enter
+для подробностей отчёта. Внешнюю вставку из буфера не проверяли.
+Прошли update-translations --check, delegate_budget, check-motion,
+visual/fields, visual/hierarchy и check-contrast. Статусы реестра без изменений.

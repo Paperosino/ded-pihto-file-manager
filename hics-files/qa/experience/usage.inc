@@ -62,6 +62,19 @@ if (qgetenv("CHECK_MODE").startsWith("usage")) {
       return dialog->property("selected").value<QJSValue>().property("name").toString();
     };
     if (pages) {
+      auto *rowsView = visibleItem(w->contentItem(), "usageRows");
+      require(rowsView, "visible usage rows");
+      rowsView->forceActiveFocus();
+      auto index = [&] { return rowsView->property("currentIndex").toInt(); };
+      QTest::keyClick(w, Qt::Key_End);
+      require(index() == 99, "last loaded row");
+      QTest::keyClick(w, Qt::Key_PageUp);
+      require(index() >= 0 && index() < 99, "page up");
+      QTest::keyClick(w, Qt::Key_Home);
+      require(index() == 0, "first loaded row");
+      QTest::keyClick(w, Qt::Key_PageDown);
+      require(index() > 0 && index() < 99, "page down");
+      QTest::keyClick(w, Qt::Key_Home);
       auto checkRemainder = [&] {
         auto sections = parts();
         auto rest = sections.property(sections.property("length").toInt() - 1);

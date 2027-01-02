@@ -182,8 +182,11 @@ Dialog {
                   qsTr("Drop files on the collection button. Removing a reference keeps the original."))
             wrapMode: Text.Wrap
         }
-        ListView {
+        ReviewList {
             id: list
+            markCurrent: true
+            Keys.onReturnPressed: if (currentItem?.canReveal) currentItem.reveal()
+            Keys.onEnterPressed: if (currentItem?.canReveal) currentItem.reveal()
             objectName: "collectionList"
             Layout.fillWidth: true
             Layout.fillHeight: true
@@ -192,6 +195,8 @@ Dialog {
             ScrollBar.vertical: ScrollBar {}
             delegate: RowLayout {
                 id: row
+                readonly property bool canReveal: revealButton.enabled
+                function reveal(): void { revealButton.click(); }
                 required property var modelData
                 required property int index
                 readonly property bool missing: basket.broken.includes(index)
@@ -208,6 +213,7 @@ Dialog {
                     wrapMode: Text.WrapAnywhere
                 }
                 ToolbarButton {
+                    id: revealButton
                     onClicked: {
                         const item = row.modelData;
                         const parentUri = basket.host.folder.parentLocation(item.uri);

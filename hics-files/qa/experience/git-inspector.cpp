@@ -96,6 +96,23 @@ static void probe(QQuickWindow *w, QQuickItem *view) {
     if (!dialog->property("patch").toString().contains("+indexed"))
       qFatal("staged diff");
     w->grabWindow().save("/work/diff.png");
+    auto *diff = item("gitPatch");
+    if (!diff || !diff->hasActiveFocus() || !diff->property("readOnly").toBool())
+      qFatal("diff focus");
+    QTest::keyClick(w, Qt::Key_A, Qt::ControlModifier);
+    if (!diff->property("selectedText").toString().contains("+working"))
+      qFatal("select patch");
+    QTest::keyClick(w, Qt::Key_Left, Qt::AltModifier);
+    auto selected = [&] {
+      auto *rows = item("gitRows");
+      return rows && rows->hasActiveFocus() && rows->property("currentIndex").toInt() == 3;
+    };
+    wait(selected, "back to selected path");
+    QTest::keyClick(w, Qt::Key_F5);
+    wait([&] { return idle() && selected(); }, "refresh selection");
+    QTest::keyClick(w, Qt::Key_Enter);
+    wait([&] { return idle() && item("gitPatch") &&
+                    dialog->property("patch").toString().contains("+working"); }, "keypad diff");
     click("gitBack");
     click("gitToggle");
     if (dialog->property("enabledHere").toBool() || item("gitRow-3"))
@@ -104,8 +121,8 @@ static void probe(QQuickWindow *w, QQuickItem *view) {
     wait([&] { return !dialog->property("visible").toBool(); }, "close");
     open();
     QFile f("/work/invoked");
-    if (!f.open(QIODevice::ReadOnly) || f.readAll() != "xx")
-      qFatal("expected only list and patch");
+    if (!f.open(QIODevice::ReadOnly) || f.readAll() != "xxxx")
+      qFatal("expected exactly two list and patch pairs");
   }
   qInfo("PASS E05 panel");
   qApp->quit();

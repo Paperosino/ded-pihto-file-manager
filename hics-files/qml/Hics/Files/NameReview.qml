@@ -37,7 +37,8 @@ ColumnLayout {
         wrapMode: Text.Wrap
         color: Theme.onSurface
     }
-    ListView {
+    ReviewList {
+        markCurrent: true
         id: warnings
         objectName: "nameReviewRows"
         Layout.fillWidth: true

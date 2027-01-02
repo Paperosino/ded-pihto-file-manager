@@ -259,7 +259,7 @@ Dialog {
                 font.bold: true
             }
         }
-        ListView {
+        ReviewList {
             id: results
             Layout.fillHeight: true
             Layout.fillWidth: true

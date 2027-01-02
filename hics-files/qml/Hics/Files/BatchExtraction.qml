@@ -97,8 +97,9 @@ Dialog {
             Layout.fillWidth: true
             Layout.fillHeight: true
             columns: dialog.width < Theme.scaled(640) ? 1 : 2
-            ListView {
+            ReviewList {
                 id: archives
+                onCurrentIndexChanged: if (files) Qt.callLater(files.resetPosition)
                 objectName: "batchArchiveRows"
                 Layout.fillWidth: true
                 Layout.preferredWidth: 1
@@ -134,8 +135,10 @@ Dialog {
                     wrapMode: Text.WrapAnywhere
                     text: dialog.current?.target ? dialog.display(dialog.current.target) : ""
                 }
-                ListView {
+                ReviewList {
                     id: files
+                    markCurrent: true
+                    onModelChanged: Qt.callLater(resetPosition)
                     objectName: "batchOutputPaths"
                     Layout.fillWidth: true
                     Layout.fillHeight: true

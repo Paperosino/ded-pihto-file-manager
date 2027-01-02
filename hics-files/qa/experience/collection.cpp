@@ -87,6 +87,8 @@ static void exercise(QQuickWindow *w) {
   };
   wait([&] { return get("folderView") && get("folderView")->hasActiveFocus(); },
        "ready");
+  // Expose the collection and split commands outside overflow.
+  w->resize(2560, 900);
   if (qEnvironmentVariableIsSet("SEND_TEST")) {
     hit("splitPanelButton");
     wait([&] { return w->property("secondaryActive").toBool(); },
@@ -162,6 +164,13 @@ static void exercise(QQuickWindow *w) {
                !get("collectionCopy")->isEnabled();
       },
       "missing");
+  auto *records = get("collectionList");
+  if (!records || !get("collectionReveal0") || get("collectionReveal0")->isEnabled())
+    qFatal("missing item must not be actionable");
+  records->forceActiveFocus();
+  QTest::keyClick(w, Qt::Key_Return);
+  if (!get("collectionClose") || !label(0).contains("Недоступно"))
+    qFatal("Enter on missing reference");
   hit("collectionClose");
   QFile other(b);
   if (!other.open(QFile::WriteOnly) || other.write("replacement") != 11)

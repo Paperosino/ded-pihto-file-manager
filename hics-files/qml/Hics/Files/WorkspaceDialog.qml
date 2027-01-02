@@ -124,10 +124,10 @@ Dialog {
             wrapMode: Text.Wrap
             Accessible.role: Accessible.AlertMessage
         }
-        ListView {
+        ReviewList {
             id: rows
             objectName: "workspaceList"
-            Keys.onPressed: event => {
+            onOtherKey: event => {
                 if (event.key === Qt.Key_Up && currentIndex === 0) {
                     event.accepted = true;
                     entry.forceActiveFocus();

@@ -30,6 +30,7 @@ Dialog {
     function query(key, name) {
         if (!enabledHere || running)
             return;
+        const selectedKey = !key ? repository.rows?.[files.currentIndex]?.key : "";
         running = true;
         unavailable = false;
         details.checked = false;
@@ -52,10 +53,14 @@ Dialog {
             }
             if (!key) {
                 repository = response;
-                files.currentIndex = response.rows.findIndex(row => row.preview);
-                files.positionViewAtBeginning();
-                if (files.currentIndex >= 0)
+                const previous = response.rows.findIndex(row => row.key === selectedKey && row.preview);
+                files.currentIndex = previous >= 0 ? previous : response.rows.findIndex(row => row.preview);
+                if (files.currentIndex >= 0) {
+                    files.positionViewAtIndex(files.currentIndex, ListView.Contain);
                     files.forceActiveFocus();
+                } else {
+                    files.positionViewAtBeginning();
+                }
             } else {
                 const parts = [];
                 if (response.staged)
@@ -66,8 +71,8 @@ Dialog {
                 if (!patch)
                     issue = qsTr("No textual changes to display.");
                 else {
-                    patchView.contentY = 0;
-                    back.forceActiveFocus();
+                    diff.cursorPosition = 0;
+                    diff.forceActiveFocus();
                 }
             }
         });
@@ -80,6 +85,16 @@ Dialog {
         case "new": return qsTr("New");
         default: return qsTr("Modified");
         }
+    }
+    Shortcut {
+        sequences: ["F5", "Ctrl+R"]
+        enabled: inspector.activeFocus && inspector.enabledHere && !inspector.running
+        onActivated: inspector.query("", "")
+    }
+    Shortcut {
+        sequence: "Alt+Left"
+        enabled: inspector.activeFocus && !!inspector.patch
+        onActivated: back.click()
     }
     onOpened: toggle.forceActiveFocus()
     onAboutToHide: {
@@ -147,6 +162,7 @@ Dialog {
             font.family: Theme.fontFamily
             textFormat: Text.PlainText
             elide: Text.ElideMiddle
+            FullTextHint {}
             text: inspector.repository.branch ? inspector.repository.branch + "   ·   " + inspector.repository.root
                                           : Format.displayPath(inspector.location)
         }
@@ -178,12 +194,10 @@ Dialog {
             color: Theme.mOnSurfaceVariant
             wrapMode: Text.Wrap
         }
-        ListView {
+        ReviewList {
             id: files
-            Keys.onReturnPressed: {
-                if (currentItem?.enabled)
-                    currentItem.clicked();
-            }
+            Keys.onReturnPressed: if (currentItem?.enabled) currentItem.click()
+            Keys.onEnterPressed: if (currentItem?.enabled) currentItem.click()
             objectName: "gitRows"
             Layout.fillWidth: true
             Layout.fillHeight: true
@@ -215,8 +229,9 @@ Dialog {
                         text: entry.modelData.name
                         textFormat: Text.PlainText
                         font.family: Theme.fontFamily
-                        color: Theme.mOnSurface
+                        color: entry.ListView.isCurrentItem ? Theme.onPrimaryContainer : Theme.mOnSurface
                         elide: Text.ElideMiddle
+                        FullTextHint {}
                     }
                     Label {
                         Layout.maximumWidth: files.width * 0.45
@@ -224,6 +239,7 @@ Dialog {
                         font.family: Theme.fontFamily
                         color: entry.modelData.kind === "ignored" ? Theme.onSurfaceVariant : Theme.primary
                         elide: Text.ElideRight
+                        FullTextHint {}
                     }
                 }
             }
@@ -240,24 +256,29 @@ Dialog {
             symbol: "arrow_back"
             text: inspector.filename
         }
-        Flickable {
-            id: patchView
+        ScrollView {
             Layout.fillWidth: true
             Layout.fillHeight: true
             visible: !!inspector.patch
             clip: true
-            contentHeight: diff.height
-            contentWidth: width
-            ScrollBar.vertical: ScrollBar {}
-            Text {
+            TextArea {
                 id: diff
                 objectName: "gitPatch"
-                width: patchView.width
                 text: inspector.patch
-                textFormat: Text.PlainText
-                wrapMode: Text.WrapAnywhere
+                textFormat: TextEdit.PlainText
+                wrapMode: TextEdit.WrapAnywhere
+                readOnly: true
+                selectByMouse: true
+                persistentSelection: true
+                Accessible.name: inspector.filename
                 color: Theme.mOnSurface
+                selectionColor: Theme.primaryContainer
+                selectedTextColor: Theme.onPrimaryContainer
                 font.family: "monospace"
+                background: Rectangle {
+                    color: Theme.surfaceContainerLow
+                    radius: Theme.radiusSmall
+                }
             }
         }
     }

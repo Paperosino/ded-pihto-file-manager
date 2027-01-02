@@ -124,6 +124,16 @@ Dialog {
         }
         return lines.join("\n");
     }
+    Shortcut {
+        sequence: "Alt+PgUp"
+        enabled: dialog.activeFocus && previousPage.visible && previousPage.enabled && !reportSearchPaste.confirmationBlocked
+        onActivated: previousPage.click()
+    }
+    Shortcut {
+        sequence: "Alt+PgDown"
+        enabled: dialog.activeFocus && nextPage.visible && nextPage.enabled && !reportSearchPaste.confirmationBlocked
+        onActivated: nextPage.click()
+    }
     onOpened: {
         exportFailed = false;
         summaryDetails.checked = false;
@@ -390,8 +400,11 @@ Dialog {
             color: Theme.error
             wrapMode: Text.Wrap
         }
-        ListView {
+        ReviewList {
             id: reportResults
+            onModelChanged: Qt.callLater(resetPosition)
+            Keys.onReturnPressed: if (currentItem) currentItem.expanded = !currentItem.expanded
+            Keys.onEnterPressed: if (currentItem) currentItem.expanded = !currentItem.expanded
             objectName: "copyReportResults"
             Layout.fillWidth: true
             Layout.fillHeight: true
@@ -412,8 +425,9 @@ Dialog {
                 background: Rectangle {
                     color: Theme.surfaceContainer
                     radius: Theme.radiusMedium
-                    border.color: Theme.outline
-                    border.width: 1
+                    readonly property bool focused: reportResults.activeFocus && resultRow.ListView.isCurrentItem
+                    border.color: focused ? Theme.focusRingColor : Theme.outline
+                    border.width: focused ? Theme.focusStrokeWidth : 1
                 }
                 contentItem: ColumnLayout {
                     spacing: Theme.spaceXS
@@ -425,6 +439,7 @@ Dialog {
                         textFormat: Text.PlainText
                         color: Theme.mOnSurface
                         elide: Text.ElideRight
+                        FullTextHint {}
                     }
                     Label {
                         Layout.fillWidth: true
@@ -446,6 +461,7 @@ Dialog {
                         wrapMode: Text.Wrap
                         maximumLineCount: 2
                         elide: Text.ElideRight
+                        FullTextHint {}
                     }
                     ToolbarButton {
                         onClicked: resultRow.expanded = !resultRow.expanded
@@ -505,6 +521,7 @@ Dialog {
             visible: dialog.showResults
             ToolbarButton {
                 onClicked: dialog.loadPage(dialog.pageIndex - 1)
+                id: previousPage
                 objectName: "copyReportPrevious"
                 text: qsTr("Back")
                 enabled: !dialog.searchPending && dialog.pageIndex > 0
@@ -528,6 +545,7 @@ Dialog {
             }
             ToolbarButton {
                 onClicked: dialog.loadPage(dialog.pageIndex + 1)
+                id: nextPage
                 objectName: "copyReportNext"
                 text: qsTr("Next")
                 enabled: !dialog.searchPending && dialog.pageIndex + 1 < dialog.pageData.pages

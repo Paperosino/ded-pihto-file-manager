@@ -59,8 +59,9 @@ Dialog {
                                                                                || "")
             font.family: Theme.fontFamily
             elide: Text.ElideMiddle
+            FullTextHint {}
         }
-        ListView {
+        ReviewList {
             id: apps
             Keys.onReturnPressed: if (currentItem)
                                       currentItem.click()
@@ -68,7 +69,7 @@ Dialog {
                                      currentItem.click()
             Keys.onSpacePressed: if (currentItem)
                                      currentItem.click()
-            Keys.onPressed: event => {
+            onOtherKey: event => {
                 if (currentItem && (event.key === Qt.Key_Menu || (event.key === Qt.Key_F10 && (
                                                                       event.modifiers
                                                                       & Qt.ShiftModifier)))) {

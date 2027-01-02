@@ -102,6 +102,15 @@ static void reportOperation(QQuickWindow *w, QObject *recovery, QObject *job,
                 && find(find, list, "copyReportDetails", "Details");
         });
         require(!find(find, list, "", "diagnostic-17"), "raw diagnostic in summary");
+        list->forceActiveFocus();
+        QTest::keyClick(w, Qt::Key_Return);
+        wait("keyboard expand", [&] {
+            return find(find, list, "copyReportFullDetail", "diagnostic-17") != nullptr;
+        });
+        QTest::keyClick(w, Qt::Key_Enter);
+        wait("keyboard collapse", [&] {
+            return !find(find, list, "copyReportFullDetail", "diagnostic-17");
+        });
         click(find(find, list, "copyReportDetails", "Details"));
         wait("specific metadata failures", [&] {
             auto *detail = find(find, list, "copyReportFullDetail", "diagnostic-17");
@@ -175,6 +184,7 @@ static void reportOperation(QQuickWindow *w, QObject *recovery, QObject *job,
             }, statusName, stopName, label);
         }
         if (search) QTest::keyClick(w, Qt::Key_Z);
+        else if (!measure && !saving) QTest::keyClick(w, Qt::Key_PageDown, Qt::AltModifier);
         else click(item(saving ? "saveCopyReport" : "copyReportNext"));
     };
     hold = saving ? Hold::Export : Hold::Page;

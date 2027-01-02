@@ -17,7 +17,7 @@ Column {
         symbol: disclosure.expanded ? "expand_less" : "expand_more"
         Accessible.expanded: disclosure.expanded
     }
-    ListView {
+    ReviewList {
         id: allNames
         objectName: disclosure.prefix + "Names"
         width: parent.width

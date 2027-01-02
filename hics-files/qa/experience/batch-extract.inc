@@ -60,6 +60,11 @@ if (qgetenv("FOOTER_MODE").startsWith("unpack-")) {
     check(!plan.contains(target) && target.startsWith("/work/home/"),"unique destination");
     qInfo()<<i<<target;
     if (target.endsWith("/partial")) check(i>0 && i<3,"CRC failure must be inside batch");
+    check(list->property("currentIndex").toInt() == 0, "start each archive at first output");
+    list->forceActiveFocus();
+    QTest::keyClick(w, Qt::Key_End);
+    check(list->property("currentIndex").toInt() == list->property("count").toInt() - 1,
+          "last archive output");
     QJsonArray paths;
     for (int j=0;j<list->property("count").toInt();j++) {
       QString targetCopy;

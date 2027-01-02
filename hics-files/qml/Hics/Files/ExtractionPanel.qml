@@ -220,7 +220,8 @@ ColumnLayout {
         wrapMode: Text.Wrap
         text: qsTr("Partial results were kept. Undo moves the staging folder to Trash.")
     }
-    ListView {
+    ReviewList {
+        markCurrent: true
         objectName: "extractIssues"
         visible: panel.expanded && count > 0
         Layout.fillWidth: true

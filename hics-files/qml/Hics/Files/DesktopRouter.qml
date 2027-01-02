@@ -252,7 +252,7 @@ Dialog {
         wrapMode: Text.Wrap
     }
     contentItem: ColumnLayout {
-        ListView {
+        ReviewList {
             id: itemsList
             Keys.onReturnPressed: if (currentItem)
                                       currentItem.click()
@@ -283,6 +283,7 @@ Dialog {
                     font: desktopChoice.font
                     textFormat: Text.PlainText
                     elide: Text.ElideMiddle
+                    FullTextHint {}
                     verticalAlignment: Text.AlignVCenter
                 }
                 checked: ListView.isCurrentItem

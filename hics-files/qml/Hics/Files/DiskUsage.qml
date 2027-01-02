@@ -311,7 +311,7 @@ Dialog {
                     horizontalAlignment: Text.AlignHCenter
                 }
             }
-            ListView {
+            ReviewList {
                 id: list
                 Keys.onReturnPressed: {
                     if (dialog.selected?.child != null)
@@ -319,7 +319,7 @@ Dialog {
                     else
                         dialog.showSelected();
                 }
-                Keys.onPressed: event => {
+                onOtherKey: event => {
                     if (event.key === Qt.Key_Backspace && dialog.folderIndex > 0) {
                         event.accepted = true;
                         dialog.openSubtree(dialog.pageData.parent);

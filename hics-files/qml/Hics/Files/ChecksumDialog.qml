@@ -137,7 +137,9 @@ Dialog {
             wrapMode: Text.Wrap
             Accessible.role: Accessible.StaticText
         }
-        ListView {
+        ReviewList {
+            objectName: "checksumRows"
+            markCurrent: true
             Layout.fillWidth: true
             Layout.fillHeight: true
             visible: !dialog.report?.manifest
@@ -150,7 +152,7 @@ Dialog {
                 color: modelData.state === "ok" ? Theme.onSurface : Theme.error
                 textFormat: Text.PlainText
                 text: dialog.message(modelData.state) + "  —  " + modelData.path
-                wrapMode: Text.Wrap
+                wrapMode: Text.WrapAnywhere
             }
         }
         ScrollView {
