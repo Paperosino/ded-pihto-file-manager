@@ -163,15 +163,6 @@ Dialog {
                 }
                 FilenamePastePolicy { id: paste; target: address; plainText: true }
                 TextPasteStatus { policy: paste }
-                ToolbarButton {
-                    onClicked: dialog.choose("phone", text)
-                    objectName: "sharePhone"
-                    Layout.fillWidth: true
-                    visible: dialog.singleSelection
-                    symbol: "smartphone"
-                    text: qsTr("Connected phone (MTP)")
-                    checked: dialog.route === "phone"
-                }
                 Repeater {
                     model: dialog.devices
                     delegate: ToolbarButton {
@@ -184,6 +175,15 @@ Dialog {
                         text: qsTr("KDE Connect · %1 · %2").arg(modelData.name).arg(modelData.key)
                         checked: dialog.route === "device" && dialog.device === modelData.key
                     }
+                }
+                ToolbarButton {
+                    onClicked: dialog.choose("phone", text)
+                    objectName: "sharePhone"
+                    Layout.fillWidth: true
+                    visible: dialog.singleSelection
+                    symbol: "smartphone"
+                    text: qsTr("Connected phone (MTP)")
+                    checked: dialog.route === "phone"
                 }
             }
         }

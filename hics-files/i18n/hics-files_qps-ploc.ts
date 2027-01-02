@@ -7893,6 +7893,11 @@ Details: %2</source>
             <translation>Ĥíĉš Fíĺéš: Ṽéŕšíóń ĉóńƒĺíĉţ·····</translation>
         </message>
         <message>
+            <source>Server address without a password · Example: %1</source>
+            <extracomment>%1 is a sample server URI without login credentials.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Šéŕṽéŕ áđđŕéšš ŵíţĥóúţ á ṕáššŵóŕđ · Éẋámṕĺé: %1················</translation>
+        </message>
+        <message>
             <source>Your changes are saved locally. Reopen your copy or detach it before opening the server version.</source>
             <translation>Ĥíĉš Fíĺéš: Ýóúŕ ĉĥáńĝéš áŕé šáṽéđ ĺóĉáĺĺý. Ŕéóṕéń ýóúŕ ĉóṕý óŕ đéţáĉĥ íţ ƀéƒóŕé óṕéńíńĝ ţĥé šéŕṽéŕ ṽéŕšíóń.·································</translation>
         </message>
@@ -7961,6 +7966,10 @@ Details: %2</source>
         <message>
             <source>Only UTF-8 text can be previewed.</source>
             <translation>Ĥíĉš Fíĺéš: Óńĺý ÚŢƑ-8 ţéẋţ ĉáń ƀé ṕŕéṽíéŵéđ.···········</translation>
+        </message>
+        <message>
+            <source>Drive discovery is unavailable. You can still enter a server address above.</source>
+            <translation>Ĥíĉš Fíĺéš: Đŕíṽé đíšĉóṽéŕý íš úńáṽáíĺáƀĺé. Ýóú ĉáń šţíĺĺ éńţéŕ á šéŕṽéŕ áđđŕéšš áƀóṽé.··························</translation>
         </message>
         <message>
             <source>Back</source>
@@ -9976,12 +9985,9 @@ Details: %2</source>
             <translation>Ĥíĉš Fíĺéš: Ĺóĉáĺ áṕṕĺíĉáţíóń·····</translation>
         </message>
         <message>
-            <source>Previous filter</source>
-            <translation>Ĥíĉš Fíĺéš: Ṕŕéṽíóúš ƒíĺţéŕ·····</translation>
-        </message>
-        <message>
-            <source>Next filter</source>
-            <translation>Ĥíĉš Fíĺéš: Ńéẋţ ƒíĺţéŕ···</translation>
+            <source>Already exists · %1</source>
+            <extracomment>%1 is the file name that already exists in the destination.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Áĺŕéáđý éẋíšţš · %1······</translation>
         </message>
         <message>
             <source>File name</source>
@@ -9992,12 +9998,22 @@ Details: %2</source>
             <translation>Ĥíĉš Fíĺéš: Éńţéŕ á ṽáĺíđ ƒíĺé ńámé ŵíţĥóúţ šĺášĥéš.··············</translation>
         </message>
         <message>
-            <source>Allow replacement if a file with this name exists</source>
-            <translation>Ĥíĉš Fíĺéš: Áĺĺóŵ ŕéṕĺáĉéméńţ íƒ á ƒíĺé ŵíţĥ ţĥíš ńámé éẋíšţš·················</translation>
+            <source>Checking destination…</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĥéĉķíńĝ đéšţíńáţíóń…·······</translation>
         </message>
         <message>
-            <source>Allow replacement of the listed files</source>
-            <translation>Ĥíĉš Fíĺéš: Áĺĺóŵ ŕéṕĺáĉéméńţ óƒ ţĥé ĺíšţéđ ƒíĺéš············</translation>
+            <source>Cannot verify the destination. Check access or choose another folder.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉáńńóţ ṽéŕíƒý ţĥé đéšţíńáţíóń. Ĉĥéĉķ áĉĉéšš óŕ ĉĥóóšé áńóţĥéŕ ƒóĺđéŕ.························</translation>
+        </message>
+        <message>
+            <source>Replace existing files (%1)</source>
+            <extracomment>%1 is the number of conflicting files or a single file name.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Ŕéṕĺáĉé éẋíšţíńĝ ƒíĺéš (%1)·········</translation>
+        </message>
+        <message>
+            <source>Replace %1</source>
+            <extracomment>%1 is the existing file name.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Ŕéṕĺáĉé %1···</translation>
         </message>
     </context>
     <context>
@@ -11337,6 +11353,11 @@ Existing   %2</source>
         <message>
             <source>Import JSON</source>
             <translation>Ĥíĉš Fíĺéš: Ímṕóŕţ ĴŠÓŃ···</translation>
+        </message>
+        <message>
+            <source>Scope · %1 · %2 · Items: %3–%4</source>
+            <extracomment>%1 location, %2 MIME filter, %3 minimum and %4 maximum number of selected items.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Šĉóṕé · %1 · %2 · Íţémš: %3–%4··········</translation>
         </message>
         <message>
             <source>Imported actions stay disabled until checked. Only references to installed actions are accepted.</source>

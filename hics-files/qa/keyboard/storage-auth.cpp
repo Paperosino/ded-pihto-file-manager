@@ -52,6 +52,11 @@ static void exercise(QQuickWindow *window, QQuickItem *view) {
         type(url);
         if (field->property("text").toString() != QString::fromLatin1(url))
             fail("Unexpected keyboard address");
+        auto *hint = item("serverExample");
+        const auto scheme = QString::fromLatin1(url).section(':', 0, 0);
+        if (!hint || !hint->isVisible() ||
+            !hint->property("text").toString().contains(scheme + "://server/files/"))
+            fail("Missing protocol-specific example");
     };
     address("ftp://example.invalid");
     auto *user = reach("remoteUser");

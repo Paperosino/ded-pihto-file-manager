@@ -206,8 +206,14 @@ Dialog {
                         const access = qsTr("Permissions · %1").arg(r.permissions.join(", "))
                         //: %1 is the number of separate arguments.
                         const args = qsTr("Arguments · %1").arg(r.arguments.length)
-                        return JSON.parse(editor.payload).name + "\n" + e.name + " · " + e.version + " · " + e.author
-                                + " · " + e.source + "\n" + access
+                        const preset = JSON.parse(editor.payload)
+                        const filter = preset.filter ?? {}
+                        const location = filter.scheme === "file" ? qsTr("Local") : filter.scheme === "archive" ? qsTr("Archive") : qsTr("Any")
+                        //: %1 location, %2 MIME filter, %3 minimum and %4 maximum number of selected items.
+                        const scope = qsTr("Scope · %1 · %2 · Items: %3–%4").arg(location).arg(filter.mime || "*/*")
+                                .arg(filter.minimum ?? 1).arg(filter.maximum ?? 256)
+                        return preset.name + "\n" + e.name + " · " + e.version + " · " + e.author
+                                + " · " + e.source + "\n" + scope + "\n" + access
                                 + "\n" + r.program + "\n" + args
                                 + "\n" + r.arguments.map((value, i) => "[" + (i + 1) + "] " + value).join("\n")
                     }

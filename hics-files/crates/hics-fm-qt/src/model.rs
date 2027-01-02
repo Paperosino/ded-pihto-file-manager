@@ -251,6 +251,13 @@ pub(crate) mod qobject {
         #[cxx_name = "checkFuse"]
         fn check_fuse(self: Pin<&mut FolderModel>);
         #[qinvokable]
+        #[cxx_name = "reviewPortalTargets"]
+        fn review_portal_targets(self: Pin<&mut FolderModel>, serial: i32, names: &QString)
+        -> bool;
+        #[qsignal]
+        #[cxx_name = "portalTargetsReviewed"]
+        fn portal_targets_reviewed(self: Pin<&mut FolderModel>, serial: i32, report: &QString);
+        #[qinvokable]
         #[cxx_name = "planBatchExtraction"]
         fn plan_batch_extraction(self: Pin<&mut FolderModel>, snapshot: &QString) -> bool;
         #[qinvokable]
@@ -1327,6 +1334,7 @@ fn describe_move_error(error: &VfsError) -> QString {
 mod aes_preview;
 mod batch_extract;
 mod extraction;
+mod portal_targets;
 
 /// Stable message codes reported to the Qt layer.
 ///

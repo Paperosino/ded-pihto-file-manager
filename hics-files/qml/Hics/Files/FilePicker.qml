@@ -38,7 +38,9 @@ Dialog {
     property string category: ""
     property string startDirectory: ""
     property string controlPrefix: "picker"
+    property string requestingApplication: ""
     property string sourceSummary: ""
+    property bool deferLocalClose: false
     property bool confirmationAllowed: true
     property Item returnFocusItem
     property string confirmText: foldersOnly ? qsTr("Select folder") : qsTr("Open")
@@ -273,7 +275,8 @@ Dialog {
         if (!inVirtualFolder)
             picker.rememberPickerFolder(category);
         picked(uris, sources);
-        close();
+        if (!deferLocalClose)
+            close();
     }
     onRemoteModelChanged: if (visible)
                               reject()
@@ -923,11 +926,26 @@ Dialog {
         }
     }
     footer: Item {
-        implicitHeight: Theme.scaled(80)
+        implicitHeight: Theme.scaled(80) + caller.height
+        Label {
+            id: caller
+            objectName: dialog.controlPrefix + "Caller"
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.margins: Theme.space2XL
+            height: text.length ? Math.ceil(Theme.fontBodyMedium * 1.6) : 0
+            visible: text.length > 0
+            text: dialog.requestingApplication
+            textFormat: Text.PlainText
+            font.pixelSize: Theme.fontBodyMedium
+            horizontalAlignment: Text.AlignRight
+            elide: Text.ElideMiddle
+            color: Theme.primary
+        }
         RowLayout {
             anchors.fill: parent
             anchors.margins: Theme.space2XL
-            anchors.topMargin: Theme.spaceM
+            anchors.topMargin: caller.height + Theme.spaceM
             spacing: Theme.spaceS
             ToolbarButton {
                 objectName: dialog.controlPrefix + "ClearSelection"

@@ -129,6 +129,10 @@ if (qgetenv("FOOTER_MODE").startsWith("builder-")) {
     require(!run->isEnabled(), "wrong location");
     click(item("builderPlace-file"));
     review();
+    const auto scope = item("builderReview")->property("text").toString();
+    require(scope.contains("text/plain") && scope.contains("2–2") &&
+            scope.contains(item("builderPlace-file")->property("text").toString()),
+            "review shows MIME, location and count limits");
     require(w->grabWindow().save("/work/review.png"), "review");
     select(0, 0);
     click(run);

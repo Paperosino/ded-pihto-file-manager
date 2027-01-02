@@ -375,6 +375,8 @@ Dialog {
     width: Math.min(660, parent.width - Theme.space3XL)
     // Keep the first remote rows reachable when actions wrap below the card.
     height: Math.min(parent.height - Theme.space3XL,
+                     !dialog.listing && !dialog.showNfs && service.driveUnavailable && !volumes.count
+                     ? contentItem.implicitHeight + topPadding + bottomPadding :
                      workPanel.conflict && remoteList.visible
                      ? Math.max(550, contentItem.implicitHeight + topPadding + bottomPadding
                                 + Theme.rowHeights[4] * 2) : 550)
@@ -405,8 +407,21 @@ Dialog {
             }
         }
         Label {
+            readonly property string example: {
+                switch (dialog.scheme.toLowerCase()) {
+                case "smb": return "smb://server/share/";
+                case "s3": return "s3://server/bucket/";
+                case "nfs": return "nfs://server/export/";
+                case "davs": return "davs://server/files/";
+                case "ftp": return "ftp://server/files/";
+                case "ftps": return "ftps://server/files/";
+                default: return "sftp://server/files/";
+                }
+            }
+            objectName: "serverExample"
             visible: !dialog.listing
-            text: qsTr("Server address without a password")
+            //: %1 is a sample server URI without login credentials.
+            text: qsTr("Server address without a password · Example: %1").arg(example)
             color: Theme.onSurfaceVariant
             Layout.fillWidth: true
             wrapMode: Text.Wrap
@@ -1373,7 +1388,7 @@ Dialog {
             objectName: "driveServiceWarning"
             Layout.fillWidth: true
             visible: !dialog.listing && !dialog.showNfs && service.driveUnavailable
-            text: qsTr("The system drive service is unavailable.")
+            text: qsTr("Drive discovery is unavailable. You can still enter a server address above.")
             color: Theme.error
             wrapMode: Text.Wrap
             Accessible.role: Accessible.AlertMessage
@@ -2268,7 +2283,7 @@ Dialog {
             id: volumes
             onActiveFocusChanged: if (activeFocus && currentIndex < 0 && count > 0)
                                       currentIndex = 0
-            visible: !dialog.listing && !dialog.showNfs
+            visible: !dialog.listing && !dialog.showNfs && (count > 0 || !service.driveUnavailable)
             objectName: "storageVolumes"
             activeFocusOnTab: true
             enabled: visible

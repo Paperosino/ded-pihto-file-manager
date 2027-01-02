@@ -76,17 +76,39 @@ ApplicationWindow {
                                                                            currentUri,
                                                                            nameField.text) : ""
             property list<string> resultUris: []
-            function changeGroup(step: int): void {
-                destination.clearSelection();
+            property int serial: 0
+            property bool checking: false
+            property bool checkFailed: false
+            property string reviewed: ""
+            readonly property var collisions: reviewed ? JSON.parse(reviewed).map(item => item.name) : []
+            function clearReview(): void {
+                ++serial;
+                checking = false;
+                checkFailed = false;
+                reviewed = "";
                 replaceConsent.checked = false;
-                groupIndex = (groupIndex + step + input.labels.length) % input.labels.length;
             }
-            onTargetUriChanged: replaceConsent.checked = false
-            onPicked: uris => {
-                if (saving && (!confirmationAllowed || !targetUri.length))
+            function changeGroup(index: int): void {
+                if (index === groupIndex)
                     return;
-                resultUris = saving ? [targetUri] : uris;
+                destination.clearSelection();
+                clearReview();
+                groupIndex = index;
             }
+            onTargetUriChanged: clearReview()
+            onPathEditedChanged: if (pathEdited) clearReview()
+            onPicked: uris => {
+                if (!saving) {
+                    resultUris = uris;
+                    return;
+                }
+                if (!confirmationAllowed || !targetUri.length || checking)
+                    return;
+                const names = batch ? input.files : [nameField.text];
+                checking = destination.reviewPortalTargets(++serial, JSON.stringify(names));
+                checkFailed = !checking;
+            }
+            deferLocalClose: saving
             objectName: "portalPicker"
             controlPrefix: "portalPicker"
             localOnly: true
@@ -98,68 +120,72 @@ ApplicationWindow {
             confirmationAllowed: !saving || (targetUri.length > 0 &&
                                              !nameField.inputMethodComposing &&
                                              !namePaste.confirmationBlocked
-                                             && replaceConsent.checked)
+                                             && !checking && (!reviewed || replaceConsent.checked))
             width: parent ? parent.width - Theme.spaceXL : host.width
             height: parent ? parent.height - Theme.spaceXL : host.height
+            //: %1 is the application ID verified by the desktop portal.
+            requestingApplication: input.appId ? qsTr("Requested by %1").arg(input.appId) : qsTr("Local application")
             header: ColumnLayout {
                 spacing: Theme.spaceS
-                Label {
-                    objectName: "portalPickerCaller"
-                    Layout.fillWidth: true
-                    Layout.minimumWidth: 0
-                    Layout.leftMargin: Theme.space2XL
-                    Layout.rightMargin: Theme.space2XL
-                    Layout.topMargin: Theme.spaceXL
-                    //: %1 is the application ID verified by the desktop portal.
-                    text: picker.input.appId ? qsTr("Requested by %1").arg(picker.input.appId) :
-                                               qsTr("Local application")
-                    textFormat: Text.PlainText
-                    font.pixelSize: Theme.fontBodyMedium
-                    elide: Text.ElideMiddle
-                    color: Theme.primary
-                }
                 Label {
                     objectName: "portalPickerTitle"
                     Layout.fillWidth: true
                     Layout.minimumWidth: 0
                     Layout.leftMargin: Theme.space2XL
                     Layout.rightMargin: Theme.space2XL
+                    Layout.topMargin: Theme.spaceXL
                     text: picker.input.title || picker.confirmText
                     textFormat: Text.PlainText
                     font.pixelSize: Theme.fontDialogTitle
                     elide: Text.ElideRight
                     color: Theme.mOnSurface
                 }
-                RowLayout {
-                    visible: picker.input.labels.length > 0
+                ToolbarButton {
+                    id: filterButton
+                    onClicked: formats.popup()
+                    objectName: "portalCurrentFilter"
                     Layout.fillWidth: true
+                    Layout.minimumWidth: 0
                     Layout.leftMargin: Theme.space2XL
                     Layout.rightMargin: Theme.space2XL
-                    ToolbarButton {
-                        onClicked: picker.changeGroup(-1)
-                        objectName: "portalPreviousFilter"
-                        visible: picker.input.labels.length > 1
-                        symbol: "chevron_left"
-                        text: qsTr("Previous filter")
-                        compact: true
-                    }
-                    Label {
-                        objectName: "portalCurrentFilter"
-                        Layout.fillWidth: true
-                        Layout.minimumWidth: 0
-                        text: picker.input.labels[picker.groupIndex] ?? ""
-                        textFormat: Text.PlainText
-                        horizontalAlignment: Text.AlignHCenter
-                        color: Theme.primary
-                        elide: Text.ElideRight
-                    }
-                    ToolbarButton {
-                        onClicked: picker.changeGroup(1)
-                        objectName: "portalNextFilter"
-                        visible: picker.input.labels.length > 1
-                        symbol: "chevron_right"
-                        text: qsTr("Next filter")
-                        compact: true
+                    visible: picker.input.labels.length > 0
+                    text: picker.input.labels[picker.groupIndex] ?? ""
+                    symbol: "filter_alt"
+                    trailingSymbol: "expand_more"
+                    HicsMenu {
+                        id: formats
+                        exitFocusTarget: filterButton
+                        Instantiator {
+                            onObjectAdded: (index, object) => formats.insertItem(index, object)
+                            onObjectRemoved: (index, object) => formats.removeItem(object)
+                            model: picker.input.labels
+                            delegate: MenuItem {
+                                id: option
+                                required property int index
+                                required property string modelData
+                                onTriggered: picker.changeGroup(index)
+                                objectName: "portalFormat" + index
+                                text: modelData
+                                checked: picker.groupIndex === index
+                                Accessible.name: text
+                                Accessible.checkable: true
+                                Accessible.checked: checked
+                                indicator: null
+                                padding: Theme.spaceS
+                                contentItem: Label {
+                                    text: option.text
+                                    textFormat: Text.PlainText
+                                    elide: Text.ElideRight
+                                    font.bold: option.checked
+                                    color: option.highlighted ? Theme.onPrimaryContainer : Theme.onSurface
+                                }
+                                background: Rectangle {
+                                    implicitHeight: Theme.touchTargetSize
+                                    radius: Theme.radiusSmall
+                                    color: option.highlighted ? Theme.primaryContainer : "transparent"
+                                }
+                            }
+                        }
                     }
                 }
                 ListView {
@@ -203,7 +229,8 @@ ApplicationWindow {
                     delegate: Label {
                         required property string modelData
                         width: ListView.view.width - Theme.spaceM
-                        text: modelData
+                        //: %1 is the file name that already exists in the destination.
+                        text: picker.collisions.includes(modelData) ? qsTr("Already exists · %1").arg(modelData) : modelData
                         textFormat: Text.PlainText
                         wrapMode: Text.WrapAnywhere
                         color: Theme.onSurface
@@ -265,6 +292,15 @@ ApplicationWindow {
                     wrapMode: Text.Wrap
                     Accessible.role: Accessible.AlertMessage
                 }
+                Label {
+                    Layout.fillWidth: true
+                    Layout.leftMargin: Theme.space2XL
+                    Layout.rightMargin: Theme.space2XL
+                    visible: picker.checking || picker.checkFailed
+                    text: picker.checking ? qsTr("Checking destination…") : qsTr("Cannot verify the destination. Check access or choose another folder.")
+                    color: picker.checkFailed ? Theme.error : Theme.onSurfaceVariant
+                    wrapMode: Text.Wrap
+                }
                 ToolbarButton {
                     id: replaceConsent
                     objectName: "portalPickerReplaceConsent"
@@ -272,15 +308,41 @@ ApplicationWindow {
                     Layout.minimumWidth: 0
                     Layout.leftMargin: Theme.space2XL
                     Layout.rightMargin: Theme.space2XL
-                    visible: picker.saving
-                    enabled: picker.settled && !picker.pathEdited && !!picker.targetUri
-                    text: picker.batch ? qsTr("Allow replacement of the listed files") : qsTr("Allow replacement if a file with this name exists")
+                    visible: picker.collisions.length > 0
+                    enabled: !picker.checking && picker.settled && !picker.pathEdited && !!picker.targetUri
+                    //: %1 is the number of conflicting files or a single file name.
+                    text: picker.batch ? qsTr("Replace existing files (%1)").arg(picker.collisions.length) :
+                                         //: %1 is the existing file name.
+                                         qsTr("Replace %1").arg(nameField.text)
                     symbol: checked ? "check_box" : "check_box_outline_blank"
                     checkable: true
                     wrapText: true
                     Accessible.role: Accessible.CheckBox
                     Accessible.checked: checked
                 }
+            }
+            Connections {
+                function onPortalTargetsReviewed(serial, report) {
+                    if (serial !== picker.serial || !picker.opened)
+                        return;
+                    picker.checking = false;
+                    if (!report || !picker.settled || picker.pathEdited) {
+                        picker.clearReview();
+                        picker.checkFailed = true;
+                        return;
+                    }
+                    if (report !== "[]" && (report !== picker.reviewed || !replaceConsent.checked)) {
+                        replaceConsent.checked = false;
+                        picker.reviewed = report;
+                        replaceConsent.forceActiveFocus();
+                        return;
+                    }
+                    if (!picker.confirmationAllowed)
+                        return;
+                    picker.resultUris = [picker.targetUri];
+                    picker.close();
+                }
+                target: picker.destination
             }
             Connections {
                 function onClosed() {

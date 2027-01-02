@@ -7850,6 +7850,11 @@ Details: %2</translation>
             <translation>Version conflict</translation>
         </message>
         <message>
+            <source>Server address without a password · Example: %1</source>
+            <extracomment>%1 is a sample server URI without login credentials.</extracomment>
+            <translation>Server address without a password · Example: %1</translation>
+        </message>
+        <message>
             <source>Your changes are saved locally. Reopen your copy or detach it before opening the server version.</source>
             <translation>Your changes are saved locally. Reopen your copy or detach it before opening the server version.</translation>
         </message>
@@ -7918,6 +7923,10 @@ Details: %2</translation>
         <message>
             <source>Only UTF-8 text can be previewed.</source>
             <translation>Only UTF-8 text can be previewed.</translation>
+        </message>
+        <message>
+            <source>Drive discovery is unavailable. You can still enter a server address above.</source>
+            <translation>Drive discovery is unavailable. You can still enter a server address above.</translation>
         </message>
         <message>
             <source>Back</source>
@@ -9929,12 +9938,9 @@ Details: %2</translation>
             <translation>Local application</translation>
         </message>
         <message>
-            <source>Previous filter</source>
-            <translation>Previous filter</translation>
-        </message>
-        <message>
-            <source>Next filter</source>
-            <translation>Next filter</translation>
+            <source>Already exists · %1</source>
+            <extracomment>%1 is the file name that already exists in the destination.</extracomment>
+            <translation>Already exists · %1</translation>
         </message>
         <message>
             <source>File name</source>
@@ -9945,12 +9951,22 @@ Details: %2</translation>
             <translation>Enter a valid file name without slashes.</translation>
         </message>
         <message>
-            <source>Allow replacement if a file with this name exists</source>
-            <translation>Allow replacement if a file with this name exists</translation>
+            <source>Checking destination…</source>
+            <translation>Checking destination…</translation>
         </message>
         <message>
-            <source>Allow replacement of the listed files</source>
-            <translation>Allow replacement of the listed files</translation>
+            <source>Cannot verify the destination. Check access or choose another folder.</source>
+            <translation>Cannot verify the destination. Check access or choose another folder.</translation>
+        </message>
+        <message>
+            <source>Replace existing files (%1)</source>
+            <extracomment>%1 is the number of conflicting files or a single file name.</extracomment>
+            <translation>Replace existing files (%1)</translation>
+        </message>
+        <message>
+            <source>Replace %1</source>
+            <extracomment>%1 is the existing file name.</extracomment>
+            <translation>Replace %1</translation>
         </message>
     </context>
     <context>
@@ -11290,6 +11306,11 @@ Existing   %2</translation>
         <message>
             <source>Import JSON</source>
             <translation>Import JSON</translation>
+        </message>
+        <message>
+            <source>Scope · %1 · %2 · Items: %3–%4</source>
+            <extracomment>%1 location, %2 MIME filter, %3 minimum and %4 maximum number of selected items.</extracomment>
+            <translation>Scope · %1 · %2 · Items: %3–%4</translation>
         </message>
         <message>
             <source>Imported actions stay disabled until checked. Only references to installed actions are accepted.</source>

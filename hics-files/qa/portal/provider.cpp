@@ -194,6 +194,8 @@ int main(int argc, char **argv) {
     return g_file_test(argv[1], G_FILE_TEST_EXISTS) || g_file_test(argv[2], G_FILE_TEST_EXISTS);
 }
 #else
+#include <QDir>
+#include <QFile>
 #include <QGuiApplication>
 #include <QQuickWindow>
 #include <QQuickItem>
@@ -292,12 +294,32 @@ static void drive() {
             if (++frames == 20) w->grabWindow().save(output + ".failure.png");
             auto *confirm = findItem(root, "portalPickerConfirm");
             if (!confirm || label->opacity() < 1 || frames < 3) continue;
+            auto chooseFirst = [&](QQuickItem *button, const QString &wanted) {
+                auto *first = findItem(root, "portalFormat0");
+                if (!first) {
+                    activate(w, button);
+                    return false;
+                }
+                auto *second = findItem(root, "portalFormat1");
+                if (!second || first->property("text").toString() != wanted ||
+                    second->property("text").toString() != "JPEG" ||
+                    !second->property("checked").toBool())
+                    qFatal("Format list lost a label or the current selection");
+                if (!w->grabWindow().save(output + ".formats.png")) qFatal("Missing format frame");
+#ifdef KEYBOARD_ONLY
+                QTest::keyClick(w, Qt::Key_Home);
+                QTest::keyClick(w, Qt::Key_Return);
+                return true;
+#else
+                return activate(w, first);
+#endif
+            };
             if (title == "png" || title == "jpeg" || title == "cancel") {
                 auto *filter = findItem(root, "portalCurrentFilter");
                 const auto group = filter ? filter->property("text").toString() : QString();
                 if (title == "png" && !activated) {
                     if (group != "JPEG") qFatal("default filter");
-                    if (activate(w, findItem(root, "portalNextFilter"))) ++activated;
+                    if (chooseFirst(filter, "PNG")) ++activated;
                     return;
                 }
                 if (group != (title == "jpeg" ? "JPEG" : title == "cancel" ? "Mixed" : "PNG")) qFatal("group");
@@ -328,13 +350,32 @@ static void drive() {
                 if (choice && activate(w, choice)) ++activated;
                 return;
             }
-            if (title == "batch" && !activated) {
+            if (title == "batch" && activated < 4) {
                 auto *files = findItem(root, "portalFiles");
                 auto *consent = findItem(root, "portalPickerReplaceConsent");
-                if (!files || !consent || !consent->isEnabled()) continue;
-                if (confirm->isEnabled() || !hasName(files, "z #1.txt") || !hasName(files, "a.txt"))
-                    qFatal("batch consent");
-                if (activate(w, consent)) ++activated;
+                if (!files) continue;
+                if (!activated) {
+                    if (consent || !hasName(files, "z #1.txt") || !hasName(files, "a.txt"))
+                        qFatal("Unexpected initial batch state");
+                    if (activate(w, confirm)) ++activated;
+                } else if (activated == 2) {
+                    if (!confirm->isEnabled()) continue;
+                    // Replace the object after consent. The second review must revoke it.
+                    for (const auto &suffix : {"/z #1.txt", "/Shared/z #1.txt"}) {
+                        QFile changed(QDir::homePath() + suffix);
+                        if (!changed.rename(changed.fileName() + ".old")) qFatal("rename");
+                        QFile replacement(QDir::homePath() + suffix);
+                        if (!replacement.open(QIODevice::NewOnly | QIODevice::WriteOnly)
+                            || replacement.write("different") != 9) qFatal("replace");
+                    }
+                    if (activate(w, confirm)) ++activated;
+                } else {
+                    if (!consent || !consent->isEnabled()) continue;
+                    if (confirm->isEnabled() || consent->property("checked").toBool() ||
+                        !hasName(files, "Уже существует · z #1.txt") || !hasName(files, "a.txt"))
+                        qFatal("Missing conflict or stale consent");
+                    if (activate(w, consent)) ++activated;
+                }
                 return;
             }
             if ((title == "choices" && activated == 2) || (title == "folders" && activated < 2) ||
@@ -365,23 +406,24 @@ static void drive() {
                 if (!group) qFatal("Missing save filter");
                 if (group->property("text").toString() == "JPEG") {
                     if (activated) qFatal("Consent before filter selection");
-                    activate(w, findItem(root, "portalPreviousFilter"));
+                    chooseFirst(group, "Text");
                     return;
                 }
                 if (group->property("text").toString() != "Text") qFatal("Wrong save filter");
                 auto *name = findItem(root, "portalPickerSaveName");
                 auto *consent = findItem(root, "portalPickerReplaceConsent");
-                if (!name || !consent || !consent->isEnabled()) continue;
+                if (!name || consent) qFatal("Consent requested for an absent file");
                 if (name->property("text").toString() != "response.txt")
                     qFatal("Save request lost its suggested filename");
-                if (!activated) {
-                    if (consent->property("checked").toBool() || confirm->isEnabled())
-                        qFatal("Save path consent was not explicit");
-                    activated = activate(w, consent);
-                    return;
-                }
             }
             if (title != "cancel" && !confirm->isEnabled()) continue;
+            const auto callerBox = caller->mapRectToScene(caller->boundingRect());
+            const auto confirmBox = confirm->mapRectToScene(confirm->boundingRect());
+            if (callerBox.bottom() > confirmBox.top() || confirmBox.top() - callerBox.bottom() > confirmBox.height())
+                qFatal("Caller is not adjacent to confirmation");
+            if ((title == "multiple" || title == "folders") &&
+                !confirm->property("text").toString().contains("(2)"))
+                qFatal("Missing selection count");
             if (!w->grabWindow().save(output)) qFatal("Cannot save picker frame");
             finished = title;
             if (title == "cancel") QTest::keyClick(w, Qt::Key_Escape);

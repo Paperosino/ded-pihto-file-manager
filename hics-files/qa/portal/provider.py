@@ -26,6 +26,8 @@ folder = base / 'home/Shared'
 folder.mkdir()
 extra = base / "home/Second"
 extra.mkdir()
+for root in (base / "home", folder):
+    (root / "z #1.txt").write_bytes(b"existing")
 (extra / "child.txt").write_bytes(b"another proof")
 (folder / 'child.txt').write_bytes(b'directory proof')
 

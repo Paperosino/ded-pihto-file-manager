@@ -7893,6 +7893,11 @@ Details: %2</source>
             <translation>Конфликт версий</translation>
         </message>
         <message>
+            <source>Server address without a password · Example: %1</source>
+            <extracomment>%1 is a sample server URI without login credentials.</extracomment>
+            <translation>Адрес сервера без пароля · Пример: %1</translation>
+        </message>
+        <message>
             <source>Your changes are saved locally. Reopen your copy or detach it before opening the server version.</source>
             <translation>Изменения сохранены на компьютере. Откройте свою копию или отсоедините её, чтобы открыть версию с сервера.</translation>
         </message>
@@ -7961,6 +7966,10 @@ Details: %2</source>
         <message>
             <source>Only UTF-8 text can be previewed.</source>
             <translation>Предпросмотр доступен только для текста UTF-8.</translation>
+        </message>
+        <message>
+            <source>Drive discovery is unavailable. You can still enter a server address above.</source>
+            <translation>Обнаружение дисков недоступно. Подключиться к серверу можно по адресу выше.</translation>
         </message>
         <message>
             <source>Back</source>
@@ -9976,12 +9985,9 @@ Details: %2</source>
             <translation>Локальное приложение</translation>
         </message>
         <message>
-            <source>Previous filter</source>
-            <translation>Предыдущий фильтр</translation>
-        </message>
-        <message>
-            <source>Next filter</source>
-            <translation>Следующий фильтр</translation>
+            <source>Already exists · %1</source>
+            <extracomment>%1 is the file name that already exists in the destination.</extracomment>
+            <translation>Уже существует · %1</translation>
         </message>
         <message>
             <source>File name</source>
@@ -9992,12 +9998,22 @@ Details: %2</source>
             <translation>Введите допустимое имя файла без косой черты.</translation>
         </message>
         <message>
-            <source>Allow replacement if a file with this name exists</source>
-            <translation>Разрешить замену файла с таким именем, если он существует</translation>
+            <source>Checking destination…</source>
+            <translation>Проверяем папку назначения…</translation>
         </message>
         <message>
-            <source>Allow replacement of the listed files</source>
-            <translation>Разрешить замену перечисленных файлов</translation>
+            <source>Cannot verify the destination. Check access or choose another folder.</source>
+            <translation>Не удалось проверить место сохранения. Проверьте доступ или выберите другую папку.</translation>
+        </message>
+        <message>
+            <source>Replace existing files (%1)</source>
+            <extracomment>%1 is the number of conflicting files or a single file name.</extracomment>
+            <translation>Разрешить замену существующих файлов (%1)</translation>
+        </message>
+        <message>
+            <source>Replace %1</source>
+            <extracomment>%1 is the existing file name.</extracomment>
+            <translation>Разрешить замену %1</translation>
         </message>
     </context>
     <context>
@@ -11337,6 +11353,11 @@ Existing   %2</source>
         <message>
             <source>Import JSON</source>
             <translation>Импорт JSON</translation>
+        </message>
+        <message>
+            <source>Scope · %1 · %2 · Items: %3–%4</source>
+            <extracomment>%1 location, %2 MIME filter, %3 minimum and %4 maximum number of selected items.</extracomment>
+            <translation>Область · %1 · %2 · Объектов: %3–%4</translation>
         </message>
         <message>
             <source>Imported actions stay disabled until checked. Only references to installed actions are accepted.</source>
