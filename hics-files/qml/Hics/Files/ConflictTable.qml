@@ -233,6 +233,16 @@ Dialog {
                 Layout.fillWidth: true
                 Layout.minimumWidth: Theme.scaled(60)
                 visible: !table.simple
+                color: Theme.onSurface
+                placeholderTextColor: Theme.onSurfaceVariant
+                selectionColor: Theme.primaryContainer
+                selectedTextColor: Theme.onPrimaryContainer
+                background: Rectangle {
+                    radius: height / 2
+                    color: Theme.surfaceContainerLow
+                    border.width: Theme.focusStrokeWidth
+                    border.color: search.activeFocus ? Theme.focusRingColor : "transparent"
+                }
                 placeholderText: qsTr("Find a conflict")
                 Accessible.name: placeholderText
                 ContextMenu.menu: TextPasteMenu {

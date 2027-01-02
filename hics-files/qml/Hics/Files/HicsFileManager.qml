@@ -1779,7 +1779,19 @@ ApplicationWindow {
                     !toolbarEditor.defaultNavigation.order.includes(k) && !k.startsWith(":") && !k.startsWith("|"))
                 readonly property int capacity: Math.max(0, Math.floor(
                     (headerGrid.availableWidth * (headerGrid.columns === 2 ? 0.5 : 1) - Theme.scaled(620)) / Theme.scaled(64)))
-                readonly property var spill: moved.length ? moved.slice(capacity) : []
+                readonly property var spill: {
+                    const extra = moved.slice(capacity)
+                    if (headerGrid.columns !== 1) return extra
+                    // Reserve the path minimum and the application menu before placing navigation.
+                    const unit = applicationMenuButton.implicitWidth + columnSpacing
+                    const available = headerGrid.availableWidth - Theme.scaled(140)
+                    const order = ["firstLocationTab", "forwardButton", "homeButton",
+                                   "upButton", "backButton", "placesButton"]
+                    const candidates = order.filter(k => toolbarEditor.navKeys.includes(k)
+                        && (k !== "firstLocationTab" || window.tabLocations.length === 1))
+                    const excess = candidates.length + 1 - Math.floor(available / unit)
+                    return extra.concat(candidates.slice(0, Math.max(0, excess)))
+                }
                 readonly property var slots: toolbarEditor.navKeys.filter(k =>
                     !spill.includes(k) && (k !== "firstLocationTab" || window.tabLocations.length === 1) &&
                     (window.width >= 900 || (!k.startsWith(":") && !k.startsWith("|"))))
@@ -2045,6 +2057,7 @@ ApplicationWindow {
                     Layout.row: 0
                     Layout.column: 2 + navigationStripItem.slots.indexOf("placesButton")
                     readonly property bool inActions: toolbarEditor.layout.order.includes(objectName)
+                                                      || navigationStripItem.spill.includes(objectName)
                     readonly property int collapseOrder: 6
                     readonly property bool inContext: true
                     parent: inActions ? actionStrip : navigationStripItem
@@ -2074,6 +2087,7 @@ ApplicationWindow {
                     Layout.row: 0
                     Layout.column: 2 + navigationStripItem.slots.indexOf("backButton")
                     readonly property bool inActions: toolbarEditor.layout.order.includes(objectName)
+                                                      || navigationStripItem.spill.includes(objectName)
                     readonly property int collapseOrder: 6
                     readonly property bool inContext: true
                     parent: inActions ? actionStrip : navigationStripItem
@@ -2090,6 +2104,7 @@ ApplicationWindow {
                     Layout.row: 0
                     Layout.column: 2 + navigationStripItem.slots.indexOf("forwardButton")
                     readonly property bool inActions: toolbarEditor.layout.order.includes(objectName)
+                                                      || navigationStripItem.spill.includes(objectName)
                     readonly property int collapseOrder: 6
                     readonly property bool inContext: true
                     parent: inActions ? actionStrip : navigationStripItem
@@ -2106,6 +2121,7 @@ ApplicationWindow {
                     Layout.row: 0
                     Layout.column: 2 + navigationStripItem.slots.indexOf("homeButton")
                     readonly property bool inActions: toolbarEditor.layout.order.includes(objectName)
+                                                      || navigationStripItem.spill.includes(objectName)
                     readonly property int collapseOrder: 6
                     readonly property bool inContext: true
                     parent: inActions ? actionStrip : navigationStripItem
@@ -2122,6 +2138,7 @@ ApplicationWindow {
                     Layout.row: 0
                     Layout.column: 2 + navigationStripItem.slots.indexOf("upButton")
                     readonly property bool inActions: toolbarEditor.layout.order.includes(objectName)
+                                                      || navigationStripItem.spill.includes(objectName)
                     readonly property int collapseOrder: 6
                     readonly property bool inContext: true
                     parent: inActions ? actionStrip : navigationStripItem
@@ -2149,6 +2166,7 @@ ApplicationWindow {
                     Layout.row: 0
                     Layout.column: 2 + navigationStripItem.slots.indexOf("firstLocationTab")
                     readonly property bool inActions: toolbarEditor.layout.order.includes(objectName)
+                                                      || navigationStripItem.spill.includes(objectName)
                     readonly property int collapseOrder: 6
                     readonly property bool inContext: window.tabLocations.length === 1
                     parent: inActions ? actionStrip : navigationStripItem
@@ -2413,8 +2431,9 @@ ApplicationWindow {
             }
             Item {
                 id: actionStrip
-                readonly property bool tight: headerGrid.columns === 2 && !toolbarEditor.profile
+                readonly property bool tight: constrained || headerGrid.columns === 2 && !toolbarEditor.profile
                                               && headerGrid.availableWidth < Theme.scaled(1640)
+                readonly property bool constrained: headerGrid.availableWidth < Theme.scaled(360)
                 readonly property real spacing: tight ? Theme.spaceXS :
                                                 toolbarEditor.current.compact ? Theme.small : Theme.spaceM
                 readonly property bool iconOnly: !toolbarEditor.layout.labels || width < Theme.scaled(1320)
@@ -2512,6 +2531,7 @@ ApplicationWindow {
                     }
                 }
                 component PinnedCommand: ToolbarButton {
+                    horizontalPadding: actionStrip.constrained && !inNavigation ? Theme.rowGap : Theme.medium
                     readonly property bool inNavigation: navigationStripItem.slots.includes(objectName)
                     parent: inNavigation ? navigationStripItem : actionStrip
                     Layout.row: 0
@@ -3349,10 +3369,11 @@ ApplicationWindow {
                     Layout.column: 2 + navigationStripItem.slots.indexOf(objectName)
                     x: inNavigation ? 0 : actionStrip.position(this)
                     visible: inNavigation ? true : actionStrip.commands.includes(this) && !actionStrip.overflow.includes(this)
-                    implicitWidth: Math.max(Theme.touchTargetSize, Theme.scaled(48), sortButton.implicitWidth)
+                    implicitWidth: Math.max(Theme.touchTargetSize, actionStrip.constrained ? 0 : Theme.scaled(48), sortButton.implicitWidth)
                     implicitHeight: Theme.toolbarHeight
                     ToolbarButton {
                         id: sortButton
+                        horizontalPadding: actionStrip.constrained ? Theme.rowGap : Theme.medium
                         onClicked: window.openSortMenu()
                         anchors.fill: parent
                         visible: !folder.sorting && !folder.refreshing
@@ -3770,6 +3791,7 @@ ApplicationWindow {
                 }
                 ToolbarButton {
                     id: moreActions
+                    horizontalPadding: actionStrip.constrained ? Theme.rowGap : Theme.medium
                     onClicked: moreMenu.popup(moreActions, mirrored ? 0 : width - moreMenu.width, height)
                     objectName: "toolbarMore"
                     x: actionStrip.position(this)
