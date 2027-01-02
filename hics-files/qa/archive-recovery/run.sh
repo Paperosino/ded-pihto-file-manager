@@ -6,6 +6,7 @@ umask 077
 mkdir "$base"
 g++ -shared -fPIC -o "$base/probe.so" qa/archive-recovery/probe.cpp $(pkg-config --cflags --libs Qt6Quick Qt6Test)
 mkdir "$base"/{home,run,config,data}
+python3 -B scripts/view_profile.py "$base/config"
 cd "$base/home"
 python3 - <<'PY'
 import zipfile,pathlib

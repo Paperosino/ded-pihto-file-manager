@@ -48,6 +48,7 @@ if (qgetenv("FOOTER_MODE").startsWith("zip-")) {
   wait([&]{return find("archiveAfter") && find("archiveBefore") &&
         find("archiveAfter")->property("text").toString()=="edited text" &&
         find("archiveBefore")->property("text").toString()=="original";},"change preview");
+  check(find("archiveWorkingNotice"), "working copy notice remains visible");
   check(w->grabWindow().save("/work/review.png"),"capture");
   if (conflict) {
     check(!find("archiveCommitEdit") && find("archiveSaveCopy"),"conflict blocks replacement");

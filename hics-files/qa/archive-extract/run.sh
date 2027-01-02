@@ -8,6 +8,7 @@ g++ -shared -fPIC -o "$base/probe.so" qa/archive-extract/probe.cpp $(pkg-config 
 for mode in damaged cancel navigation; do
     d="$base/$mode"
     mkdir -p "$d"/{home,run,config,data,state}
+    python3 -B scripts/view_profile.py "$d/config"
     (
         cd "$d/home"
         python3 - "$mode" <<'PY'
@@ -22,7 +23,8 @@ with ZipFile(p,"w") as archive:
         for i in range(1,4):
             archive.writestr(f"bad{i}.txt",b"test-CRC")
     else:
-        for i in range(2500):
+        # Keep navigation observable after the first coalesced progress update.
+        for i in range(7500 if sys.argv[1] == "navigation" else 2500):
             archive.writestr(f"ok{i}.txt",str(i))
     archive.writestr("last",b"suffix")
 if bad:
@@ -32,7 +34,7 @@ PY
         test -z "$(find . -name '*.partial' -print -quit)"
         if [[ $mode == navigation ]];then
             test "$(cat bundle/last)" = suffix
-            test "$(find bundle -type f | wc -l)" = 2502
+            test "$(find bundle -type f | wc -l)" = 7502
         else
             test ! -e bundle
             test "$(cat "$d/data/Trash/files"/.hics-extract-*.partial/first)" = prefix

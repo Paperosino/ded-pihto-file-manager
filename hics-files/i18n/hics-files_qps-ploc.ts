@@ -2529,6 +2529,11 @@ Méŕĝé ĉómƀíńéš áĺĺ ƒóĺđéŕ ṕáíŕš áńđ áđđš óńĺ
             <translation>Ĥíĉš Fíĺéš: Ţĥé šéĺéĉţíóń ĉĥáńĝéđ. Šéĺéĉţ ţĥé ƒíĺéš áĝáíń.················</translation>
         </message>
         <message>
+            <source>Destination folder: %1</source>
+            <extracomment>%1 is the local directory where the archive will be written.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Đéšţíńáţíóń ƒóĺđéŕ: %1·······</translation>
+        </message>
+        <message>
             <source>The archive will be rewritten. Selected data: %1. Existing entries are kept.</source>
             <extracomment>%1 is the combined size of the selected file and archive.</extracomment>
             <translation>Ĥíĉš Fíĺéš: Ţĥé áŕĉĥíṽé ŵíĺĺ ƀé ŕéŵŕíţţéń. Šéĺéĉţéđ đáţá: %1. Éẋíšţíńĝ éńţŕíéš áŕé ķéṕţ.··························</translation>
@@ -12263,6 +12268,10 @@ Existing   %2</source>
             <translation>Ĥíĉš Fíĺéš: Éđíţ ŽÍṔ mémƀéŕ·····</translation>
         </message>
         <message>
+            <source>Working copy · Changes are not in the ZIP yet</source>
+            <translation>Ĥíĉš Fíĺéš: Ŵóŕķíńĝ ĉóṕý · Ĉĥáńĝéš áŕé ńóţ íń ţĥé ŽÍṔ ýéţ···············</translation>
+        </message>
+        <message>
             <source>Discard the working copy and all unsaved changes?</source>
             <translation>Ĥíĉš Fíĺéš: Đíšĉáŕđ ţĥé ŵóŕķíńĝ ĉóṕý áńđ áĺĺ úńšáṽéđ ĉĥáńĝéš?·················</translation>
         </message>
@@ -12381,6 +12390,15 @@ Existing   %2</source>
         <message>
             <source>Cannot prepare the full plan. Try a smaller local selection.</source>
             <translation>Ĥíĉš Fíĺéš: Ĉáńńóţ ṕŕéṕáŕé ţĥé ƒúĺĺ ṕĺáń. Ţŕý á šmáĺĺéŕ ĺóĉáĺ šéĺéĉţíóń.·····················</translation>
+        </message>
+        <message>
+            <source>None of the selected archives can be extracted.</source>
+            <translation>Ĥíĉš Fíĺéš: Ńóńé óƒ ţĥé šéĺéĉţéđ áŕĉĥíṽéš ĉáń ƀé éẋţŕáĉţéđ.················</translation>
+        </message>
+        <message>
+            <source>Cannot extract: %1. Continue with the remaining archives or cancel.</source>
+            <extracomment>%1 is the count of archives excluded from the plan.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Ĉáńńóţ éẋţŕáĉţ: %1. Ĉóńţíńúé ŵíţĥ ţĥé ŕémáíńíńĝ áŕĉĥíṽéš óŕ ĉáńĉéĺ.·······················</translation>
         </message>
         <message>
             <source>Select an archive to inspect all output paths. Existing folders are never merged.</source>
@@ -12775,6 +12793,14 @@ Existing   %2</source>
             <source>Task %1 · %2</source>
             <extracomment>%1 is the attempt number and %2 is the current state of this operation.</extracomment>
             <translation>Ĥíĉš Fíĺéš: Ţášķ %1 · %2····</translation>
+        </message>
+    </context>
+    <context>
+        <name>ArchiveEncodingBar</name>
+        <message>
+            <source>Example: %1</source>
+            <extracomment>%1 is a member name decoded with the active archive encoding.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Éẋámṕĺé: %1···</translation>
         </message>
     </context>
 </TS>

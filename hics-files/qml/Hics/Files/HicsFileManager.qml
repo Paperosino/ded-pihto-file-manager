@@ -5206,6 +5206,15 @@ ApplicationWindow {
                 wrapMode: Text.Wrap
             }
             Label {
+                objectName: "archiveOutputDirectory"
+                Layout.fillWidth: true
+                //: %1 is the local directory where the archive will be written.
+                text: qsTr("Destination folder: %1").arg(tarDialog.owner ? Format.displayPath(tarDialog.owner.location) : "")
+                textFormat: Text.PlainText
+                color: Theme.onSurfaceVariant
+                elide: Text.ElideMiddle
+            }
+            Label {
                 Layout.fillWidth: true
                 text: tarDialog.filename
                 textFormat: Text.PlainText

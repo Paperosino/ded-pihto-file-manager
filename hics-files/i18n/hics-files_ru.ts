@@ -2529,6 +2529,11 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
             <translation>Выделение изменилось. Выберите файлы заново.</translation>
         </message>
         <message>
+            <source>Destination folder: %1</source>
+            <extracomment>%1 is the local directory where the archive will be written.</extracomment>
+            <translation>Папка назначения: %1</translation>
+        </message>
+        <message>
             <source>The archive will be rewritten. Selected data: %1. Existing entries are kept.</source>
             <extracomment>%1 is the combined size of the selected file and archive.</extracomment>
             <translation>Архив будет перезаписан. Объём выбранных данных — %1. Существующие записи сохранятся.</translation>
@@ -12263,6 +12268,10 @@ Existing   %2</source>
             <translation>Изменение файла в ZIP</translation>
         </message>
         <message>
+            <source>Working copy · Changes are not in the ZIP yet</source>
+            <translation>Рабочая копия · Изменения ещё не записаны в ZIP</translation>
+        </message>
+        <message>
             <source>Discard the working copy and all unsaved changes?</source>
             <translation>Удалить рабочую копию со всеми несохранёнными изменениями?</translation>
         </message>
@@ -12381,6 +12390,15 @@ Existing   %2</source>
         <message>
             <source>Cannot prepare the full plan. Try a smaller local selection.</source>
             <translation>Не удалось подготовить полный план. Выберите меньше локальных архивов.</translation>
+        </message>
+        <message>
+            <source>None of the selected archives can be extracted.</source>
+            <translation>Ни один из выбранных архивов нельзя распаковать.</translation>
+        </message>
+        <message>
+            <source>Cannot extract: %1. Continue with the remaining archives or cancel.</source>
+            <extracomment>%1 is the count of archives excluded from the plan.</extracomment>
+            <translation>Нельзя распаковать: %1. Продолжите с остальными архивами или отмените операцию.</translation>
         </message>
         <message>
             <source>Select an archive to inspect all output paths. Existing folders are never merged.</source>
@@ -12775,6 +12793,14 @@ Existing   %2</source>
             <source>Task %1 · %2</source>
             <extracomment>%1 is the attempt number and %2 is the current state of this operation.</extracomment>
             <translation>Задача %1 · %2</translation>
+        </message>
+    </context>
+    <context>
+        <name>ArchiveEncodingBar</name>
+        <message>
+            <source>Example: %1</source>
+            <extracomment>%1 is a member name decoded with the active archive encoding.</extracomment>
+            <translation>Пример: %1</translation>
         </message>
     </context>
 </TS>

@@ -71,6 +71,10 @@ static void run() {
             encodingButton(w->contentItem(), sequence[(offset + 1) % 7]);
         if (!button || !button->isVisible())
           continue;
+        auto *sample = button->parentItem()->findChild<QQuickItem *>("archiveEncodingSample");
+        if (!sample || !sample->isVisible() ||
+            !sample->property("text").toString().contains(name))
+          std::exit(24);
         if (offset < 6 && mode == "choose") {
           if (offset == 0) {
             w->grabWindow().save(dir + "/../before.png");

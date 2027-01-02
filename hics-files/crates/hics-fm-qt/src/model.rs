@@ -726,6 +726,9 @@ pub(crate) mod qobject {
         #[cxx_name = "prioritizeMetadata"]
         fn prioritize_metadata(self: Pin<&mut FolderModel>, first: i32);
         #[qinvokable]
+        #[cxx_name = "archiveNameSample"]
+        fn archive_name_sample(self: &FolderModel) -> QString;
+        #[qinvokable]
         #[cxx_name = "rowName"]
         fn row_name(self: &FolderModel, row: i32) -> QString;
         #[qinvokable]

@@ -72,9 +72,12 @@ Dialog {
         }
         Label {
             Layout.fillWidth: true
-            color: Theme.onSurfaceVariant
+            color: dialog.phase === "ready" && dialog.failed ? Theme.error : Theme.onSurfaceVariant
             text: dialog.phase === "planning" ? qsTr("Checking archive contents…") :
                   dialog.phase === "error" ? qsTr("Cannot prepare the full plan. Try a smaller local selection.") :
+                  dialog.phase === "ready" && !dialog.validCount ? qsTr("None of the selected archives can be extracted.") :
+                  //: %1 is the count of archives excluded from the plan.
+                  dialog.phase === "ready" && dialog.failed ? qsTr("Cannot extract: %1. Continue with the remaining archives or cancel.").arg(dialog.failed) :
                   dialog.phase === "ready" ? qsTr("Select an archive to inspect all output paths. Existing folders are never merged.") :
                   dialog.phase === "cancelled" ? qsTr("Stopped. Completed folders were kept.") :
                   //: %1 confirmed folders, %2 failures, %3 selected archives.

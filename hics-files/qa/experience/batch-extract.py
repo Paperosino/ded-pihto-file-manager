@@ -27,6 +27,9 @@ if sys.argv[2] == "setup":
 
 else:
     plan = {Path(key).name: rows for key, rows in json.loads((base / "plan.json").read_text()).items()}
+    if sys.argv[2] == "unpack-invalid":
+        assert not (home / "zzz").exists()
+        assert (home / "zzz.zip").read_bytes() == b"not a zip"
     keep = sys.argv[2] == "unpack-keep"
     race = sys.argv[2] == "unpack-race"
     note = "wrap/note.txt" if keep else "note.txt"

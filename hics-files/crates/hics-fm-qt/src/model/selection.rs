@@ -172,6 +172,14 @@ impl qobject::FolderModel {
         }
     }
 
+    /// Prefer a visible non-ASCII member without scanning the entire archive.
+    pub fn archive_name_sample(&self) -> QString {
+        let sample = (0..32)
+            .map_while(|row| self.entry_at_row(row))
+            .find(|entry| !entry.name.as_bytes().is_ascii())
+            .or_else(|| self.entry_at_row(0));
+        sample.map(|entry| QString::from(&crate::row::display_row_name(entry))).unwrap_or_default()
+    }
     pub fn row_name(&self, row: i32) -> QString {
         QString::from(
             &self

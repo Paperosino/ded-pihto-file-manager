@@ -71,6 +71,14 @@ static void run() {
         auto *body = findItem(w->contentItem(), "tarOptions");
         if (!body)
           return;
+        auto *destination = findItem(body, "archiveOutputDirectory");
+        auto parts = QDir::homePath().split('/');
+        for (auto &part : parts)
+          if (!part.isEmpty())
+            part = QChar(0x2068) + part + QChar(0x2069);
+        const auto expected = QChar(0x2066) + parts.join('/') + QChar(0x2069);
+        if (!destination || !destination->property("text").toString().endsWith(expected))
+          std::exit(29);
         auto bounds =
             body->mapRectToScene(body->boundingRect()).adjusted(-2, -2, 2, 2);
         if (!QRectF(0, 0, w->width(), w->height()).contains(bounds))

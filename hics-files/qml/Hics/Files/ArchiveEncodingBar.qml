@@ -29,4 +29,20 @@ Flow {
             Accessible.checked: encodingBar.listing?.archiveEncoding === index
         }
     }
+    Label {
+        readonly property string sample: {
+            const folder = encodingBar.listing;
+            if (!encodingBar.enabled || !folder || !folder.count)
+                return "";
+            return folder.archiveNameSample();
+        }
+        objectName: "archiveEncodingSample"
+        visible: sample.length > 0
+        width: Math.min(implicitWidth, encodingBar.width)
+        color: Theme.onSurface
+        textFormat: Text.PlainText
+        elide: Text.ElideMiddle
+        //: %1 is a member name decoded with the active archive encoding.
+        text: qsTr("Example: %1").arg(sample)
+    }
 }

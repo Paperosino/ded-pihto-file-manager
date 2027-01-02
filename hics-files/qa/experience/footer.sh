@@ -190,6 +190,7 @@ elif [[ $3 == aes-* ]]; then
     python3 -B qa/experience/aes-tree.py "$base" setup
 elif [[ $3 == unpack-* ]]; then
     python3 -B qa/experience/batch-extract.py "$base" setup
+    if [[ $3 == unpack-invalid ]]; then printf 'not a zip' >"$base/home/zzz.zip"; fi
     sha256sum "$base"/home/* >"$base/unpack.sha"
 elif [[ $3 == zip-* ]]; then
     mkdir "$base/data/applications"

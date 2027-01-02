@@ -1,4 +1,6 @@
 if (qgetenv("FOOTER_MODE").startsWith("unpack-")) {
+  const bool invalid = qgetenv("FOOTER_MODE") == "unpack-invalid";
+  const int count = invalid ? 5 : 4;
   const bool keep = qgetenv("FOOTER_MODE") == "unpack-keep";
   const bool race = qgetenv("FOOTER_MODE") == "unpack-race";
   auto *folder = w->findChild<QObject *>("folderModel");
@@ -24,17 +26,26 @@ if (qgetenv("FOOTER_MODE").startsWith("unpack-")) {
     };
     return walk(w->contentItem());
   };
-  wait([&]{return folder->property("count").toInt()==4 && !folder->property("busy").toBool();},"fixture");
+  wait([&]{return folder->property("count").toInt()==count && !folder->property("busy").toBool();},"fixture");
   QTest::keyClick(w,Qt::Key_A,Qt::ControlModifier);
-  wait([&]{return folder->property("selectedCount").toInt()==4;},"four archives");
+  wait([&]{return folder->property("selectedCount").toInt()==count;},"all archives");
   QTest::keyClick(w,Qt::Key_E,Qt::ControlModifier|Qt::ShiftModifier);
   wait([&]{return dialog->property("opened").toBool() && dialog->property("phase").toString()=="ready" &&
     dialog->property("validCount").toInt()==4;},"full preflight");
   check(QDir("/work/home").entryList(QDir::Dirs|QDir::NoDotAndDotDot|QDir::Hidden).isEmpty(),"preflight touched disk");
   check(find("batchOmitRoot") && find("batchOmitRoot")->property("checked").toBool(),"flatten default");
   if (keep) click(find("batchOmitRoot"));
+  if (invalid) {
+    std::function<bool(QQuickItem*)> warning = [&](QQuickItem *node) {
+      if (!node->isVisible()) return false;
+      if (node->property("text").toString().startsWith("Нельзя распаковать: 1.")) return true;
+      for (auto *child : node->childItems()) if (warning(child)) return true;
+      return false;
+    };
+    check(warning(w->contentItem()) && dialog->property("failed").toInt()==1, "skipped archive warning");
+  }
   QJsonObject plan;
-  for (int i=0;i<4;i++) {
+  for (int i=0;i<count;i++) {
     auto *row=find("batchArchive"+QString::number(i));
     check(row,"row");
     click(row);
@@ -42,6 +53,10 @@ if (qgetenv("FOOTER_MODE").startsWith("unpack-")) {
     auto *title=find("batchOutputFolder");
     check(list && title,"plan controls");
     const auto target=title->property("text").toString();
+    if (invalid && row->property("text").toString().contains("zzz.zip")) {
+      check(target.isEmpty() && !list->property("count").toInt(), "no destination for invalid archive");
+      continue;
+    }
     check(!plan.contains(target) && target.startsWith("/work/home/"),"unique destination");
     qInfo()<<i<<target;
     if (target.endsWith("/partial")) check(i>0 && i<3,"CRC failure must be inside batch");
@@ -63,7 +78,7 @@ if (qgetenv("FOOTER_MODE").startsWith("unpack-")) {
   }
   click(find("batchExtractConfirm"));
   wait([&]{return dialog->property("phase").toString()=="done" && dialog->property("saved").toInt()==(race?2:3)
-    && dialog->property("failed").toInt()==(race?2:1);},"batch totals");
+    && dialog->property("failed").toInt()==((race || invalid)?2:1);},"batch totals");
   w->grabWindow().save("/work/result.png");
   click(find("batchExtractClose"));
   wait([&]{return !dialog->property("visible").toBool();},"close report");

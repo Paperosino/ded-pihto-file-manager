@@ -63,6 +63,15 @@ Dialog {
             text: dialog.filename || qsTr("Edit ZIP member")
         }
         Label {
+            objectName: "archiveWorkingNotice"
+            Layout.fillWidth: true
+            visible: !!dialog.workingUri
+            color: Theme.primary
+            font.bold: true
+            wrapMode: Text.Wrap
+            text: qsTr("Working copy · Changes are not in the ZIP yet")
+        }
+        Label {
             objectName: "archiveEditStatus"
             Layout.fillWidth: true
             color: Theme.onSurface
@@ -168,6 +177,7 @@ Dialog {
             ToolbarButton {
                 onClicked: dialog.service.archiveCommand("commit", "")
                 objectName: "archiveCommitEdit"
+                highlighted: true
                 visible: dialog.reviewing && !dialog.confirmDiscard && !!dialog.report.changed && !dialog.report.conflict
                 text: qsTr("Replace in ZIP")
                 symbol: "save"

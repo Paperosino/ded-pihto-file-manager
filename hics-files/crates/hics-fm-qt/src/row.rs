@@ -395,11 +395,7 @@ pub(crate) fn child_uri(uri: &Uri, name: &EntryName) -> Result<Uri, hics_fm_core
     uri.join(name.as_bytes())
 }
 
-pub(crate) fn make_row(
-    uri: &Uri,
-    entry: &DirEntry,
-    mimes: &MimeRows,
-) -> Result<qobject::UiRow, hics_fm_core::UriError> {
+pub(crate) fn display_row_name(entry: &DirEntry) -> String {
     // REQ-I18N-025: a displayed name is isolated (FSI…PDI) so its digits cannot jump
     // against a right-to-left layout. The `uri` stays raw: it is the identity used for
     // every operation, and isolation characters must never reach it (REQ-I18N-028).
@@ -409,6 +405,14 @@ pub(crate) fn make_row(
         .map(|n| n.manual.as_ref().unwrap_or(&n.automatic))
         .and_then(|s| hics_fm_core::EntryName::new(s.as_bytes().to_vec()).ok());
     let display = spelling.as_ref().unwrap_or(&entry.name).display_one_line();
+    hics_fm_core::isolate_name(&display)
+}
+
+pub(crate) fn make_row(
+    uri: &Uri,
+    entry: &DirEntry,
+    mimes: &MimeRows,
+) -> Result<qobject::UiRow, hics_fm_core::UriError> {
     // This constructor is called by UI projection/filter paths. Never initialize
     // the MIME database, open a path, or sniff content here.
     let key = entry.resolve_uri(uri)?.to_string();
@@ -424,7 +428,7 @@ pub(crate) fn make_row(
         })
         .unwrap_or_default();
     Ok(qobject::UiRow {
-        name: hics_fm_core::isolate_name(&display),
+        name: display_row_name(entry),
         uri: key,
         directory: entry.kind == EntryKind::Directory,
         id: entry.id.0,
