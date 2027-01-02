@@ -12,13 +12,13 @@ failed=0
 shift 2
 if (( !$# )); then set -- consent properties permissions restore conflict purge empty; fi
 for name; do
-    case "$name" in consent|properties|permissions|restore|conflict|purge|empty) ;; *) exit 2 ;; esac
+    case "$name" in consent|dismiss|properties|permissions|restore|conflict|purge|empty) ;; *) exit 2 ;; esac
     work="$out/$name"
     mkdir "$work"
     mkdir -p "$work"/{home,run,cache,config,data,state,storage}
     chmod 1777 "$work/storage"
     export TMPDIR="$work/run"
-    if [[ $name != consent ]]; then python3 -B scripts/view_profile.py "$work/config"; fi
+    if [[ $name != consent && $name != dismiss ]]; then python3 -B scripts/view_profile.py "$work/config"; fi
     case "$name" in
         properties|permissions)
             printf 123456789 >"$work/home/a.txt"

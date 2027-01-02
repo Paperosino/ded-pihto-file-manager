@@ -2616,6 +2616,18 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
             <translation>To change a supported ZIP entry, use File → Edit ZIP member…</translation>
         </message>
         <message>
+            <source>Telemetry is off</source>
+            <translation>Telemetry is off</translation>
+        </message>
+        <message>
+            <source>Review</source>
+            <translation>Review</translation>
+        </message>
+        <message>
+            <source>Dismiss for this window</source>
+            <translation>Dismiss for this window</translation>
+        </message>
+        <message>
             <source>Reopen group (%1)</source>
             <extracomment>%1 is the number of tabs restored together.</extracomment>
             <translation>Reopen group (%1)</translation>
@@ -9909,8 +9921,10 @@ Details: %2</translation>
             <translation>Telemetry</translation>
         </message>
         <message>
-            <source>Crash reports stay on this device. This version only saves your choice and sends nothing.</source>
-            <translation>Crash reports stay on this device. This version only saves your choice and sends nothing.</translation>
+            <source>This version sends nothing. Local crash logging works independently of consent.
+Example local report: app version, crash site hash and uptime. The last Rust panic and last native crash are stored separately in $XDG_STATE_HOME/hics-fm/crashes (normally ~/.local/state/hics-fm/crashes) until replaced or deleted.</source>
+            <translation>This version sends nothing. Local crash logging works independently of consent.
+Example local report: app version, crash site hash and uptime. The last Rust panic and last native crash are stored separately in $XDG_STATE_HOME/hics-fm/crashes (normally ~/.local/state/hics-fm/crashes) until replaced or deleted.</translation>
         </message>
         <message>
             <source>Optional data includes a crash signature, app version, Linux distribution, kernel, Qt, compositor, display scale, locale and session duration. Paths, file names, sizes, contents, user and host names are excluded.</source>

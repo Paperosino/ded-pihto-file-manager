@@ -2629,6 +2629,18 @@ Méŕĝé ĉómƀíńéš áĺĺ ƒóĺđéŕ ṕáíŕš áńđ áđđš óńĺ
             <translation>Ĥíĉš Fíĺéš: Ţó ĉĥáńĝé á šúṕṕóŕţéđ ŽÍṔ éńţŕý, úšé Ƒíĺé → Éđíţ ŽÍṔ mémƀéŕ…·····················</translation>
         </message>
         <message>
+            <source>Telemetry is off</source>
+            <translation>Ĥíĉš Fíĺéš: Ţéĺéméţŕý íš óƒƒ·····</translation>
+        </message>
+        <message>
+            <source>Review</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéṽíéŵ··</translation>
+        </message>
+        <message>
+            <source>Dismiss for this window</source>
+            <translation>Ĥíĉš Fíĺéš: Đíšmíšš ƒóŕ ţĥíš ŵíńđóŵ········</translation>
+        </message>
+        <message>
             <source>Reopen group (%1)</source>
             <extracomment>%1 is the number of tabs restored together.</extracomment>
             <translation>Ĥíĉš Fíĺéš: Ŕéóṕéń ĝŕóúṕ (%1)·····</translation>
@@ -9956,8 +9968,10 @@ Details: %2</source>
             <translation>Ĥíĉš Fíĺéš: Ţéĺéméţŕý···</translation>
         </message>
         <message>
-            <source>Crash reports stay on this device. This version only saves your choice and sends nothing.</source>
-            <translation>Ĥíĉš Fíĺéš: Ĉŕášĥ ŕéṕóŕţš šţáý óń ţĥíš đéṽíĉé. Ţĥíš ṽéŕšíóń óńĺý šáṽéš ýóúŕ ĉĥóíĉé áńđ šéńđš ńóţĥíńĝ.·······························</translation>
+            <source>This version sends nothing. Local crash logging works independently of consent.
+Example local report: app version, crash site hash and uptime. The last Rust panic and last native crash are stored separately in $XDG_STATE_HOME/hics-fm/crashes (normally ~/.local/state/hics-fm/crashes) until replaced or deleted.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥíš ṽéŕšíóń šéńđš ńóţĥíńĝ. Ĺóĉáĺ ĉŕášĥ ĺóĝĝíńĝ ŵóŕķš íńđéṕéńđéńţĺý óƒ ĉóńšéńţ.
+Éẋámṕĺé ĺóĉáĺ ŕéṕóŕţ: áṕṕ ṽéŕšíóń, ĉŕášĥ šíţé ĥášĥ áńđ úṕţímé. Ţĥé ĺášţ Ŕúšţ ṕáńíĉ áńđ ĺášţ ńáţíṽé ĉŕášĥ áŕé šţóŕéđ šéṕáŕáţéĺý íń $ẊĐĜ_ŠŢÁŢÉ_ĤÓMÉ/ĥíĉš-ƒm/ĉŕášĥéš (ńóŕmáĺĺý ~/.ĺóĉáĺ/šţáţé/ĥíĉš-ƒm/ĉŕášĥéš) úńţíĺ ŕéṕĺáĉéđ óŕ đéĺéţéđ.············································································································</translation>
         </message>
         <message>
             <source>Optional data includes a crash signature, app version, Linux distribution, kernel, Qt, compositor, display scale, locale and session duration. Paths, file names, sizes, contents, user and host names are excluded.</source>

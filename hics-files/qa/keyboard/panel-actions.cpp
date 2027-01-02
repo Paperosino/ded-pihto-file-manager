@@ -40,7 +40,22 @@ static void exercise(QQuickWindow *w, QQuickItem *view, const QByteArray &mode) 
         QFile f(path);
         return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray();
     };
-    if (mode == "consent") {
+    if (mode == "dismiss") {
+        wait([&] { return shown("reviewTelemetry") && view->hasActiveFocus(); }, "first run");
+        key(Qt::Key_L, Qt::ControlModifier);
+        wait([&] { return focus() == "addressField"; }, "navigation before consent");
+        key(Qt::Key_Escape);
+        wait([&] { return view->hasActiveFocus(); }, "return from address");
+        if (!w->grabWindow().save("/work/first-run.png")) fail("capture");
+        press("dismissTelemetry");
+        wait([&] { return !shown("reviewTelemetry") && !shown("telemetryDialog") &&
+            view->hasActiveFocus(); }, "dismiss invitation");
+        if (read("/work/config/hics-fm/config.toml").contains("[telemetry]"))
+            fail("dismiss wrote a consent decision");
+    } else if (mode == "consent") {
+        wait([&] { return shown("reviewTelemetry") && view->hasActiveFocus(); }, "nonmodal offer");
+        if (shown("telemetryDialog")) fail("unexpected consent modal");
+        press("reviewTelemetry");
         wait([&] { return focus() == "telemetryChoice"; }, "consent focus");
         if (w->activeFocusItem()->property("checked").toBool()) fail("unexpected opt-in");
         press("saveTelemetry");

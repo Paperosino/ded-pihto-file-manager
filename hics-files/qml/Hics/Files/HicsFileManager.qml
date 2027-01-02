@@ -6474,6 +6474,39 @@ ApplicationWindow {
             Accessible.role: Accessible.AlertMessage
             Accessible.name: text
         }
+        RowLayout {
+            objectName: "telemetryInvitation"
+            Layout.fillWidth: true
+            Layout.leftMargin: Theme.spaceS
+            Layout.rightMargin: Theme.spaceS
+            visible: telemetryDialog.invited
+            spacing: Theme.spaceS
+            Label {
+                Layout.fillWidth: true
+                color: Theme.mOnSurfaceVariant
+                text: qsTr("Telemetry is off")
+                wrapMode: Text.Wrap
+                maximumLineCount: 2
+                elide: Text.ElideRight
+            }
+            ToolbarButton {
+                onClicked: telemetryDialog.open()
+                objectName: "reviewTelemetry"
+                text: qsTr("Review")
+                symbol: "info"
+                compact: window.width < Theme.scaled(620)
+            }
+            ToolbarButton {
+                onClicked: {
+                    telemetryDialog.dismissed = true;
+                    window.activeFileView.forceActiveFocus();
+                }
+                objectName: "dismissTelemetry"
+                compact: true
+                symbol: "close"
+                text: qsTr("Dismiss for this window")
+            }
+        }
         FilterBar {
             id: filterBar
             Layout.fillWidth: true
@@ -10310,6 +10343,7 @@ ApplicationWindow {
     }
     SettingsCenter {
         id: settingsCenter
+        telemetryDisclosure: telemetryDialog.disclosure
         canEditArt: folderArtSettings.enabled
         host: window
         toolbarCustom: {

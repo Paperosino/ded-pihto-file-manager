@@ -100,7 +100,14 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_PREFERENCES")) {
                     fail("unexpected prompt or inaccessible View menu"); return;
                 }
                 stage = 1;
-            } else stage = 3;
+            } else {
+                auto* review = root->findChild<QQuickItem*>("reviewTelemetry");
+                if (dialog->property("visible").toBool() || !review || !review->isVisible() ||
+                    !view->hasActiveFocus() || !pointer(review)) {
+                    fail("first launch must keep file focus and offer a nonmodal review"); return;
+                }
+                stage = 3;
+            }
         } else if (stage == 1) {
             if (!mainMenu->property("opened").toBool()) return;
             if (!pointer(options)) { fail("cannot reach settings"); return; }

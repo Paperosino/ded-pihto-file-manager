@@ -7,6 +7,7 @@ import Hics.Native
 
 Dialog {
     id: center
+    required property string telemetryDisclosure
     required property var commands
     required property var host
     required property bool canEditArt
@@ -314,7 +315,7 @@ Dialog {
                         }
                         Label {
                             Layout.fillWidth: true
-                            text: card.reason || center.groups[card.row.group] + " · " +
+                            text: card.row.key === "telemetryEnabled" ? center.telemetryDisclosure : card.reason || center.groups[card.row.group] + " · " +
                                 (card.row.group === 5 ? qsTr("This folder") : qsTr("All windows"))
                             color: Theme.onSurfaceVariant
                             wrapMode: Text.Wrap

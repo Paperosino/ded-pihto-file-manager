@@ -2629,6 +2629,18 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
             <translation>Для изменения поддерживаемой записи ZIP выберите «Файл → Изменить файл в ZIP…»</translation>
         </message>
         <message>
+            <source>Telemetry is off</source>
+            <translation>Телеметрия выключена</translation>
+        </message>
+        <message>
+            <source>Review</source>
+            <translation>Подробнее</translation>
+        </message>
+        <message>
+            <source>Dismiss for this window</source>
+            <translation>Скрыть в этом окне</translation>
+        </message>
+        <message>
             <source>Reopen group (%1)</source>
             <extracomment>%1 is the number of tabs restored together.</extracomment>
             <translation>Вернуть группу (%1)</translation>
@@ -9956,8 +9968,10 @@ Details: %2</source>
             <translation>Телеметрия</translation>
         </message>
         <message>
-            <source>Crash reports stay on this device. This version only saves your choice and sends nothing.</source>
-            <translation>Отчёты о сбоях остаются на устройстве. Эта версия только запоминает ваш выбор и ничего не отправляет.</translation>
+            <source>This version sends nothing. Local crash logging works independently of consent.
+Example local report: app version, crash site hash and uptime. The last Rust panic and last native crash are stored separately in $XDG_STATE_HOME/hics-fm/crashes (normally ~/.local/state/hics-fm/crashes) until replaced or deleted.</source>
+            <translation>Эта версия ничего не отправляет. Локальная запись сбоев работает независимо от согласия.
+Пример локального отчёта — версия приложения, хеш места сбоя и время работы. Последняя паника Rust и последний нативный сбой хранятся отдельно в $XDG_STATE_HOME/hics-fm/crashes (обычно ~/.local/state/hics-fm/crashes) до замены или удаления.</translation>
         </message>
         <message>
             <source>Optional data includes a crash signature, app version, Linux distribution, kernel, Qt, compositor, display scale, locale and session duration. Paths, file names, sizes, contents, user and host names are excluded.</source>

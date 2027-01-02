@@ -83,6 +83,20 @@ if (qgetenv("FOOTER_MODE").startsWith("center")) {
     require(item("settingsList")->property("count").toInt() == 2, "privacy group");
     auto *mount = findControl("setting_autoMountRemovable");
     require(!mount->property("checked").toBool(), "mount off");
+    auto *telemetry = findControl("setting_telemetryEnabled");
+    require(!telemetry->property("checked").toBool(), "telemetry disabled");
+    const auto disclosure = w->findChild<QObject *>("settingsCenter")->property("telemetryDisclosure").toString();
+    require(disclosure.contains("hics-fm/crashes"), "report location");
+    auto explained = [&](auto &&self, QQuickItem *node) -> bool {
+      if (!node->isVisible()) return false;
+      if (node->property("text").toString() == disclosure &&
+          !node->property("truncated").toBool() &&
+          rect(item("settingsList")).contains(rect(node))) return true;
+      for (auto *child : node->childItems())
+        if (self(self, child)) return true;
+      return false;
+    };
+    require(explained(explained, item("settingsList")), "local reporting disclosure");
     require(w->grabWindow().save("/work/narrow.png"), "narrow frame");
     w->resize(1230, 880);
     frame();

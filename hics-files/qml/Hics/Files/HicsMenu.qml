@@ -303,6 +303,13 @@ MenuControl {
         }
         return false;
     }
+    // A ListView focus change can synchronously update the menu highlight.
+    // Read the final menu index after Qt finishes routing the focus event.
+    function syncHighlight(): void {
+        if (menuList.currentIndex !== currentIndex)
+            menuList.currentIndex = currentIndex;
+    }
+    onCurrentIndexChanged: Qt.callLater(syncHighlight)
     onSearchTextChanged: {
         if (!opened)
             return;
@@ -328,6 +335,7 @@ MenuControl {
         }
     }
     onOpened: {
+        Qt.callLater(syncHighlight);
         const menu = parentMenu();
         if (!menu || !menu.background || !Overlay.overlay)
             return;
@@ -393,7 +401,7 @@ MenuControl {
         ToolTip.visible: control.visible && hint.hovered && ToolTip.text.length > 0
         implicitHeight: contentHeight
         model: control.contentModel
-        currentIndex: control.currentIndex
+        currentIndex: -1
         clip: true
         interactive: contentHeight + control.topPadding + control.bottomPadding > control.height
         ScrollIndicator.vertical: ScrollIndicator {}

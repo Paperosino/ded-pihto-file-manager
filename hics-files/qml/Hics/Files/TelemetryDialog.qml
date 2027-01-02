@@ -8,18 +8,15 @@ Dialog {
     id: dialog
 
     property bool failed: false
-    property bool offered: false
+    property bool dismissed: false
+    readonly property bool invited: !dismissed && hicsPreferences.ready && !hicsPreferences.busy
+                                    && hicsPreferences.offerTelemetry &&
+                                    !hicsPreferences.telemetryDecided &&
+                                    !hicsPreferences.error.length
+    readonly property string disclosure: qsTr(
+                                             "This version sends nothing. Local crash logging works independently of consent.\nExample local report: app version, crash site hash and uptime. The last Rust panic and last native crash are stored separately in $XDG_STATE_HOME/hics-fm/crashes (normally ~/.local/state/hics-fm/crashes) until replaced or deleted.")
     property FileView returnFocusItem
     property bool saving: false
-
-    function offer(): void {
-        if (!offered && hicsPreferences.ready && !hicsPreferences.busy) {
-            offered = true;
-            if (hicsPreferences.offerTelemetry && !hicsPreferences.telemetryDecided &&
-                    !hicsPreferences.error.length)
-                open();
-        }
-    }
 
     anchors.centerIn: parent
     closePolicy: Popup.CloseOnEscape
@@ -103,8 +100,7 @@ Dialog {
                     color: Theme.mOnSurfaceVariant
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontBodyLarge
-                    text: qsTr(
-                              "Crash reports stay on this device. This version only saves your choice and sends nothing.")
+                    text: dialog.disclosure
                     wrapMode: Text.Wrap
                 }
                 Label {
@@ -209,8 +205,8 @@ Dialog {
         }
     }
 
-    Component.onCompleted: Qt.callLater(offer)
     onAboutToShow: {
+        dismissed = true;
         choice.checked = hicsPreferences.telemetryEnabled;
         failed = false;
         viewport.contentY = 0;
@@ -226,7 +222,6 @@ Dialog {
         function onBusyChanged() {
             if (hicsPreferences.busy)
                 return;
-            dialog.offer();
             if (dialog.saving) {
                 dialog.saving = false;
                 if (hicsPreferences.error.length) {
