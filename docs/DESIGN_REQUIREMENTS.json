@@ -765,7 +765,7 @@
    "acceptance_procedure": "QA-09",
    "runtime_status": "PASS",
    "document": "DESIGN_REQUIREMENTS.md",
-   "status_note": "[b936cf2] The tree is now reachable: Ctrl+4 and the view menu switch to it, FolderTree (renamed from TreeView to stop colliding with Qt Quick Controls' own TreeView) asks the model for one folder's names, and the model lists it. HICS_FM_SMOKE_TREEREAL presses Ctrl+4, opens the folder through the twisty, and asserts the tree grew by exactly the one file on disk, then collapses and asserts it shrank back."
+   "status_note": "[b936cf2] The tree is now reachable: Ctrl+4 and the view menu switch to it, FolderTree (renamed from TreeView to stop colliding with Qt Quick Controls' own TreeView) asks the model for one folder's names, and the model lists it. DPFM_SMOKE_TREEREAL presses Ctrl+4, opens the folder through the twisty, and asserts the tree grew by exactly the one file on disk, then collapses and asserts it shrank back."
   },
   {
    "id": "VIS-085",
@@ -825,7 +825,7 @@
    "acceptance_procedure": "QA-09",
    "runtime_status": "PASS",
    "document": "DESIGN_REQUIREMENTS.md",
-   "status_note": "[b714630] HICS_FM_SMOKE_VIEWKEEP selects a row, switches to the icon grid and back, and asserts the selection, cursor and row count are unchanged after each switch. The probe fails when a view switch clears the selection (verified by planting that line). Filter survival is not covered: applying a filter perturbs the shared smoke fixture, so the claim is not made."
+   "status_note": "[b714630] DPFM_SMOKE_VIEWKEEP selects a row, switches to the icon grid and back, and asserts the selection, cursor and row count are unchanged after each switch. The probe fails when a view switch clears the selection (verified by planting that line). Filter survival is not covered: applying a filter perturbs the shared smoke fixture, so the claim is not made."
   },
   {
    "id": "VIS-091",

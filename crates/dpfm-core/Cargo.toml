@@ -1,0 +1,18 @@
+[package]
+name = "dpfm-core"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+time = { version = "~0.3.55", default-features = false, features = ["large-dates"] }
+num-traits = "~0.2.19"
+unicode-segmentation = "~1.14.0"
+regex = "~1.13.2"
+dpfm-unicode = { version = "0.1", path = "../dpfm-unicode" }
+thiserror.workspace = true
+
+[lints]
+workspace = true

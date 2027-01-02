@@ -28,7 +28,7 @@ function fileDigest(file) {
 }
 function dirFor(state,role) {
     const lane=role==="audit"?"candidate":role
-    return join(state.dir,lane,"repo","hics-files")
+    return join(state.dir,lane,"repo",".")
 }
 function verifyLane(state,role,cwd) {
     const expected=dirFor(state,role)
@@ -36,7 +36,7 @@ function verifyLane(state,role,cwd) {
     const lane=role==="audit"?"candidate":role
     const branch="feat/hics-"+state.plan.wave+"-"+lane
     const tip=role==="audit"?state.tip:(state.submitted[role]??state.base)
-    requireThat(git(cwd,"rev-parse","--show-toplevel")===dirname(expected) &&
+    requireThat(git(cwd,"rev-parse","--show-toplevel")===expected &&
         git(cwd,"rev-parse","--path-format=absolute","--git-common-dir")===state.common &&
         git(cwd,"branch","--show-current")===branch && git(cwd,"rev-parse","HEAD")===tip,
         "worktree, branch or SHA mismatch")
@@ -77,7 +77,7 @@ export function install(ctx,repo) {
             const owner=join(s.dir,"lead.sha256")
             const fingerprint=createHash("sha256").update(parent).digest("hex")
             if (!child) {
-                requireThat(cwd===join(repo,"hics-files") && (tool==="subagent" || tool==="team_"+role),
+                requireThat(cwd===join(repo,".") && (tool==="subagent" || tool==="team_"+role),
                             "lead cwd or tool/role mismatch")
                 requireThat(!live.has(ticket),"role already running")
                 requireThat(git(repo,"rev-parse","HEAD")===s.base && git(repo,"branch","--show-current")===s.branch,

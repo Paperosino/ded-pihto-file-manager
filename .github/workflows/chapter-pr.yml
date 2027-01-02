@@ -27,7 +27,7 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - name: Measure all chapter four workloads
-        working-directory: hics-files
+        working-directory: .
         run: bash scripts/run-chapter-ci.sh "$RUNNER_TEMP/chapter-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.json" && python3 -B scripts/supply_bench_pr.py --job dedicated "$GITHUB_SHA" "$RUNNER_TEMP/chapter-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.json"
       - name: Publish untrusted PR diagnostics including partial results
         if: always()

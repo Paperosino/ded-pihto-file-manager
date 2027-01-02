@@ -1,0 +1,33 @@
+[package]
+publish = false
+name = "dpfm-app"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+license.workspace = true
+[dependencies]
+tracing-subscriber = { version = "~0.3.24", default-features = false, features = ["fmt"] }
+tracing.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+dpfm-vfs.workspace = true
+dpfm-qt = { version = "0.1", default-features = false, path = "../dpfm-qt" }
+cxx-qt-lib.workspace = true
+tokio = { workspace = true, features = ["signal"] }
+rustix = { version = "~1.1.7", features = ["process", "fs"] }
+[build-dependencies]
+cxx-qt-build.workspace = true
+[lints]
+workspace = true
+
+[features]
+archive-rar = ["dpfm-qt/archive-rar"]
+gvfs = ["dpfm-qt/gvfs"]
+default = ["archive-rar", "native-sftp", "gvfs", "media-preview"]
+media-preview = ["dpfm-qt/media-preview"]
+native-sftp = ["dpfm-qt/native-sftp"]
+
+[dev-dependencies]
+tempfile.workspace = true
+tokio = { workspace = true, features = ["test-util"] }

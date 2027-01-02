@@ -1,0 +1,3 @@
+[D-BUS Service]
+Name=org.freedesktop.impl.portal.desktop.dpfm
+Exec=/usr/bin/env DPFM_PORTAL_PROVIDER=1 "@CMAKE_INSTALL_FULL_BINDIR@/dpfm-app"

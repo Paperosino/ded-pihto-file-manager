@@ -1,0 +1,12 @@
+[Unit]
+DefaultDependencies=no
+Wants=dbus.service
+After=dbus.service
+[Service]
+Type=dbus
+BusName=org.dpfm.DPFM.Helper1
+ExecStart=/usr/bin/dpfm-helper
+StandardOutput=tty
+StandardError=tty
+TTYPath=/dev/ttyS0
+TimeoutStartSec=10

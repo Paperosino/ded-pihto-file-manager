@@ -1,0 +1,49 @@
+[package]
+publish = false
+name = "dpfm-cli"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+license.workspace = true
+default-run = "dpfm-cli"
+[[bin]]
+name = "dpfm"
+path = "src/companion.rs"
+[[bin]]
+name = "dpfm-cli"
+path = "src/main.rs"
+[dependencies]
+tempfile.workspace = true
+fuser = { version = "~0.23.0" }
+libc.workspace = true
+dpfm-api = { version = "0.1", path = "../dpfm-api", features = ["unstable"] }
+dpfm-backend-archive = { version = "0.1", path = "../dpfm-backend-archive" }
+dpfm-search = { version = "0.1", path = "../dpfm-search" }
+dpfm-meta = { version = "0.1", path = "../dpfm-meta" }
+dpfm-core.workspace = true
+dpfm-ops.workspace = true
+dpfm-vfs.workspace = true
+dpfm-backend-local.workspace = true
+tokio = { workspace = true, features = ["signal"] }
+rustix = { version = "~1.1.7", features = ["fs", "rand", "event"] }
+serde_json.workspace = true
+zbus = { version = "~6.11.1", default-features = false, features = ["tokio", "proxy"] }
+[dev-dependencies]
+dpfm-test-fs.workspace = true
+[lints]
+workspace = true
+
+[features]
+default = ["archive-rar"]
+archive-rar = ["dpfm-backend-archive/archive-rar"]
+gvfs = ["dep:dpfm-backend-gvfs"]
+
+[dependencies.dpfm-backend-gvfs]
+version = "0.1"
+path = "../dpfm-backend-gvfs"
+optional = true
+
+[[example]]
+name = "gvfs-direct"
+required-features = ["gvfs"]

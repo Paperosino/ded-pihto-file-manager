@@ -1,4 +1,4 @@
-name: HICS Files nightly test quality
+name: DPFM nightly test quality
 on:
   schedule:
     - cron: '10 4 * * *'
@@ -15,7 +15,7 @@ jobs:
     timeout-minutes: 330
     defaults:
       run:
-        working-directory: hics-files
+        working-directory: .
     env:
       TMPDIR: /var/tmp/dpfm/tmp
       CARGO_TARGET_DIR: /var/tmp/dpfm/target-base
@@ -39,14 +39,14 @@ jobs:
           python3 -c 'import tree_sitter,tree_sitter_rust'
           python3 -B scripts/test-quality.py
           mkdir -m700 "$OUT"
-          echo "HICS_FM_TEST_SECOND_FS=$(git rev-parse --show-toplevel)" >> "$GITHUB_ENV"
+          echo "DPFM_TEST_SECOND_FS=$(git rev-parse --show-toplevel)" >> "$GITHUB_ENV"
       - name: Verify five million streamed names and Qt contracts
         run: |
           mkdir -p "$TMPDIR"
           flock -w 1800 /var/tmp/dpfm/qa.lock python3 -B scripts/check-listing-nightly.py
           flock -w 1800 /var/tmp/dpfm/qa.lock python3 -B scripts/check-vfs-listing.py
-          flock -w 1800 /var/tmp/dpfm/qa.lock cargo test --locked --offline -p hics-fm-vfs --lib view_cache
-          flock -w 1800 /var/tmp/dpfm/qa.lock env HICS_FM_DISABLE_IO_URING=1 cargo test --locked --offline -p hics-fm-backend-local --test listing_metrics
+          flock -w 1800 /var/tmp/dpfm/qa.lock cargo test --locked --offline -p dpfm-vfs --lib view_cache
+          flock -w 1800 /var/tmp/dpfm/qa.lock env DPFM_DISABLE_IO_URING=1 cargo test --locked --offline -p dpfm-backend-local --test listing_metrics
           cargo fetch --locked --manifest-path fuzz/Cargo.toml
           flock -w 1800 /var/tmp/dpfm/qa.lock env RUSTUP_TOOLCHAIN=nightly-2026-12-23 python3 -B scripts/check-uri-properties.py
           python3 -B scripts/presentation_contracts.py
@@ -54,20 +54,20 @@ jobs:
           python3 -B scripts/runtime_contracts.py
           cargo fetch --locked --manifest-path qa/loom/Cargo.toml
           flock -w 1800 /var/tmp/dpfm/qa.lock python3 -B scripts/isolated_contracts.py
-          flock -w 1800 /var/tmp/dpfm/qa.lock cargo build --locked --offline -p hics-fm-app -p hics-fm-cli
-          flock -w 1800 /var/tmp/dpfm/qa.lock python3 -B qa/actions/permissions.py "$CARGO_TARGET_DIR/debug/hics-fm-cli"
-          flock -w 1800 /var/tmp/dpfm/qa.lock python3 -B scripts/archive_boundary.py "$CARGO_TARGET_DIR/debug/hics-fm-cli"
-          flock -w 1800 /var/tmp/dpfm/qa.lock python3 -B scripts/rust_contracts.py "$CARGO_TARGET_DIR/debug/hics-fm-app"
-          flock -w 1800 /var/tmp/dpfm/qa.lock python3 -B scripts/model_contracts.py "$CARGO_TARGET_DIR/debug/hics-fm-app" "$OUT/model"
-          flock -w 1800 /var/tmp/dpfm/qa.lock bash qa/folder-state/run.sh "$CARGO_TARGET_DIR/debug/hics-fm-app" "$OUT/folder-state"
-          flock -w 1800 /var/tmp/dpfm/qa.lock bash qa/listing/window.sh "$CARGO_TARGET_DIR/debug/hics-fm-app" "$OUT/metadata-window" stress
-          flock -w 1800 /var/tmp/dpfm/qa.lock bash qa/listing/run.sh "$CARGO_TARGET_DIR/debug/hics-fm-app" "$OUT/listing-delivery"
-          flock -w 1800 /var/tmp/dpfm/qa.lock bash qa/listing/projection.sh "$CARGO_TARGET_DIR/debug/hics-fm-app" "$OUT/projection"
-          flock -w 1800 /var/tmp/dpfm/qa.lock bash qa/interaction/lifecycle.sh "$CARGO_TARGET_DIR/debug/hics-fm-app" "$OUT/interaction-lifecycle"
-          flock -w 1800 /var/tmp/dpfm/qa.lock python3 -B qa/privacy/run.py "$CARGO_TARGET_DIR/debug/hics-fm-app" "$OUT/privacy"
-          flock -w 1800 /var/tmp/dpfm/qa.lock python3 -B scripts/test-ux009-network.py --binary "$CARGO_TARGET_DIR/debug/hics-fm-app"
-          flock -w 1800 /var/tmp/dpfm/qa.lock python3 -B qa/sec-140/acceptance.py "$CARGO_TARGET_DIR/debug/hics-fm-app"
-          flock -w 1800 /var/tmp/dpfm/qa.lock python3 -B scripts/network_pressure.py "$CARGO_TARGET_DIR/debug/hics-fm-app" "$OUT/pressure"
+          flock -w 1800 /var/tmp/dpfm/qa.lock cargo build --locked --offline -p dpfm-app -p dpfm-cli
+          flock -w 1800 /var/tmp/dpfm/qa.lock python3 -B qa/actions/permissions.py "$CARGO_TARGET_DIR/debug/dpfm-cli"
+          flock -w 1800 /var/tmp/dpfm/qa.lock python3 -B scripts/archive_boundary.py "$CARGO_TARGET_DIR/debug/dpfm-cli"
+          flock -w 1800 /var/tmp/dpfm/qa.lock python3 -B scripts/rust_contracts.py "$CARGO_TARGET_DIR/debug/dpfm-app"
+          flock -w 1800 /var/tmp/dpfm/qa.lock python3 -B scripts/model_contracts.py "$CARGO_TARGET_DIR/debug/dpfm-app" "$OUT/model"
+          flock -w 1800 /var/tmp/dpfm/qa.lock bash qa/folder-state/run.sh "$CARGO_TARGET_DIR/debug/dpfm-app" "$OUT/folder-state"
+          flock -w 1800 /var/tmp/dpfm/qa.lock bash qa/listing/window.sh "$CARGO_TARGET_DIR/debug/dpfm-app" "$OUT/metadata-window" stress
+          flock -w 1800 /var/tmp/dpfm/qa.lock bash qa/listing/run.sh "$CARGO_TARGET_DIR/debug/dpfm-app" "$OUT/listing-delivery"
+          flock -w 1800 /var/tmp/dpfm/qa.lock bash qa/listing/projection.sh "$CARGO_TARGET_DIR/debug/dpfm-app" "$OUT/projection"
+          flock -w 1800 /var/tmp/dpfm/qa.lock bash qa/interaction/lifecycle.sh "$CARGO_TARGET_DIR/debug/dpfm-app" "$OUT/interaction-lifecycle"
+          flock -w 1800 /var/tmp/dpfm/qa.lock python3 -B qa/privacy/run.py "$CARGO_TARGET_DIR/debug/dpfm-app" "$OUT/privacy"
+          flock -w 1800 /var/tmp/dpfm/qa.lock python3 -B scripts/test-ux009-network.py --binary "$CARGO_TARGET_DIR/debug/dpfm-app"
+          flock -w 1800 /var/tmp/dpfm/qa.lock python3 -B qa/sec-140/acceptance.py "$CARGO_TARGET_DIR/debug/dpfm-app"
+          flock -w 1800 /var/tmp/dpfm/qa.lock python3 -B scripts/network_pressure.py "$CARGO_TARGET_DIR/debug/dpfm-app" "$OUT/pressure"
           flock -w 1800 /var/tmp/dpfm/qa.lock python3 -B scripts/directory_bench.py
           python3 -B scripts/display_contracts.py
           python3 -B scripts/display_contracts.py --layer

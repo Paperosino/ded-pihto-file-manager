@@ -1,9 +1,0 @@
-# Development snapshot of the local checkout.
-source "$startdir/../PKGBUILD"
-_root="$startdir/../../.."
-pkgname=ded-pihto-git
-provides=('hics-files' 'ded-pihto')
-conflicts=('hics-files' 'ded-pihto')
-pkgver() {
-    git -C "$_root" log -1 --format='0.1.0.r%ct.g%h'
-}

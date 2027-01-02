@@ -1,0 +1,11 @@
+# use dpfm_api::*;
+# use dpfm_core::Uri;
+# use dpfm_ops::{Limits, OperationEngine};
+# use dpfm_vfs::BackendRegistry;
+# let tmp = tempfile::tempdir()?;
+# let local = std::sync::Arc::new(dpfm_backend_local::LocalBackend);
+# let mut backends = BackendRegistry::default();
+# backends.register("file", "local", 1, local.clone())?;
+# let rt = tokio::runtime::Builder::new_current_thread().enable_all().build()?;
+# let engine = rt.block_on(OperationEngine::open(tmp.path().join("state/log"), local, Limits::default()))?;
+# let root = Uri::from_absolute_bytes(tmp.path().as_os_str().as_encoded_bytes())?;

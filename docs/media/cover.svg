@@ -1,9 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1440" height="420" viewBox="0 0 1440 420" role="img" aria-labelledby="title">
-<title id="title">Дед Пихто · HICS Files</title>
+<title id="title">Дед Пихто · DPFM</title>
 <defs>
  <linearGradient id="sky" x2="1" y2=".35"><stop stop-color="#161528"/><stop offset=".44" stop-color="#262044"/><stop offset="1" stop-color="#175b78"/></linearGradient>
 </defs>
 <rect width="1440" height="420" rx="40" fill="url(#sky)"/>
-<image x="925" y="13" width="394" height="394" href="../../hics-files/data/icons/hicolor/512x512/apps/org.hics.Files.png"/>
-<g font-family="DejaVu Sans,sans-serif"><text x="90" y="108" font-size="26" letter-spacing="7" fill="#e1cfff">HICS  /  FILES</text><text x="82" y="247" font-size="111" font-weight="bold" fill="#fff8ef">Дед Пихто</text><text x="91" y="324" font-size="32" fill="#ffcfaf">Linux   ·   Wayland   ·   Rust + Qt Quick</text></g>
+<image x="925" y="13" width="394" height="394" href="../../data/icons/hicolor/512x512/apps/org.dpfm.DPFM.png"/>
+<g font-family="DejaVu Sans,sans-serif"><text x="90" y="108" font-size="26" letter-spacing="7" fill="#e1cfff">DPFM  /  FILE MANAGER</text><text x="82" y="247" font-size="111" font-weight="bold" fill="#fff8ef">Дед Пихто</text><text x="91" y="324" font-size="32" fill="#ffcfaf">Linux   ·   Wayland   ·   Rust + Qt Quick</text></g>
 </svg>

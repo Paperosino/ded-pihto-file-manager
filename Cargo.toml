@@ -1,0 +1,56 @@
+[workspace]
+resolver = "3"
+exclude = ["fuzz", "vendor/qt-build-utils", "vendor/suppaftp", "vendor/lopdf"]
+members = ["crates/dpfm-hics", "crates/dpfm-api", "crates/dpfm-test-fs", "crates/dpfm-meta", "crates/dpfm-backend-archive", "crates/dpfm-testkit", "crates/dpfm-backend-gvfs", "crates/dpfm-storage", "crates/dpfm-search", "crates/dpfm-unicode", "crates/dpfm-core", "crates/dpfm-vfs", "crates/dpfm-backend-local", "crates/dpfm-cli", "crates/dpfm-qt", "crates/dpfm-app", "crates/dpfm-ops"]
+
+[workspace.package]
+# Local Git repository until a public remote is configured.
+repository = "https://github.com/Paperosino/ded-pihto-file-manager"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+license = "GPL-3.0-or-later"
+
+[workspace.dependencies]
+dpfm-hics = { version = "0.1", path = "crates/dpfm-hics" }
+tracing = { version = "~0.1.45", default-features = false, features = ["std"] }
+dpfm-test-fs = { version = "0.1", path = "crates/dpfm-test-fs" }
+dpfm-ops = { version = "0.1", path = "crates/dpfm-ops" }
+dpfm-core = { version = "0.1", path = "crates/dpfm-core" }
+dpfm-vfs = { version = "0.1", path = "crates/dpfm-vfs" }
+dpfm-backend-local = { version = "0.1", path = "crates/dpfm-backend-local" }
+thiserror = "~2.0.27"
+libc = "~0.2.192"
+tokio = { version = "~1.55.1", features = ["rt-multi-thread", "sync", "macros", "time", "net"] }
+tokio-util = { version = "~0.7.20", features = ["rt"] }
+serde = { version = "~1.0.230", features = ["derive"] }
+serde_json = { version = "~1.0.157", features = ["raw_value"] }
+tempfile = "~3.27.0"
+cxx = "~1.0.206"
+cxx-qt = "~0.10.0"
+cxx-qt-lib = { version = "~0.10.0", features = ["qt_gui", "qt_qml"] }
+cxx-qt-build = { version = "~0.10.0", features = ["link_qt_object_files"] }
+
+[workspace.lints.rust]
+unused_must_use = "deny"
+async_fn_in_trait = "deny"
+missing_docs = "deny"
+unsafe_op_in_unsafe_fn = "deny"
+
+[workspace.lints.rustdoc]
+broken_intra_doc_links = "deny"
+
+[workspace.lints.clippy]
+all = { level = "deny", priority = -1 }
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"
+cast_possible_truncation = "deny"
+cast_sign_loss = "deny"
+disallowed_methods = "deny"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1

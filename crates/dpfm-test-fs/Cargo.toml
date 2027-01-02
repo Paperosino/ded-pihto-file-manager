@@ -1,0 +1,20 @@
+[package]
+name = "dpfm-test-fs"
+publish = false
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+rustix = { version = "~1.1.7", features = ["event", "process"] }
+dpfm-core.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }
+tempfile.workspace = true
+
+[lints]
+workspace = true

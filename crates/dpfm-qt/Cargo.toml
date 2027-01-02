@@ -1,0 +1,61 @@
+[package]
+publish = false
+name = "dpfm-qt"
+links = "dpfm-qt"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+license.workspace = true
+build = "build.rs"
+[dependencies]
+tracing.workspace = true
+rustix = { version = "~1.1.7", features = ["fs", "process", "time"] }
+zbus = { version = "~6.11.1", default-features = false, features = ["tokio", "proxy", "service"] }
+gio = { version = "~0.22.11", features = ["v2_66"] }
+gio-unix = { version = "~0.22.11", features = ["v2_66"] }
+dpfm-api = { version = "0.1", path = "../dpfm-api", features = ["unstable"] }
+dpfm-backend-gvfs = { version = "0.1", path = "../dpfm-backend-gvfs", optional = true }
+dpfm-search = { version = "0.1", path = "../dpfm-search" }
+dpfm-meta = { version = "0.1", path = "../dpfm-meta" }
+dpfm-storage = { version = "0.1", default-features = false, path = "../dpfm-storage" }
+dpfm-unicode = { version = "0.1", path = "../dpfm-unicode" }
+dpfm-core.workspace = true
+dpfm-hics.workspace = true
+regex-syntax = "~0.8.12"
+dpfm-ops.workspace = true
+dpfm-vfs.workspace = true
+dpfm-backend-local.workspace = true
+dpfm-backend-archive = { version = "0.1", path = "../dpfm-backend-archive" }
+cxx.workspace = true
+cxx-qt.workspace = true
+cxx-qt-lib.workspace = true
+tokio = { workspace = true, features = ["process", "io-util"] }
+tokio-util.workspace = true
+serde_json.workspace = true
+serde.workspace = true
+toml_edit = "~0.25.22"
+quick-xml = "~0.43.0"
+tempfile.workspace = true
+libc.workspace = true
+nix = { version = "~0.32.0", features = ["user"] }
+zeroize = "~1.9.2"
+[dev-dependencies]
+tracing-subscriber = { version = "~0.3.24", default-features = false, features = ["fmt"] }
+tokio = { workspace = true, features = ["test-util"] }
+dpfm-test-fs.workspace = true
+
+[build-dependencies]
+qt-build-utils = "~0.10.0"
+pkg-config = "~0.3.34"
+cxx-qt-build.workspace = true
+[lints]
+workspace = true
+
+[features]
+fuzz = []
+archive-rar = ["dpfm-backend-archive/archive-rar"]
+gvfs = ["dep:dpfm-backend-gvfs"]
+default = ["archive-rar", "native-sftp", "gvfs", "media-preview"]
+media-preview = []
+native-sftp = ["dpfm-storage/native-sftp"]

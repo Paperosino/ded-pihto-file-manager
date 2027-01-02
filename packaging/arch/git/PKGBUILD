@@ -1,0 +1,9 @@
+# Development snapshot of the local checkout.
+source "$startdir/../PKGBUILD"
+_root="$startdir/../../.."
+pkgname=dpfm-git
+provides=('dpfm' 'ded-pihto')
+conflicts=('dpfm' 'ded-pihto')
+pkgver() {
+    git -C "$_root" log -1 --format='0.1.0.r%ct.g%h'
+}

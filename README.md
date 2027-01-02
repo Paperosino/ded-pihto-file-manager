@@ -1,16 +1,18 @@
 <p align="center">
-  <img src="docs/media/cover.png" width="100%" alt="Дед Пихто · HICS Files">
+  <img src="docs/media/cover.png" width="100%" alt="Дед Пихто · DPFM">
 </p>
 <h1 align="center">Файловый менеджер для Linux и Wayland</h1>
 <p align="center">
-  <a href="#views">Режимы просмотра</a> · <a href="#try">Первый запуск</a> · <a href="hics-files/README.md">Разработчикам</a> · <a href="README.en.md">English</a>
+  <a href="#views">Режимы просмотра</a> · <a href="#try">Первый запуск</a> · <a href="DEVELOPMENT.md">Разработчикам</a> · <a href="README.en.md">English</a>
 </p>
 
 > [!WARNING]
 > **Проект в разработке и пока не готов к полноценной эксплуатации.**
 > Проверяйте операции на копиях данных. Не используйте эту сборку для переноса или удаления единственного экземпляра важных файлов.
 
-**Дед Пихто** — самостоятельный файловый менеджер из экосистемы [hics](https://github.com/Paperosino/horse-in-coat-shell). Можно начать с сетки значков, раскрыть вложенные папки в дереве или перейти к списку, чтобы сравнить размеры и даты. Интеграция в состав оболочки запланирована отдельно.
+**DPFM (Дед Пихто)** — самостоятельный файловый менеджер для Linux на Rust и Qt Quick. Работайте в двух панелях, сравнивайте папки, находите дубликаты и просматривайте файлы прямо в окне. Оболочка hics для запуска не требуется.
+
+[Сборка, пакеты и перенос настроек](BUILD.md)
 
 <a id="views"></a>
 ## Одна папка, разные задачи
@@ -30,28 +32,27 @@
 | Отправить в корзину | «В корзину» в контекстном меню | <kbd>Delete</kbd> |
 | Вернуть файл сразу после удаления | «Восстановить из корзины» на панели отмены | <kbd>Ctrl</kbd> + <kbd>Z</kbd> |
 
-Для нескольких файлов есть пакетное переименование. О том, какие операции можно отменить и как проверяется результат, читайте в [разборе сценария восстановления](hics-files/docs/implementation/INTERACTION_LIFECYCLE.md).
+Для нескольких файлов есть пакетное переименование. О том, какие операции можно отменить и как проверяется результат, читайте в [разборе сценария восстановления](docs/implementation/INTERACTION_LIFECYCLE.md).
 
 <a id="try"></a>
 ## Установка в Arch Linux и CachyOS
 
-Из корня репозитория выполните `cd hics-files/packaging/arch && makepkg -si`. Пакет `ded-pihto` устанавливается через pacman. [Вариант для разработки и переход с пользовательской установки](hics-files/packaging/arch/README.md).
+Из корня репозитория выполните `cd packaging/arch && makepkg -si`. Пакет `dpfm` устанавливается через pacman. [Вариант для разработки и переход с пользовательской установки](packaging/arch/README.md).
 
 ## Запуск из исходников
 
-Подготовьте [зависимости сборки](hics-files/README.md). Для первого запуска используйте отдельную тестовую учётную запись Linux в сессии Wayland. Из корня репозитория выполните
+Подготовьте [зависимости сборки](DEVELOPMENT.md). Для первого запуска используйте отдельную тестовую учётную запись Linux в сессии Wayland. Из корня репозитория выполните
 
 ```bash
-cd hics-files
-cargo run --locked -p hics-fm-app
+cargo run --locked -p dpfm-app
 ```
 
-Команда собирает приложение без системной установки. Перед тестированием посмотрите [известные ограничения](hics-files/docs/implementation/KNOWN_ISSUES.md).
+Команда собирает приложение без системной установки. Перед тестированием посмотрите [известные ограничения](docs/implementation/KNOWN_ISSUES.md).
 
 ## Для разработчиков
 
-- [Ядро на Rust](hics-files/crates) · [Интерфейс Qt Quick](hics-files/qml/Hics/Files) · [Оформление HICS](docs/HICS_DESIGN.md)
-- [Спецификация](hics-files/docs/spec/README.md) · [Исследование](docs/README.md) · [Сопоставление требований](docs/merge/INITIAL_REVIEW.md)
-- [Текущее состояние](hics-files/docs/implementation/CURRENT_STATE.md) · [Автоматические проверки](.github/workflows) · [Лицензия GPL-3.0-or-later](hics-files/LICENSE)
+- [Ядро на Rust](crates) · [Интерфейс Qt Quick](qml/Dpfm) · [Оформление HICS](docs/HICS_DESIGN.md)
+- [Спецификация](docs/spec/README.md) · [Исследование](docs/README.md) · [Сопоставление требований](docs/merge/INITIAL_REVIEW.md)
+- [Текущее состояние](docs/implementation/CURRENT_STATE.md) · [Автоматические проверки](.github/workflows) · [Лицензия GPL-3.0-or-later](LICENSE)
 
 Спецификация описывает целевой продукт. Если нашли ошибку, приложите шаги воспроизведения, версию сборки, композитор и ожидаемый результат. Уберите личные пути, адреса серверов и секреты из снимков и логов.

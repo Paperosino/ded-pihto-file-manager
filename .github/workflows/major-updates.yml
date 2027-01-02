@@ -25,11 +25,11 @@ jobs:
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           status=0
           git diff --quiet "$BASE" HEAD -- \
-            ':(glob)hics-files/**/Cargo.lock' ':(glob)hics-files/**/Cargo.toml' \
-            ':(glob)hics-files/**/CMakeLists.txt' ':(glob)hics-files/**/build.rs' \
-            hics-files/.cargo hics-files/vendor hics-files/rust-toolchain.toml \
-            hics-files/packaging/arch/PKGBUILD hics-files/rust-toolchain \
-            ':(glob)hics-files/**/.cargo/**' ':(glob)hics-files/**/*.cmake' \
+            ':(glob)**/Cargo.lock' ':(glob)**/Cargo.toml' \
+            ':(glob)**/CMakeLists.txt' ':(glob)**/build.rs' \
+            .cargo vendor rust-toolchain.toml \
+            packaging/arch/PKGBUILD rust-toolchain \
+            ':(glob)**/.cargo/**' ':(glob)**/*.cmake' \
             .cargo rust-toolchain.toml rust-toolchain .gitmodules || status=$?
           case "$status" in
             0) echo required=false >> "$GITHUB_OUTPUT" ;;
@@ -88,12 +88,12 @@ jobs:
           persist-credentials: false
       - name: Validate workspace and enforce chapter, T7, archive and VFS budgets
         id: measure
-        working-directory: hics-files
+        working-directory: .
         run: python3 -B scripts/major_gate.py "$RUNNER_TEMP/major-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.json" "$GITHUB_SHA"
       - name: Check reports before upload
         id: privacy
         if: always() && steps.measure.outcome != 'skipped'
-        working-directory: hics-files
+        working-directory: .
         run: |
           set -euo pipefail
           stem="$RUNNER_TEMP/major-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"

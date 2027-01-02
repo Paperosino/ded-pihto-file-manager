@@ -1,0 +1,52 @@
+[package]
+name = "dpfm-backend-archive"
+publish = false
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+ulid = "~3.0.0"
+tempfile.workspace = true
+dpfm-core.workspace = true
+dpfm-vfs.workspace = true
+tracing.workspace = true
+tokio = { workspace = true, features = ["io-util", "process"] }
+serde_json.workspace = true
+libc.workspace = true
+rustix = { version = "~1.1.7", features = ["fs", "rand", "process", "event"] }
+thiserror.workspace = true
+crc32fast = "~1.5.6"
+flate2 = { version = "~1.2.0", default-features = false, features = ["rust_backend"] }
+encoding_rs = "~0.8.44"
+jiff = { version = "~1.1.1", default-features = false, features = ["tz-system", "tzdb-zoneinfo"] }
+tar = { version = "~0.4.47", default-features = false }
+zstd = { version = "~0.14.6", default-features = false }
+bzip2 = "~0.6.1"
+lzma-rust2 = { version = "~0.27.0", default-features = false, features = ["std","xz","encoder"] }
+sevenz-rust2 = { version = "~0.30.0", default-features = false }
+
+zeroize = "~1.9.2"
+hmac = "~0.13.0"
+pbkdf2 = "~0.13.0"
+sha1 = "~0.11.0"
+zip = { version = "~9.10.1", default-features = false, features = ["deflate", "aes-crypto"] }
+[dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }
+sevenz-rust2 = { version = "~0.30.0", default-features = false, features = ["compress"] }
+rustix = { version = "~1.1.7", features = ["mount"] }
+dpfm-ops.workspace = true
+dpfm-backend-local.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+archive-rar = ["dep:rar-reader"]
+archive-fuzz = []
+
+[dependencies.rar-reader]
+version = "~0.1.0"
+optional = true

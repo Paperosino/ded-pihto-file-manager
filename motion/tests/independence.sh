@@ -33,7 +33,7 @@ awk -v loader="$loader" '
         exit 1
     }
 ' core.ldd
-if grep -E 'not found|lib(KF[56]|gtk|quickshell|hics-fm|rustc)' quick.ldd; then
+if grep -E 'not found|lib(KF[56]|gtk|quickshell|dpfm|rustc)' quick.ldd; then
     exit 1
 fi
 

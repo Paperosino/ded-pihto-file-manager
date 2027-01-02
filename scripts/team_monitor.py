@@ -30,7 +30,7 @@ def record(state,kind,role="lead",**data):
 def receipt(state,role):
     """The final child action must have run on this branch and these exact bytes."""
     lane="candidate" if role=="audit" else role
-    cwd=Path(state["dir"])/lane/"repo/hics-files"
+    cwd=Path(state["dir"])/lane/"repo"
     tip=state["tip"] if role=="audit" else state["submitted"].get(role,state["base"])
     activity=[r for r in events(state) if r["role"]==role and r["kind"] in
               ("dispatch","started","ended","submitted","denied")]
@@ -270,7 +270,7 @@ def commit_check(repo):
             if lane=="candidate":
                 return
             proof=receipt(state,lane)
-            allowed={"hics-files/"+name for name in proof["hashes"]}
+            allowed=set(proof["hashes"])
             staged=git(repo,"diff","--cached","--name-only","--no-renames","-z")
             for raw in staged.split(b"\0"):
                 if not raw:
@@ -278,7 +278,7 @@ def commit_check(repo):
                 path=os.fsdecode(raw)
                 if path not in allowed:
                     raise ValueError("unauthorized index path")
-                expected=proof["hashes"][path.removeprefix("hics-files/")]
+                expected=proof["hashes"][path]
                 blob=git(repo,"--literal-pathspecs","ls-files","-s","-z","--",path)
                 if not blob or hashlib.sha256(git(repo,"show",":"+path)).hexdigest()!=expected:
                     raise ValueError("staged bytes differ from dispatcher evidence")

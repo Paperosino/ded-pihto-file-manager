@@ -8,7 +8,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 
-ROOT = Path(__file__).resolve().parents[1] / "hics-files"
+ROOT = Path(__file__).resolve().parents[1]
 ROLES = {"engine": "Rust, VFS and file operations", "ui": "Qt, QML, Material 3 Expressive",
          "tests": "independent regression tests", "audit": "read-only review and specification audit"}
 
@@ -22,8 +22,8 @@ def preset(role):
     audit = role == "audit"
     title = "hics-team" if lead else "hics-"+role
     guidance = (
-        "Lead the HICS Files project. Use read to open docs/implementation/TEAM.md first, then AGENTS.md section 32 and P7. "
-        "Before delegation run python3 -B ../scripts/agent_team.py status and plan. "
+        "Lead the DPFM project. Use read to open docs/implementation/TEAM.md first, then AGENTS.md section 32 and P7. "
+        "Before delegation run python3 -B scripts/agent_team.py status and plan. "
         "Dispatch independent tasks in parallel using the exact team_* tools, cwd, name and prompt from dispatch. "
         "Up to four children, one per role. No nested agents. Only you own Git, acceptance and registry. "
         "Never start workers on an active developer checkout. Use agent_team.py for resource leases and integration."
@@ -51,13 +51,13 @@ def preset(role):
                                 plugin("compaction-tool-result-pruner",thresholdChars=8192,headChars=4096,tailChars=1024)]))
     row=plugin("agent-preset",id=title,order=10 if lead else 20,plugins=plugins)
     row["id"]="preset-"+title
-    row["config"]["name"]="HICS Files · "+role
+    row["config"]["name"]="DPFM · "+role
     return row
 
 
 def overlay(standard=False):
     return [plugin("subagent",maxActiveSubagents=4),plugin("agent-preset-registry",default="standard" if standard else "hics-team"),
-            {"insert":[{"id":"hics-team-guard","name":str(ROOT.parent/"scripts/team_guard.mjs")},
+            {"insert":[{"id":"hics-team-guard","name":str(ROOT/"scripts/team_guard.mjs")},
                        *(preset(role) for role in ("lead",*ROLES))]}]
 
 
@@ -80,7 +80,7 @@ def main():
         if result.returncode or not all(token in result.stdout for token in
                 ["default: standard" if args.standard else "default: hics-team","hics-team-guard","maxActiveSubagents: 4",*("toolName: team_"+k for k in ROLES)]):
             raise SystemExit("DSH did not compose the required project overlay")
-        subprocess.run(["node","--check",str(ROOT.parent/"scripts/team_guard.mjs")],check=True)
+        subprocess.run(["node","--check",str(ROOT/"scripts/team_guard.mjs")],check=True)
         if args.check:
             print("PASS DSH Web overlay:","standard" if args.standard else "hics-team","with dispatch guard")
             return

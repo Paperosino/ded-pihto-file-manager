@@ -58,7 +58,7 @@ class Team(unittest.TestCase):
                 team.validate(PLAN|change,{KEY})
         plan=copy.deepcopy(PLAN)
         for t in plan["tasks"][:2]:
-            t["files"]=["crates/hics-fm-qt/src/model.rs"]
+            t["files"]=["crates/dpfm-qt/src/model.rs"]
         with self.assertRaisesRegex(ValueError,"overlapping"):
             team.validate(plan,{KEY})
 
@@ -89,11 +89,10 @@ class Team(unittest.TestCase):
             repo.mkdir()
             team.git(repo,"init","-q","-b","main")
             for key,val in (("user.name","fixture"),("user.email","fixture@example.invalid"),
-                            ("commit.gpgsign","false"),("core.hooksPath","hics-files/.githooks")):
+                            ("commit.gpgsign","false"),("core.hooksPath",".githooks")):
                 team.git(repo,"config",key,val)
-            (repo/"hics-files").mkdir()
-            (repo/"hics-files/base").write_text("fixture")
-            hooks=repo/"hics-files/.githooks"
+            (repo/"base").write_text("fixture")
+            hooks=repo/".githooks"
             hooks.mkdir()
             (hooks/"pre-commit").write_text("#!/bin/sh\nexec python3 -B "+str(Path(team.monitor.__file__).resolve())+"\n")
             (hooks/"pre-commit").chmod(0o755)
@@ -112,11 +111,11 @@ class Team(unittest.TestCase):
                 team.provision(state,lambda:None)
                 self.assertEqual(len(team.monitor.alerts(team.monitor.inventory(repo,[]))),4)
                 candidate=team.lane(state,"candidate")
-                (candidate/"hics-files/temp").write_text("first")
+                (candidate/"temp").write_text("first")
                 before=team.monitor.inventory(repo,[])
-                (candidate/"hics-files/temp").write_text("other")
+                (candidate/"temp").write_text("other")
                 self.assertNotEqual(before,team.monitor.inventory(repo,[]))
-                (candidate/"hics-files/temp").unlink()
+                (candidate/"temp").unlink()
                 with self.assertRaisesRegex(ValueError,"unregistered"):
                     team.monitor.commit_check(team.lane(state,"engine"))
                 team.save(store/"active.json",state)
@@ -125,7 +124,7 @@ class Team(unittest.TestCase):
                 self.assertFalse(team.monitor.alerts(team.monitor.inventory(repo,[state])))
                 for task in PLAN["tasks"][:-1]:
                     role=task["role"]
-                    path=team.lane(state,role)/"hics-files"/task["files"][0]
+                    path=team.lane(state,role)/"."/task["files"][0]
                     path.parent.mkdir(parents=True)
                     path.write_text("test\n")
                     forbidden=path.parent/"other.txt"
@@ -163,7 +162,7 @@ class Team(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError,"verified"):
                     team.integrate(state,args)
                 state["verified"]=state["tip"]
-                path=team.lane(state,"engine")/"hics-files/crates/core/src/a.rs"
+                path=team.lane(state,"engine")/"crates/core/src/a.rs"
                 path.write_text("revised\n")
                 simulate("engine")
                 team.submit(state,"engine")
@@ -203,15 +202,15 @@ class Team(unittest.TestCase):
                     team.cleanup(state,lambda: None)
                 team.monitor.record(state,"verify",sha=state["tip"],evidence=str(run),passed=True)
                 self.assertEqual(team.monitor.deliveries(repo,[state])["gaps"],[])
-                dirty=team.lane(state,"ui")/"hics-files/late"
+                dirty=team.lane(state,"ui")/"late"
                 dirty.write_text("not merged")
-                self.assertEqual(team.monitor.alerts(team.monitor.inventory(repo,[state]))[0]["different"],["hics-files/late"])
-                leftover=team.lane(state,"engine")/"hics-files/crates/core/src/a.rs"
+                self.assertEqual(team.monitor.alerts(team.monitor.inventory(repo,[state]))[0]["different"],["late"])
+                leftover=team.lane(state,"engine")/"crates/core/src/a.rs"
                 leftover.write_text("unsubmitted")
                 team.git(team.lane(state,"engine"),"add",".")
                 leftover.write_text("revised\n")
                 row=next(r for r in team.monitor.inventory(repo,[state]) if r["branch"].endswith("-engine"))
-                self.assertEqual(row["same_as_head"],["hics-files/crates/core/src/a.rs"])
+                self.assertEqual(row["same_as_head"],["crates/core/src/a.rs"])
                 team.git(team.lane(state,"engine"),"add",".")
                 with self.assertRaisesRegex(ValueError,"leftovers"):
                     team.cleanup(state,lambda:None)

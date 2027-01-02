@@ -36,7 +36,7 @@ jobs:
         with:
           persist-credentials: false
       - id: measure
-        working-directory: hics-files
+        working-directory: .
         run: |
           mkdir -p "$TMPDIR"
           out=$(mktemp -d "$RUNNER_TEMP/f01-XXXXXXXX")
@@ -44,15 +44,15 @@ jobs:
           exec 9>/var/tmp/dpfm/qa.lock
           flock -w 900 9
           if [[ "$CASE" == many-small ]]; then
-            cargo build --release --offline --locked -p hics-fm-testkit
+            cargo build --release --offline --locked -p dpfm-testkit
             python3 -B scripts/check_copy_series.py --collect "$out" "$MODE"
           else
-            cargo run --release --offline --locked -p hics-fm-testkit -- "$MODE" "$CASE" > "$out/copy.json"
+            cargo run --release --offline --locked -p dpfm-testkit -- "$MODE" "$CASE" > "$out/copy.json"
           fi
       - name: Check artifacts for secrets
         id: privacy1
         if: always() && steps.measure.outputs.out != ''
-        working-directory: hics-files
+        working-directory: .
         env:
           CHECK_ROOT: ${{ steps.measure.outputs.out }}
         run: bash ci/check-artifacts.sh "$CHECK_ROOT"
@@ -64,7 +64,7 @@ jobs:
           if-no-files-found: error
       - name: Check both many-small budgets after preserving the raw reports
         if: success() && inputs.workload == 'many-small'
-        working-directory: hics-files
+        working-directory: .
         env:
           REPORTS: ${{ steps.measure.outputs.out }}
         run: python3 -B scripts/check_copy_series.py --pair "$REPORTS" "$MODE" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"

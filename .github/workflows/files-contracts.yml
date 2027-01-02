@@ -1,4 +1,4 @@
-name: HICS Files release contracts
+name: DPFM release contracts
 on:
   pull_request:
   pull_request_review:
@@ -25,7 +25,7 @@ jobs:
           AUTHOR: ${{ github.event.pull_request.user.login }}
         run: |
           set -euo pipefail
-          if ! git diff --quiet "$BASE" HEAD -- hics-files/tests/golden hics-files/docs/spec hics-files/docs/qa/required-platforms.json hics-files/docs/qa/contract-review.json; then
+          if ! git diff --quiet "$BASE" HEAD -- tests/golden docs/spec docs/qa/required-platforms.json docs/qa/contract-review.json; then
             gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/pulls/$PR/reviews" |
               jq -e --arg head "$HEAD_SHA" --arg author "$AUTHOR" '
                 add | map(select(.commit_id == $head and .user.login != $author and
@@ -34,7 +34,7 @@ jobs:
                 index("APPROVED") != null and index("CHANGES_REQUESTED") == null'
           fi
       - name: Check frozen API against PR base
-        working-directory: hics-files
+        working-directory: .
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
         run: |

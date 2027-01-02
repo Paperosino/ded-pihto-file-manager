@@ -1,0 +1,33 @@
+[package]
+name = "dpfm-api"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[features]
+unstable = []
+
+[dependencies]
+ring = "~0.17.14"
+dpfm-core.workspace = true
+dpfm-ops.workspace = true
+dpfm-vfs.workspace = true
+dpfm-search = { version = "0.1", path = "../dpfm-search" }
+tokio = { workspace = true, features = ["process", "io-util"] }
+serde.workspace = true
+toml = "~1.2.3"
+zeroize = "~1.9.2"
+rustix = { version = "~1.1.7", features = ["fs", "process"] }
+tokio-util.workspace = true
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }
+dpfm-test-fs.workspace = true
+dpfm-backend-local.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true
+
+[lints]
+workspace = true

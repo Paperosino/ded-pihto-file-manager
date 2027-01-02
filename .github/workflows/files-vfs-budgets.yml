@@ -6,11 +6,11 @@ on:
   push:
     branches: [main]
     paths:
-      - "hics-files/crates/hics-fm-backend-local/**"
-      - "hics-files/crates/hics-fm-vfs/**"
-      - "hics-files/crates/hics-fm-core/**"
-      - 'hics-files/scripts/*vfs*budgets.py'
-      - 'hics-files/Cargo.*'
+      - "crates/dpfm-backend-local/**"
+      - "crates/dpfm-vfs/**"
+      - "crates/dpfm-core/**"
+      - 'scripts/*vfs*budgets.py'
+      - 'Cargo.*'
       - '.github/workflows/files-vfs-budgets.yml'
 permissions:
   contents: read
@@ -24,7 +24,7 @@ jobs:
     timeout-minutes: 45
     defaults:
       run:
-        working-directory: hics-files
+        working-directory: .
     env:
       TMPDIR: /var/tmp/dpfm/tmp
       CARGO_TARGET_DIR: /var/tmp/dpfm/target-perf
@@ -47,7 +47,7 @@ jobs:
           PYTHON
           python3 -B scripts/test-vfs-budgets.py
       - name: Build VFS probes
-        run: cargo build --offline --locked --release -p hics-fm-backend-local --example vfs_budget --features vfs-budget
+        run: cargo build --offline --locked --release -p dpfm-backend-local --example vfs_budget --features vfs-budget
       - name: Enforce all thirteen budgets
         run: python3 -B scripts/vfs_budgets.py --report "$RUNNER_TEMP/vfs-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.json"
       - name: Retain every result even on rejection

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Local HICS Files team coordinator. No LLM calls, no shared writable checkout."""
+"""Local DPFM team coordinator. No LLM calls, no shared writable checkout."""
 import argparse
 import contextlib
 import fcntl
@@ -21,7 +21,7 @@ import team_monitor as monitor
 sys.path.insert(0,str(ROOT/'scripts'))
 from visual.run import CASES
 
-REPO = ROOT.parent
+REPO = ROOT
 GIB = 1024**3
 LOCK = Path("/var/tmp/dpfm/qa.lock")
 LABEL = re.compile("[a-z][a-z0-9-]{0,31}")
@@ -89,7 +89,7 @@ def validate(plan, ids):
                     f"overlapping ownership: {path}")
             is_test=("/tests/" in path or path.endswith(("_tests.rs","/tests.rs")))
             allowed=(role=="engine" and path.startswith("crates/") and path.endswith(".rs") and not is_test
-                     or role=="ui" and path.startswith(("qml/","crates/hics-fm-qt/","i18n/")) and
+                     or role=="ui" and path.startswith(("qml/","crates/dpfm-qt/","i18n/")) and
                      path.endswith((".qml",".cpp",".inc",".h",".rs",".ts",".qm")) and not is_test
                      or role=="tests" and (path.startswith("crates/") and is_test and path.endswith(".rs")
                                            or path.startswith("qa/") and path.endswith((".rs",".py",".qml"))))
@@ -98,7 +98,7 @@ def validate(plan, ids):
     require(assigned<=review, "audit must cover all assigned IDs")
     cases=plan.get("cases",[])
     require(isinstance(cases,list) and set(cases)<=CASES.keys(), "unknown GUI scenario")
-    require(cases or not any(p.startswith(("qml/","crates/hics-fm-qt/","i18n/")) for p in paths),
+    require(cases or not any(p.startswith(("qml/","crates/dpfm-qt/","i18n/")) for p in paths),
             "Qt/UI needs real GUI scenarios")
     return plan
 
@@ -209,7 +209,7 @@ def check_changes(state,role):
                  ("diff","--cached","--name-only","--no-renames","-z",state["base"])):
         changes.update(git(path,*args).split("\0"))
     changes.discard("")
-    allowed={"hics-files/"+p for p in task_for(state,role)["files"]}
+    allowed=set(task_for(state,role)["files"])
     require(changes<=allowed,f"{role} out-of-scope: {sorted(changes-allowed)}")
     for name in changes:
         file=path/name
@@ -255,13 +255,13 @@ def dispatch(state,standard=False):
         role=task["role"]
         if role!="audit" and role in state["submitted"] and not git(lane(state,role),"status","--porcelain"):
             continue
-        path=check_lane(state,"candidate" if role=="audit" else role)/"hics-files"
+        path=check_lane(state,"candidate" if role=="audit" else role)
         if role=="audit":
             task=task | dict(candidate=state["tip"],base=state["base"],
                              report="Review scope and risks first. Inspect collected files again after collect. "
                                     "Give VERDICT pass or VERDICT fail, full candidate SHA, every ID and findings.")
         print(json.dumps(dict(tool="subagent" if standard else "team_"+role,cwd=str(path),name=role+"-"+state["plan"]["wave"],
-                              description="HICS Files "+role+" task",
+                              description="DPFM "+role+" task",
                               prompt="Only this task in your cwd. No fallback to main. Stop if cwd differs. No Git, shell, tmpfs, delegation or registry edits. "
                                      "Report concrete evidence and gaps. "+json.dumps(task,ensure_ascii=False)),
                          ensure_ascii=False))
@@ -315,7 +315,7 @@ def verify(state,run):
     repo=check_lane(state,"candidate")
     require(len(state["merged"])==len(state["lanes"])-1 and head(repo)==state["tip"],"collect first")
     clean(repo)
-    root=repo/"hics-files"
+    root=repo
     target=repo.parent/"target"
     tmp=Path("/var/tmp/dpfm/tmp")  # different filesystem from the /home worktree; non-hidden disk fixture root
     tmp.mkdir(parents=True,exist_ok=True)
@@ -324,26 +324,26 @@ def verify(state,run):
         budget(folder)
     if os.getenv("HICS_VISUAL_LOCK","development").lower() not in ("","development"):
         raise ValueError("use trusted release CI; do not lower locked mode")
-    if os.getenv("HICS_FM_TEST_SECOND_FS"):
-        disk(os.environ["HICS_FM_TEST_SECOND_FS"])
+    if os.getenv("DPFM_TEST_SECOND_FS"):
+        disk(os.environ["DPFM_TEST_SECOND_FS"])
     disk(REPO)
     env=dict(os.environ,CARGO_TARGET_DIR=str(target),TMPDIR=str(tmp),PYTHONDONTWRITEBYTECODE="1",
              CARGO_BUILD_JOBS=str(budget(run)["jobs"]),HICS_VISUAL_MODE="development")
     if os.stat(REPO).st_dev!=os.stat(tmp).st_dev:
-        env.setdefault("HICS_FM_TEST_SECOND_FS",str(REPO))
+        env.setdefault("DPFM_TEST_SECOND_FS",str(REPO))
     commands=[["git","diff","--check",state["base"],"HEAD"],
               ["git","hook","run","pre-commit"],
               ["cargo","fmt","--all","--","--check"],
               ["cargo","clippy","--workspace","--locked","--offline","--all-targets","--","-D","warnings"],
               PY+["scripts/check-test-suite.py","--ci"],
-              ["cargo","build","--offline","--locked","-p","hics-fm-app","-p","hics-fm-cli"],
+              ["cargo","build","--offline","--locked","-p","dpfm-app","-p","dpfm-cli"],
               PY+["scripts/acceptance.py","--verify","--base",state["base"]]]
     cases=state["plan"].get("cases",[])
     if cases:
         out=run/"visual"
         commands.extend([PY+["scripts/visual/"+tool+".py"] for tool in ("fields","hierarchy")])
         commands.extend([PY+["scripts/check-"+tool+".py"] for tool in ("motion","translations","contrast")])
-        commands.extend([PY+["scripts/visual/run.py","--binary",target/"debug/hics-fm-app",
+        commands.extend([PY+["scripts/visual/run.py","--binary",target/"debug/dpfm-app",
                              "--output",out,"--locale","en" if "OWNER" in cases else "ru","--cases",*cases],
                          PY+["scripts/visual/audit.py",out],
                          PY+["scripts/visual/product.py",out,"--mode","development"]])
@@ -522,7 +522,7 @@ def main():
         if action=="prepare":
             clean(REPO)
             require(not (common/"index.lock").exists(),"busy index")
-            require(git(REPO,"config","--get","core.hooksPath")=="hics-files/.githooks","enable project hooks first")
+            require(git(REPO,"config","--get","core.hooksPath")==".githooks","enable project hooks first")
             require(git(REPO,"branch","--show-current"),"detached lead")
             if not state or state.get("closed"):
                 info=census()

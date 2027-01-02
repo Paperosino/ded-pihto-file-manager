@@ -1,0 +1,160 @@
+#!/usr/bin/env python3
+"""Exercise actual GUI Copy/Cut and Paste on private headless Weston; private files only."""
+from fixture_checks import fixture_check
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import signal
+import subprocess
+import sys
+
+root = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(root / "tooling/qt-wayland-runtime"))
+from runtime_validation import validate_runtime, RuntimeValidationError
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--weston-prefix", type=Path, default=Path("/usr"))
+parser.add_argument("--binary", type=Path, default=root / "target/debug/dpfm-app")
+parser.add_argument("--output", type=Path, required=True, help="Fresh evidence directory")
+parser.add_argument("--as-mode",choices=["Move","Copy","Link"])
+parser.add_argument("--cut", action="store_true")
+parser.add_argument("--trigger", choices=["context", "keyboard", "folder"], required=True)
+parser.add_argument("--qt-wayland-runtime", type=Path, help="Private exact-version runtime prefix with lib/ and manifest.json; never installs system Qt")
+parser.add_argument("--protocol-log", action="store_true", help="Record only this private session's protocol")
+parser.add_argument("--collision", choices=["file", "directory"])
+args = parser.parse_args()
+if args.collision and (args.cut or args.as_mode == "Move"):
+    parser.error("Conflict exception applies to copy and link only")
+if args.as_mode and (args.cut or args.trigger!="context"):
+    parser.error("Paste As requires Copy and the context trigger")
+prefix = args.weston_prefix.resolve(strict=True)
+binary = args.binary.resolve(strict=True)
+
+qt_runtime = args.qt_wayland_runtime.resolve(strict=True) if args.qt_wayland_runtime else None
+qt_manifest = None
+if qt_runtime:
+    try:
+        validated_qt = validate_runtime(qt_runtime)
+    except RuntimeValidationError as error:
+        parser.error(str(error))
+    qt_manifest = validated_qt.manifest
+weston = (prefix / "bin/weston").resolve(strict=True)
+output = args.output.resolve()
+if output.exists():
+    parser.error("Use a fresh evidence directory")
+output.mkdir(mode=0o700, parents=True)
+home = output / "home"
+home.mkdir(mode=0o700)
+destination = home / "destination"
+destination.mkdir()
+decoy = destination / "decoy.txt"
+decoy.write_bytes(b"must stay")
+source = Path(os.fsdecode(os.fsencode(home) + b"/raw-\xff%#.bin"))
+expected = b"actual GUI paste fixture\x00\xff\n"
+source.write_bytes(expected)
+source_identity = (source.stat().st_dev, source.stat().st_ino)
+target = destination / source.name
+occupied = target
+if args.collision:
+    if args.collision == "directory":
+        occupied.mkdir()
+        (occupied / "child").write_bytes(b"untouched")
+    else:
+        occupied.write_bytes(b"untouched")
+    original_inode = occupied.lstat().st_ino
+    target = destination / (source.stem + " (2)" + source.suffix)
+runtime = output / "run"
+runtime.mkdir(mode=0o700)
+environment = dict(
+    PATH="/usr/bin:/bin", LANG="C.UTF-8", HOME=str(home), TMPDIR=str(runtime),
+    XDG_RUNTIME_DIR=str(runtime), XDG_CONFIG_HOME=str(output / "config"),
+    XDG_DATA_HOME=str(output / "data"), XDG_CACHE_HOME=str(output / "cache"),
+    XDG_STATE_HOME=str(output / "state"), WAYLAND_DISPLAY="dpfm-private-clipboard",
+    DBUS_SESSION_BUS_ADDRESS="unix:path=" + str(output / "absent-session-bus"),
+    DBUS_SYSTEM_BUS_ADDRESS="unix:path=" + str(output / "absent-system-bus"),
+    QT_QPA_PLATFORM="wayland", QT_QPA_PLATFORMTHEME="", QT_QUICK_BACKEND="software",
+    QT_WAYLAND_DISABLE_WINDOWDECORATION="1", QT_FORCE_STDERR_LOGGING="1",
+    DPFM_SMOKE_PASTE="1", DPFM_TEST_COLLISION=args.collision or "", DPFM_TEST_AS=args.as_mode or "",
+    DPFM_TEST_PASTE_SOURCE=source.as_uri(), DPFM_TEST_PASTE_TARGET=destination.as_uri(),
+    DPFM_TEST_PASTE_DECOY=decoy.as_uri(), DPFM_TEST_PASTE_RESULT=target.as_uri(),
+    DPFM_TEST_PASTE_CUT="1" if args.cut else "0", DPFM_TEST_PASTE_TRIGGER=args.trigger, DPFM_SMOKE_OUTPUT=str(output / "frame.png"),
+    DPFM_EXPECTED_ROWS="2",
+)
+# Allows a verified, extracted package without installing or changing system libraries.
+environment["LD_LIBRARY_PATH"] = str(prefix / "lib") + ":" + str(prefix / "lib/weston")
+environment["DPFM_NATIVE_PEER_LD_LIBRARY_PATH"] = environment["LD_LIBRARY_PATH"]
+if qt_runtime:
+    environment["LD_LIBRARY_PATH"] += ":" + validated_qt.library_path
+    environment["QT_QPA_PLATFORM_PLUGIN_PATH"] = str(validated_qt.qpa_platform_plugin_path)
+modules = list((prefix / "lib").glob("libweston-[0-9]*/*.so")) + list((prefix / "lib/weston").glob("*.so"))
+environment["WESTON_MODULE_MAP"] = ";".join(path.name + "=" + str(path) for path in modules)
+if args.protocol_log:
+    environment["WAYLAND_DEBUG"] = "1"
+def sha(path):
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+result = dict(
+    status="running", appSha256=sha(binary),
+    westonSha256=sha(weston),
+    scope="Synthetic private Weston GUI mouse Copy/Cut, native clipboard reader, context Paste/CtrlV; real filesystem bytes and committed journal. Not Hyprland/external FM interoperability or owner-loss/cancel acceptance.",
+    cut=args.cut, trigger=args.trigger, sourceUri=source.as_uri(), destinationUri=target.as_uri(),
+)
+if qt_manifest:
+    result["qtWaylandRuntime"] = qt_manifest
+record = output / "result.json"
+record.write_text(json.dumps(result, indent=2) + "\n")
+process = None
+try:
+    with (output / "session.log").open("w") as log:
+        # Weston's built-in launch waits for compositor readiness, then exits with the client.
+        process = subprocess.Popen([
+            str(weston), "--backend=headless", "--renderer=pixman", "--fake-seat",
+            "--shell=kiosk-shell.so", "--width=1100", "--height=760", "--idle-time=0",
+            "--no-config", "--socket=dpfm-private-clipboard", "--", str(binary), "--smoke-test",
+        ], env=environment, stdout=log, stderr=log, start_new_session=True)
+        status = process.wait(timeout=25)
+    log = (output / "session.log").read_text()
+    assert status == 0, f"Private session exited {status}; see {output / 'session.log'}"
+    assert "PASS actual GUI Paste" in log, log[-5000:]
+    assert "dpfm-qml:" not in log and "dpfm-app: GUI exited" not in log, log[-5000:]
+    fixture_check((output / "frame.png").read_bytes().startswith(b"\x89PNG\r\n\x1a\n"))
+    if args.collision:
+        fixture_check(occupied.lstat().st_ino, "==", original_inode)
+        old = occupied / "child" if args.collision == "directory" else occupied
+        fixture_check(old.read_bytes(), "==", b"untouched")
+        fixture_check(set(destination.iterdir()), "==", {decoy, occupied, target})
+        fixture_check((output / "frame.png.compare.png").is_file())
+    fixture_check(target.read_bytes(), '==', expected)
+    fixture_check(decoy.read_bytes(), '==', b"must stay")
+    events = [json.loads(line) for line in (output / "state/dpfm/undo.jsonl").read_text().splitlines()]
+    kind = "copy_symlink" if args.as_mode=="Link" else "rename" if args.cut or args.as_mode=="Move" else "copy"
+    if args.as_mode=="Link":
+        fixture_check(target.readlink(), "==", source)
+    begins = [event for event in events if event.get("k") == "op.begin" and event.get("kind") == kind]
+    fixture_check(begins, invariant="actual Paste did not journal the requested operation")
+    operation = begins[-1]["op"]
+    fixture_check(any(event.get("k") == "op.commit" and event.get("op") == operation for event in events), invariant="Paste was not committed")
+    if args.cut or args.as_mode=="Move":
+        if args.cut: assert "PASS committed own Cut consumed exact clipboard receipt" in log, log[-3000:]
+        fixture_check(not source.exists(), invariant="committed Cut Paste left the original path")
+        fixture_check((target.stat().st_dev, target.stat().st_ino) == source_identity, invariant="same-filesystem move lost identity")
+    else:
+        fixture_check(source.read_bytes(), '==', expected)
+        fixture_check((source.stat().st_dev, source.stat().st_ino), '==', source_identity)
+    result["status"] = "passed"
+    print("PASS actual GUI", "Cut" if args.cut else "Copy", "Paste", args.trigger, "raw URI, bytes and committed journal")
+except BaseException:
+    result["status"] = "failed"
+    raise
+finally:
+    if process is not None and process.poll() is None:
+        os.killpg(process.pid, signal.SIGTERM)
+        try:
+            process.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            os.killpg(process.pid, signal.SIGKILL)
+            process.wait(timeout=5)
+    record.write_text(json.dumps(result, indent=2) + "\n")

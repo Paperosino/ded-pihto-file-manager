@@ -13,8 +13,8 @@ const ctx={
 }
 install(ctx,repo)
 const state=JSON.parse(readFileSync(join(repo,".git/hics-team/active.json")))
-const cwd=join(state.dir,role==="audit"?"candidate":role,"repo","hics-files")
-const lead={session:{header:{id:"lead"},cwd:join(repo,"hics-files")}}
+const cwd=join(state.dir,role==="audit"?"candidate":role,"repo",".")
+const lead={session:{header:{id:"lead"},cwd:join(repo,".")}}
 const label=role+"-"+state.plan.wave
 const child={label,session:{cwd,header:{origin:"subagent",parentSession:"lead",id:"child",delegationDepth:1}}}
 const call=(agent,name,args={})=>events["tools/pre-execute"](

@@ -1,0 +1,62 @@
+#!/bin/bash
+# Only the disposable ext4 image may host this test.
+set -euo pipefail
+[[ $EUID == 0 ]] && grep -qw hics_ownership_test=1 /proc/cmdline || exit 1
+grep -q " $(cat /sys/class/block/vda/dev) / / .* - ext4 " /proc/self/mountinfo
+grep -q 'QEMU' /sys/class/dmi/id/sys_vendor
+trap 'echo b >/proc/sysrq-trigger' EXIT
+umask 077
+export HOME=/var/tmp/ownership-fixture
+export XDG_STATE_HOME=$HOME/state
+dir=/etc/hics-copy-test
+mkdir "$HOME" "$XDG_STATE_HOME" "$dir"
+printf 'copy-fixture\n' >"$HOME/source"
+chown -R caller:caller "$HOME"
+printf 'untouched\n' >"$dir/existing"
+chown root:recipient "$dir"
+chmod 0775 "$dir"
+[[ $(stat -c %u:%g:%a "$dir") == 0:2102:775 ]]
+sentinel=$(stat -c %d:%i:%u:%g:%a:%z "$dir/existing")
+shopt -s dotglob nullglob
+attempt() {
+    local phase=$1 groups=$2 leaf=$3 expected=$4 status=0
+    timeout 20 setpriv --reuid=2101 --regid=2101 "$groups" --no-new-privs \
+        /usr/bin/dpfm-cli --op copy "$HOME/source" "$dir/$leaf" --json \
+        >"/root/$phase.jsonl" || status=$?
+    [[ $status == "$expected" ]]
+    [[ $(stat -c %d:%i:%u:%g:%a:%z "$dir/existing") == "$sentinel" ]]
+    [[ $(cat "$dir/existing") == untouched && $(stat -c %u:%g:%a "$dir") == 0:2102:775 ]]
+    printf '\nSYSTEM_COPY %s exit=%s\n' "$phase" "$status"
+}
+before=$(stat -c %d:%i:%z "$dir")
+attempt denied --clear-groups new 3
+entries=("$dir"/*)
+[[ ${#entries[@]} == 1 && $(stat -c %d:%i:%z "$dir") == "$before" ]]
+attempt allowed --groups=2102 new 0
+[[ -f $dir/new && ! -L $dir/new && $(stat -c %u:%g:%a:%h "$dir/new") == 2101:2101:600:1 ]]
+cmp "$HOME/source" "$dir/new"
+before=$(stat -c %d:%i:%z "$dir" "$dir/new")
+attempt revoked --clear-groups other 3
+entries=("$dir"/*)
+[[ ${#entries[@]} == 2 && $(stat -c %d:%i:%z "$dir" "$dir/new") == "$before" ]]
+cmp "$HOME/source" "$dir/new"
+busctl --system --no-pager --json=short --match="interface='org.freedesktop.PolicyKit1.Authority',sender='org.dpfm.DPFM.Helper1'" monitor >/run/trace &
+trace=$!
+sleep .3
+{
+    for i in {1..300}; do
+        if [[ -f $HOME/agent-publish.log ]] && grep -q 'Password:' "$HOME/agent-publish.log"; then
+            cat /root/secret
+            break
+        fi
+        sleep .1
+    done
+    sleep 1
+} | XDG_SEAT=seat0 XDG_VTNR=1 runuser -u caller -- /session
+kill "$trace"
+grep -F '"member":"CheckAuthorization"' /run/trace
+[[ $(stat -c %u:%g:%a:%h /etc/hics-admin.conf) == 0:0:600:1 ]]
+cmp "$HOME/source" /etc/hics-admin.conf
+[[ ! -e /etc/hics-second.conf && ! -e /bad ]]
+sync
+printf '\nOWNERSHIP_SYSTEM_COPY_PASS\n'

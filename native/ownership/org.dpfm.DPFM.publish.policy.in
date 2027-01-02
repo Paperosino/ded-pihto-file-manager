@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<policyconfig>
+  <action id="org.dpfm.DPFM.publish">
+    <description>Create one new system file</description>
+    <description xml:lang="ru">Создать один системный файл</description>
+    <message>Create $(target) as root ($(bytes) bytes, SHA-256 $(sha256))? Only approve trusted content. This can change system behavior.</message>
+    <message xml:lang="ru">Создать $(target) от root ($(bytes) байт, SHA-256 $(sha256))? Разрешайте только доверенное содержимое. Это может изменить работу системы.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+  </action>
+</policyconfig>

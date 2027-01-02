@@ -33,19 +33,19 @@ flame-after: https://...
 - [ ] Отзыв релиза
 
 ## Приёмка задачи
-<!-- Вставьте заполненный блок hics-task из hics-files/docs/implementation/TASK_GATE.md.
+<!-- Вставьте заполненный блок hics-task из docs/implementation/TASK_GATE.md.
 Укажите номер открытой задачи, решение по поставке, оценку риска и доказательства.
 Для закрытия этапа нужна метка stage-close и секция stage. -->
 
 <!-- Для каждого коммита заполните scope_by_commit. Для изменения поведения
 приложите regression и обе ссылки, для каждой новой зависимости dependency_review.
 После правок заново запросите одобрения. Формат и команда получения HICS-Review
-описаны в hics-files/docs/implementation/INTEGRATION_POLICY.md. -->
+описаны в docs/implementation/INTEGRATION_POLICY.md. -->
 
 <!-- Добавьте один блок hics-coverage с current, previous и reason по образцу
-hics-files/docs/implementation/TEST_QUALITY.md. Прикрепите исходные отчёты обоих SHA. -->
+docs/implementation/TEST_QUALITY.md. Прикрепите исходные отчёты обоих SHA. -->
 
-<!-- При изменении hics-files/Cargo.lock перечислите команды cargo update по одной
+<!-- При изменении Cargo.lock перечислите команды cargo update по одной
 на строку в порядке выполнения. Пример в docs/implementation/SUPPLY_CHAIN.md.
 Приложите результаты RustSec и разбор новых unsafe в зависимостях. -->
 

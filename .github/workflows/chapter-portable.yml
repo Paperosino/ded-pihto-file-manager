@@ -42,13 +42,13 @@ jobs:
               useradd -m bench
               install -d -o bench -m 700 /var/tmp/dpfm/pr
               chown bench /report.json
-              cd /src/hics-files
+              cd /src
               runuser -u bench -- git config --global --add safe.directory /src
               runuser -u bench -- rustup toolchain install 1.99.0 --profile minimal --component rustfmt,clippy
               runuser -u bench -- env TMPDIR=/var/tmp/dpfm/pr RUSTUP_TOOLCHAIN=1.99.0 \
                 bash scripts/run-chapter-portable.sh "$PART"
             '
-          python3 -B hics-files/scripts/supply_bench_pr.py --job "$PART" "$GITHUB_SHA" "$report"
+          python3 -B scripts/supply_bench_pr.py --job "$PART" "$GITHUB_SHA" "$report"
       - name: Publish untrusted hosted diagnostics
         if: always()
         uses: actions/upload-artifact@v4

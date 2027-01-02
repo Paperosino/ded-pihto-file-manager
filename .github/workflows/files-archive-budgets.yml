@@ -4,13 +4,13 @@ on:
   push:
     branches: [main]
     paths:
-      - 'hics-files/crates/**'
-      - 'hics-files/Cargo.*'
-      - 'hics-files/rust-toolchain.toml'
-      - 'hics-files/docs/spec/16-archives.md'
-      - 'hics-files/scripts/*-archive-budgets.py'
-      - 'hics-files/ci/check-artifacts.sh'
-      - 'hics-files/ci/check_artifacts.py'
+      - 'crates/**'
+      - 'Cargo.*'
+      - 'rust-toolchain.toml'
+      - 'docs/spec/16-archives.md'
+      - 'scripts/*-archive-budgets.py'
+      - 'ci/check-artifacts.sh'
+      - 'ci/check_artifacts.py'
       - '.github/workflows/files-archive-budgets.yml'
 permissions:
   contents: read
@@ -34,21 +34,21 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - working-directory: hics-files
+      - working-directory: .
         run: |
           mkdir -p "$TMPDIR"
           python3 -B scripts/test-archive-budgets.py
-          cargo build --release --locked --offline -p hics-fm-cli --bin hics-fm-cli
-          cargo build --release --locked --offline -p hics-fm-backend-local --example hics-fm-bench
+          cargo build --release --locked --offline -p dpfm-cli --bin dpfm-cli
+          cargo build --release --locked --offline -p dpfm-backend-local --example dpfm-bench
       - name: Check all chapter 16 budgets
         id: measure
-        working-directory: hics-files
+        working-directory: .
         run: |
-          TMPDIR=/var/tmp/dpfm/ext4 flock /var/tmp/dpfm/qa.lock "$CARGO_TARGET_DIR/release/examples/hics-fm-bench" archive > "$RUNNER_TEMP/archive.json"
+          TMPDIR=/var/tmp/dpfm/ext4 flock /var/tmp/dpfm/qa.lock "$CARGO_TARGET_DIR/release/examples/dpfm-bench" archive > "$RUNNER_TEMP/archive.json"
       - name: Check artifacts for secrets
         id: privacy1
         if: always() && steps.measure.outcome != 'skipped'
-        working-directory: hics-files
+        working-directory: .
         env:
           CHECK_ROOT: ${{ runner.temp }}/archive.json
         run: |
@@ -57,7 +57,7 @@ jobs:
           echo "checksum=${checksum%% *}" >> "$GITHUB_OUTPUT"
       - name: Recompute archive budgets from raw durations
         if: always() && steps.privacy1.outcome == 'success'
-        working-directory: hics-files
+        working-directory: .
         run: python3 -B scripts/check-archive-budgets.py "$RUNNER_TEMP/archive.json" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always() && steps.privacy1.outcome == 'success'
@@ -109,7 +109,7 @@ jobs:
           path: ${{ runner.temp }}/verdict
       - name: Verify published archive measurements and job verdict
         if: always() && !cancelled()
-        working-directory: hics-files
+        working-directory: .
         env:
           CHECKSUM: ${{ needs.archive.outputs.checksum }}
         run: |

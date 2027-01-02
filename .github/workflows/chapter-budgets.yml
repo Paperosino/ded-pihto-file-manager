@@ -26,7 +26,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Run every chapter four workload
-        working-directory: hics-files
+        working-directory: .
         run: flock /var/tmp/dpfm/qa.lock bash scripts/run-chapter-ci.sh "$RUNNER_TEMP/chapter-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.json"
       - name: Publish measurements including diagnostic overruns
         if: always()
@@ -36,7 +36,7 @@ jobs:
           path: ${{ runner.temp }}/chapter-${{ github.run_id }}-${{ github.run_attempt }}.json
           if-no-files-found: error
       - name: Replay budget routes with user-space CPU profiling
-        working-directory: hics-files
+        working-directory: .
         run: |
           set -euo pipefail
           base="$RUNNER_TEMP/chapter-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
