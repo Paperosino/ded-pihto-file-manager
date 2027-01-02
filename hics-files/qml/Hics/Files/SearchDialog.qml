@@ -520,6 +520,15 @@ Dialog {
             }
             return parts;
         }
+        function describe(token: string): string {
+            for (const group of groups) {
+                const option = group[1].find(pair => pair[0] === token);
+                if (option)
+                    return group[0] + " · " + option[1];
+            }
+            //: %1 is the tag name retained in the query.
+            return token.startsWith('"tag:') ? qsTr("Folder tag · %1").arg(token.slice(5, -1)) : token;
+        }
         function toggle(group, value) {
             const current = tokens.includes(value);
             tokens = tokens.filter(token => token !== value && (group >= 3 || !groups[group][1].some(v => v[0] === token)));
@@ -1010,6 +1019,62 @@ Dialog {
             wrapMode: Text.Wrap
             text: qsTr(
                       "Current folder and subfolders · Depth starts at 1 · Dot names and search exclusions are skipped. View rules and .hidden do not restrict search.")
+        }
+        RowLayout {
+            Layout.fillWidth: true
+            visible: !dialog.branchMode && !dialog.recentMode && !dialog.loadingDefinition
+            Label {
+                objectName: "searchScopeSummary"
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                textFormat: Text.PlainText
+                elide: Text.ElideMiddle
+                text: Format.displayPath(dialog.queryRoot)
+                font.family: Theme.fontFamily
+                color: Theme.onSurfaceVariant
+            }
+            Label {
+                objectName: "searchMatchCount"
+                visible: !!input.text.trim() && !search.busy && !debounce.running &&
+                         !dialog.report.invalidQuery && !dialog.report.failed && !dialog.report.rootUnavailable
+                //: %1 is the number of matches across all pages.
+                text: qsTr("Matches: %1").arg(Format.number(dialog.report.totalRows ?? results.count))
+                color: Theme.onSurface
+                font.family: Theme.fontFamily
+                font.bold: true
+            }
+        }
+        ListView {
+            id: conditionsBar
+            readonly property var parts: dialog.visible && !dialog.branchMode && !dialog.recentMode &&
+                !dialog.fullText && !dialog.loadingDefinition && !input.inputMethodComposing &&
+                input.text.length <= 4096 ? builder.parse(input.text) || [] : []
+            objectName: "activeSearchConditions"
+            visible: parts.length > 0
+            Layout.fillWidth: true
+            Layout.preferredHeight: Theme.touchTargetSize + Theme.spaceS
+            orientation: ListView.Horizontal
+            spacing: Theme.spaceS
+            clip: true
+            model: parts
+            ScrollBar.horizontal: ScrollBar {}
+            delegate: ToolbarButton {
+                required property int index
+                required property string modelData
+                onClicked: {
+                    const remaining = conditionsBar.parts.slice();
+                    remaining.splice(index, 1);
+                    input.text = remaining.join(" ");
+                    input.forceActiveFocus();
+                }
+                objectName: "removeSearchCondition-" + index
+                text: builder.describe(modelData)
+                trailingSymbol: "close"
+                tonal: true
+                //: %1 is a single active search condition.
+                Accessible.name: qsTr("Remove condition %1").arg(text)
+                toolTipText: Accessible.name
+            }
         }
         Label {
             objectName: "searchFallback"
@@ -1545,6 +1610,7 @@ Dialog {
                 dialog.pick(hit, operation);
         }
         enabled: dialog.actionsReady
+        height: Math.max(implicitHeight, Theme.touchTargetSize)
         compact: dialog.width < 580
     }
     enter: Transition {

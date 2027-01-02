@@ -143,9 +143,16 @@ Item {
         anchors.bottomMargin: Theme.spaceM
         spacing: Theme.spaceS
         MaterialIcon {
-            symbol: "search"
+            symbol: "filter_list"
             color: Theme.primary
             font.pixelSize: Theme.fontLarge
+        }
+        Label {
+            objectName: "filterScope"
+            visible: bar.width >= Theme.scaled(780)
+            text: qsTranslate("HicsFileManager", "Filter this folder")
+            color: Theme.onSurfaceVariant
+            font.family: Theme.fontFamily
         }
         Rectangle {
             Layout.fillWidth: true

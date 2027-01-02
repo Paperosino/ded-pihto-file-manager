@@ -7199,8 +7199,18 @@ Details: %2</translation>
             <translation>View-only hiding and .hidden do not exclude matches from search.</translation>
         </message>
         <message>
+            <source>Folder tag · %1</source>
+            <extracomment>%1 is the tag name retained in the query.</extracomment>
+            <translation>Folder tag · %1</translation>
+        </message>
+        <message>
             <source>Current folder and subfolders · Depth starts at 1 · Dot names and search exclusions are skipped. View rules and .hidden do not restrict search.</source>
             <translation>Current folder and subfolders · Depth starts at 1 · Dot names and search exclusions are skipped. View rules and .hidden do not restrict search.</translation>
+        </message>
+        <message>
+            <source>Remove condition %1</source>
+            <extracomment>%1 is a single active search condition.</extracomment>
+            <translation>Remove condition %1</translation>
         </message>
         <message>
             <source>Indexed names only. File contents are not searched.</source>
@@ -7286,7 +7296,9 @@ Details: %2</translation>
         </message>
         <message>
             <source>Matches: %1</source>
-            <extracomment>%1 is the number of matches for the current search.</extracomment>
+            <extracomment>%1 is the number of matches for the current search.
+----------
+%1 is the number of matches across all pages.</extracomment>
             <translation>Matches: %1</translation>
         </message>
         <message>
@@ -10044,8 +10056,8 @@ Changed: %2. Errors: %3.</translation>
             <translation>Smart folders</translation>
         </message>
         <message>
-            <source>No saved searches</source>
-            <translation>No saved searches</translation>
+            <source>No saved searches. Close this window, enter a query and choose “Save search to Places”.</source>
+            <translation>No saved searches. Close this window, enter a query and choose “Save search to Places”.</translation>
         </message>
         <message>
             <source>Name</source>

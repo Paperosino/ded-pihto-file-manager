@@ -1,4 +1,5 @@
 // REQ-KBD-131 §8.2.5. Observe real controls, send input only to the window.
+#include "../primary-filter.hpp"
 #include <QAbstractItemModel>
 #include <QColor>
 #include <QDebug>
@@ -18,13 +19,14 @@
 
 static void run(QQuickWindow *w, QAbstractItemModel *model) {
     const auto mode = qgetenv("CASE");
+    const auto filterControl = primaryFilterControls(w);
     auto item = [w](const char *id) { return w->findChild<QQuickItem *>(id); };
     auto opened = [w](const char *id) {
         auto *dialog = w->findChild<QObject *>(id);
         return dialog && dialog->property("opened").toBool();
     };
     auto fail = [&](const char *step) {
-        auto *input = item("filterNeedle");
+        auto *input = filterControl("filterNeedle");
         auto *focus = w->activeFocusItem();
         fprintf(stderr, "FAIL %s %s rows=%d focus=%s text=%s selection=%s error=%s span=%d,%d\n",
                 mode.constData(), step, model->rowCount(), focus ? qPrintable(focus->objectName()) : "-",
@@ -128,8 +130,8 @@ static void run(QQuickWindow *w, QAbstractItemModel *model) {
         key(Qt::Key_Escape);
     } else if (mode == "range") {
         key(Qt::Key_F, Qt::ControlModifier);
-        auto *input = item("filterNeedle");
-        auto *error = item("filterError");
+        auto *input = filterControl("filterNeedle");
+        auto *error = filterControl("filterError");
         expect([&] { return input && error && input->hasActiveFocus(); }, "filter");
         type("size:>10qq");
         expect([&] { return error->isVisible() && model->rowCount() == 2
@@ -138,7 +140,7 @@ static void run(QQuickWindow *w, QAbstractItemModel *model) {
         // Return activates the error label, not the query editor.
         for (const char *id : {"resetFilter", "filterCase", "filterMode", "filterError"}) {
             key(Qt::Key_Tab);
-            expect([&] { return item(id) && item(id)->hasActiveFocus(); }, id);
+            expect([&] { return filterControl(id)->hasActiveFocus(); }, id);
         }
         key(Qt::Key_Return);
         expect([&] { return input->hasActiveFocus() && model->rowCount() == 2

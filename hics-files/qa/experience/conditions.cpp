@@ -63,6 +63,31 @@ static void probe(QQuickWindow *w, QQuickItem *) {
     std::exit(1);
   hit("conditionsToText");
   wait([&] { return input->hasActiveFocus(); }, "text");
+  wait([&] {
+    if (!item("searchScopeSummary") || !item("searchMatchCount")) return false;
+    auto scope = item("searchScopeSummary")->property("text").toString();
+    for (auto isolate : {0x2066, 0x2067, 0x2068, 0x2069}) scope.remove(QChar(isolate));
+    return item("searchMatchCount")->property("text").toString().endsWith("1") &&
+           scope == "/work/home" &&
+           item("activeSearchConditions") && item("activeSearchConditions")->property("count").toInt() == 5;
+  }, "scope, count and summary");
+  if (!w->grabWindow().save("/work/summary.png")) std::exit(1);
+  hit("removeSearchCondition-1");
+  const QString withoutDate = "type:file size:<1M -name:.tmp \"tag:Team A\"";
+  wait([&] {
+    return input->hasActiveFocus() && input->property("text") == withoutDate &&
+           item("searchMatchCount") && item("searchMatchCount")->property("text").toString().endsWith("2") &&
+           list->property("count") == 2 && model->property("snapshot").toString().contains("old");
+  }, "only date removed and results updated");
+  hit("searchWalk");
+  wait([&] { return item("searchWalk")->property("checked").toBool() &&
+                     item("searchMatchCount") && list->property("count") == 2; }, "walk without index");
+  hit("manageSmartFolders");
+  wait([&] { return item("firstSmartFolderHint") &&
+                     item("firstSmartFolderHint")->property("text").toString().size() > 40; }, "first query hint");
+  QTest::keyClick(w, Qt::Key_Escape);
+  wait([&] { return !item("firstSmartFolderHint") && input->property("text") == withoutDate; },
+       "smart folders preserve query");
   const auto original = "  " + expected + "  ";
   input->setProperty("text", original);
   hit("searchConditions");
@@ -74,7 +99,7 @@ static void probe(QQuickWindow *w, QQuickItem *) {
   wait([&] { return input->hasActiveFocus() && input->property("text")==original; }, "lossless");
   const QString complex = "(type:file | type:dir) -name:tmp";
   input->setProperty("text", complex);
-  wait([&] { return !item("searchConditions")->isEnabled() &&
+  wait([&] { return !item("activeSearchConditions") && !item("searchConditions")->isEnabled() &&
                    input->property("text")==complex && !input->property("readOnly").toBool(); }, "complex");
   fprintf(stderr,"PASS search conditions mouse count roundtrip complex\n");
   qApp->quit();

@@ -91,7 +91,8 @@ Dialog {
             }
             Caption {
                 visible: !editor.original && !editor.definitions.length && !editor.issue && !editor.backend.saving
-                text: qsTr("No saved searches")
+                objectName: "firstSmartFolderHint"
+                text: qsTr("No saved searches. Close this window, enter a query and choose “Save search to Places”.")
             }
             ListView {
                 id: rows

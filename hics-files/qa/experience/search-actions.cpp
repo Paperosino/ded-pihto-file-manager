@@ -110,7 +110,7 @@ static void probe(QQuickWindow *w, QQuickItem *view) {
   };
   for (auto *i : {open, reveal, copy})
     if (!QRectF(QPointF(), w->size()).contains(rect(i)) || i->height() < 44)
-      qFatal("Action outside viewport");
+      qFatal("Action outside viewport %s x=%.1f y=%.1f w=%.1f h=%.1f window=%dx%d", qPrintable(i->objectName()),rect(i).x(),rect(i).y(),rect(i).width(),i->height(),w->width(),w->height());
   if (rect(open).intersects(rect(reveal)) ||
       rect(reveal).intersects(rect(copy)) || rect(open).intersects(rect(copy)))
     qFatal("Overlapping search actions");

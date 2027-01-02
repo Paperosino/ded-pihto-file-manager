@@ -1,3 +1,4 @@
+#include "../primary-filter.hpp"
 #include <QGuiApplication>
 #include <QJSValue>
 #include <QJsonArray>
@@ -11,6 +12,7 @@
 #include <QUrl>
 
 static void probe(QQuickWindow *w, QQuickItem *view) {
+  const auto filterControl = primaryFilterControls(w);
   auto item = [&](const char *name) {
     auto *i = w->findChild<QQuickItem *>(name);
     if (!i) {
@@ -20,8 +22,8 @@ static void probe(QQuickWindow *w, QQuickItem *view) {
     return i;
   };
   auto *button = item("filterButton");
-  auto *needle = item("filterNeedle");
-  auto *reset = item("resetFilter");
+  auto *needle = filterControl("filterNeedle");
+  auto *reset = filterControl("resetFilter");
   auto *primary = view;
   auto count = [&] {
     return view->property("activeDirectoryModel")
@@ -31,6 +33,8 @@ static void probe(QQuickWindow *w, QQuickItem *view) {
   };
   auto wait = [&](auto fn, const char *label) {
     if (!QTest::qWaitFor(fn, 4000)) {
+      fprintf(stderr, "filter failure %s count=%d selected=%d off=%d width=%d\n", label,count(),primary->property("selectionCount").toInt(), primary->property("offProjectionSelectionCount").toInt(),w->width());
+      w->grabWindow().save("/work/fail.png");
       qCritical() << "FAIL" << label << w->activeFocusItem()
                   << needle->property("text") << count()
                   << primary->property("selectionCount");
@@ -47,6 +51,15 @@ static void probe(QQuickWindow *w, QQuickItem *view) {
   QTest::keyClick(w, Qt::Key_A, Qt::ControlModifier);
   wait([&] { return primary->property("selectionCount").toInt() == 2; },
        "select");
+  QTest::keyClick(w, Qt::Key_F, Qt::ControlModifier);
+  wait([&] { return needle->hasActiveFocus() && filterControl("filterScope")->isVisible(); }, "folder scope");
+  QTest::keyClick(w, Qt::Key_Z);
+  wait([&] { return count() == 1 && primary->property("selectionCount").toInt() == 1 &&
+                    primary->property("offProjectionSelectionCount").toInt() == 1 &&
+                    item("retainedSelectionNotice")->isVisible(); }, "hidden selection warning");
+  QTest::keyClick(w, Qt::Key_Escape);
+  wait([&] { return !needle->isVisible() && count() == 2 &&
+                    primary->property("selectionCount").toInt() == 2; }, "selection restored");
   click(item("splitPanelButton"));
   wait(
       [&] {
@@ -76,8 +89,8 @@ static void probe(QQuickWindow *w, QQuickItem *view) {
   QTest::keyClick(w, Qt::Key_X);
   wait(
       [&] {
-        return count() == 0 && item("filterResultCount")->isVisible() &&
-               item("filterResultCount")->property("text").toString() ==
+        return count() == 0 && filterControl("filterResultCount")->isVisible() &&
+               filterControl("filterResultCount")->property("text").toString() ==
                    "0 of 2";
       },
       "empty");

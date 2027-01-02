@@ -7238,8 +7238,18 @@ Details: %2</source>
             <translation>Скрытие в представлении и файл .hidden не исключают совпадения из поиска.</translation>
         </message>
         <message>
+            <source>Folder tag · %1</source>
+            <extracomment>%1 is the tag name retained in the query.</extracomment>
+            <translation>Метка папки · %1</translation>
+        </message>
+        <message>
             <source>Current folder and subfolders · Depth starts at 1 · Dot names and search exclusions are skipped. View rules and .hidden do not restrict search.</source>
             <translation>Текущая папка и подпапки · Глубина от 1 · Имена с точкой в начале и исключения поиска пропускаются. Правила представления и .hidden не ограничивают поиск.</translation>
+        </message>
+        <message>
+            <source>Remove condition %1</source>
+            <extracomment>%1 is a single active search condition.</extracomment>
+            <translation>Убрать условие «%1»</translation>
         </message>
         <message>
             <source>Indexed names only. File contents are not searched.</source>
@@ -7325,7 +7335,9 @@ Details: %2</source>
         </message>
         <message>
             <source>Matches: %1</source>
-            <extracomment>%1 is the number of matches for the current search.</extracomment>
+            <extracomment>%1 is the number of matches for the current search.
+----------
+%1 is the number of matches across all pages.</extracomment>
             <translation>Найдено: %1</translation>
         </message>
         <message>
@@ -10091,8 +10103,8 @@ Changed: %2. Errors: %3.</source>
             <translation>Умные папки</translation>
         </message>
         <message>
-            <source>No saved searches</source>
-            <translation>Нет сохранённых запросов</translation>
+            <source>No saved searches. Close this window, enter a query and choose “Save search to Places”.</source>
+            <translation>Сохранённых запросов пока нет. Закройте это окно, введите запрос и выберите команду «Сохранить поиск в „Места“».</translation>
         </message>
         <message>
             <source>Name</source>

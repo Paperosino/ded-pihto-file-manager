@@ -1,4 +1,5 @@
 // REQ-KBD-001. Compare window key events with actual pointer clicks.
+#include "../primary-filter.hpp"
 #include <QAbstractItemModel>
 #include <QGuiApplication>
 #include <QJSValue>
@@ -29,12 +30,13 @@ static QQuickItem *choice(QQuickItem *root, int index, const QString &label) {
 }
 
 static void run(QQuickWindow *w, QAbstractItemModel *folder) {
+  const auto filterControl = primaryFilterControls(w);
   auto item = [w](const char *id) { return w->findChild<QQuickItem *>(id); };
   auto *view = item("folderView"), *query = item("searchQuery"),
        *hits = item("searchResults");
-  auto *reset = item("resetFilter");
-  auto *needle = item("filterNeedle"), *toggle = item("filterCase"),
-       *mode = item("filterMode");
+  auto *reset = filterControl("resetFilter");
+  auto *needle = filterControl("filterNeedle"), *toggle = filterControl("filterCase"),
+       *mode = filterControl("filterMode");
   auto *next = item("searchNextPage"), *prev = item("searchPrevPage");
   auto *dialog = w->findChild<QObject *>("searchDialog");
   auto *search = w->findChild<QObject *>("indexedSearch");

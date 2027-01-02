@@ -72,9 +72,19 @@ static void probe(QQuickWindow *w, QQuickItem *) {
   hit("repeatCoverageWalk");
   wait([&] {
     return list->property("count") == 1 && snapshot().contains("PRIVATE-123") &&
-           !item("searchIncomplete") && !item("showSearchCoverage") &&
+           !item("searchIncomplete") && item("showSearchCoverage") &&
+           !model->property("busy").toBool() &&
            item("searchWalk") && item("searchWalk")->property("checked").toBool();
   }, "new traversal");
+  // Coverage is also available on complete searches to explain .hidden.
+  hit("showSearchCoverage");
+  wait([&] {
+    auto *label = item("coverageExplanation");
+    if (!label) return false;
+    const auto text = label->property("text").toString();
+    return text.contains(".hidden") && !text.contains("parent/blocked") &&
+           !text.contains("PRIVATE-123") && input->property("text") == "hiddeninvoice";
+  }, "complete coverage without stale denial");
   fprintf(stderr,"PASS search coverage denied private retry\n");
   qApp->quit();
 }
