@@ -9,5 +9,5 @@ Local hardening for RUSTSEC-2026-0271 (suppaftp 6.3.0). Both control
 writers validate the formatted command before writing. A single terminal
 CRLF is required and embedded CR or LF returns InvalidInput. No check is
 applied to the binary data stream. The workspace uses the sync writer;
-hics-fm-storage/tests/ftp_control.rs checks the bytes on a loopback socket.
+dpfm-storage/tests/ftp_control.rs checks the bytes on a loopback socket.
 Retain the advisory finding pending upstream migration and verification.

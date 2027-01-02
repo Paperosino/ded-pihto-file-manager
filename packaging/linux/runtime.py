@@ -52,11 +52,11 @@ def elf(path):
 entries = [p for p in usr.rglob('*') if elf(p)]
 libs = {}
 for path in entries:
-    for row in sp.check_output(['ldd', path], text=True).splitlines():
+    for row in sp.check_output(['ldd', path], env={'PATH':'/usr/bin','LD_LIBRARY_PATH':'/usr/lib'}, text=True).splitlines():
         if 'not found' in row:
             sys.exit(row)
         cols = row.split()
-        if len(cols) < 3 or cols[1] != '=>' or system.match(cols[0]):
+        if len(cols) < 3 or cols[1] != '=>' or '/' in cols[0] or system.match(cols[0]):
             continue
         src = Path(cols[2]).resolve(strict=True)
         if not src.is_relative_to('/usr/lib') or libs.setdefault(cols[0],src) != src:

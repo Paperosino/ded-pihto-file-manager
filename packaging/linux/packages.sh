@@ -30,6 +30,7 @@ Description: Ded Pihto File Manager for Wayland (preview)
  Standalone Qt Quick file manager with a private runtime. Requires Linux 6.18+.
 DEB
 dpkg-deb --root-owner-group -Zzstd -z5 --threads-max=2 -b stage "$out/dpfm_${version}-${release}_amd64.deb"
+rpm --dbpath "$work/rpmdb" --initdb
 for target in fc45 suse; do
     if [[ $target == fc45 ]]; then
         extras='bubblewrap, xdg-desktop-portal, gvfs, dejavu-sans-fonts'
@@ -66,7 +67,7 @@ cp -a "$work/stage/usr" "%{buildroot}/"
 /usr/share/licenses/dpfm
 /usr/share/dpfm
 SPEC
-    rpmbuild --define "_topdir $work/rpmbuild" --define "_rpmdir $out" \
+    rpmbuild --dbpath "$work/rpmdb" --define "_topdir $work/rpmbuild" --define "_rpmdir $out" \
       --define '_rpmfilename %{NAME}-%{VERSION}-%{RELEASE}.%{ARCH}.rpm' -bb dpfm.spec
 done
 mkdir stage/install

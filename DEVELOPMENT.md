@@ -2,8 +2,7 @@
 
 Самостоятельный файловый менеджер для Linux. Ядро — Rust, интерфейс — Qt 6 / QML. [Сборка и установка](BUILD.md).
 
-**Платформа:** Wayland-only, Hyprland 0.56.2+, оболочка
-[HICS](https://github.com/Paperosino/horse-in-coat-shell) на Quickshell,
+**Целевая среда проверки:** Wayland, Hyprland 0.56.2+ с оболочкой hics,
 Qt 6.9, ядро Linux 6.18. Лицензия — GPL-3.0-or-later, поставка — нативный пакет.
 Эталонное железо — Ryzen 5 5600 / RTX 3080 / 32 ГиБ.
 
