@@ -148,6 +148,8 @@ int main(int argc, char **argv) {
                 stage = -1;
                 qInfo("64 cells released and rebound while second page stayed intact");
                 qInfo("128 slots: overflow waited and reused a released slot on each page");
+                // Destroy live delegates while the window is still attached, as in a fast scroll.
+                for (auto *item : items) delete item;
                 app.exit(0);
                 return;
             }

@@ -21,6 +21,7 @@ class ThumbnailItem : public QQuickItem {
     Q_PROPERTY(int atlasSlot READ atlasSlot NOTIFY stateChanged)
 public:
     explicit ThumbnailItem(QQuickItem *parent = nullptr);
+    ~ThumbnailItem() override;
     QString entryId() const { return m_entry; }
     QUrl textureKey() const { return m_key; }
     int thumbClass() const { return m_edge; }

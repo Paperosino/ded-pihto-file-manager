@@ -209,6 +209,11 @@ ThumbnailItem::ThumbnailItem(QQuickItem *parent) : QQuickItem(parent) {
     connect(this, &QQuickItem::windowChanged, this, &ThumbnailItem::invalidate);
 }
 
+ThumbnailItem::~ThumbnailItem() {
+    // QQuickItem can emit windowChanged while detaching in its destructor.
+    disconnect(this, &QQuickItem::windowChanged, this, &ThumbnailItem::invalidate);
+}
+
 void ThumbnailItem::setEntryId(const QString &entry) {
     if (m_entry == entry) return;
     m_entry = entry;

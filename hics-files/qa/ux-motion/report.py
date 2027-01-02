@@ -37,6 +37,14 @@ def summarize(path):
             continue
         result["render_to_" + kind] = distribution(
             end - frames["render"][key] for key, end in frames[kind].items())
+    if ["scroll_begin"] in events:
+        start = events.index(["scroll_begin"])
+        stop = events.index(["scroll_end", "600", "0", "9999"], start)
+        ids = {int(e[2]) for e in events[start:stop] if e[0] == "render"}
+        for kind in ("shown", "swap"):
+            times = sorted(t for key, t in frames[kind].items() if key in ids)
+            result["scroll_" + kind] = distribution(b-a for a, b in zip(times, times[1:]))
+        result["eight_ready_ms"] = next(int(e[1]) for e in events if e[0] == "thumbnails") / 1e6
     return result
 
 

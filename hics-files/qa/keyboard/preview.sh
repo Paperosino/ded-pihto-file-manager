@@ -8,7 +8,7 @@ mkdir "$base"
 mkdir "$base"/{home,run,cache,config,data,state,storage}
 chmod 1777 "$base/storage"
 export TMPDIR="$base/run"
-if [[ ${3:-} == views-motion || ${3:-} == menu-motion || ${3:-} == flight-timing || ${3:-} == motion || ${3:-} == folder-motion ]]; then
+if [[ ${3:-} == scroll-timing || ${3:-} == views-motion || ${3:-} == menu-motion || ${3:-} == flight-timing || ${3:-} == motion || ${3:-} == folder-motion ]]; then
     python3 -B scripts/view_profile.py "$base/config" --name-order
 else
     python3 -B scripts/view_profile.py "$base/config"
@@ -16,7 +16,10 @@ fi
 probe=qa/keyboard/preview.cpp
 options=()
 preload=/probe.so
-if [[ ${3:-} == folder-source ]]; then
+if [[ ${3:-} == scroll-timing ]]; then
+    probe=qa/ux-motion/scroll.cpp
+    python3 -B qa/ux-motion/images.py "$base" "${HICS_UX_CACHE:-cold}"
+elif [[ ${3:-} == folder-source ]]; then
     probe=qa/keyboard/folder-preview.cpp
     cp qml/Hics/Files/{QuickView,FileView}.qml "$base/"
     mkdir "$base/home/folder" "$base/home/empty"
@@ -86,19 +89,7 @@ else
     printf %s "Keyboard preview fixture" >"$base/home/sample.txt"
 fi
 g++ -shared -fPIC -o "$base/probe.so" "$probe" $(pkg-config --cflags --libs Qt6Quick Qt6Test)
-display=()
-platform=(QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software)
-if [[ -n ${HICS_UX_FRAMES:-} ]]; then
-    [[ -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" ]]
-    display+=(--ro-bind "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" /work/run/display
-              --ro-bind "$HICS_UX_FRAMES" /frames.so --ro-bind /sys /sys --dev-bind /dev/dri /dev/dri)
-    for node in /dev/nvidia[0-9]* /dev/nvidiactl /dev/nvidia-modeset /dev/nvidia-uvm; do
-        if [[ -c $node ]]; then display+=(--dev-bind "$node" "$node"); fi
-    done
-    platform=(QT_QPA_PLATFORM=wayland QT_FORCE_STDERR_LOGGING=1 WAYLAND_DISPLAY=display QSG_RHI_BACKEND=opengl
-              HICS_FM_REDUCED_MOTION="${HICS_FM_REDUCED_MOTION:-0}")
-    preload="/frames.so:$preload"
-fi
+source qa/ux-motion/platform.sh
 timeout 90 bwrap --die-with-parent --unshare-all --new-session --ro-bind /usr /usr --ro-bind-try /var/cache/fontconfig /var/cache/fontconfig \
     --symlink usr/lib /lib --symlink usr/lib /lib64 --ro-bind /etc /etc --proc /proc --dev /dev \
     --ro-bind "$app" /app --ro-bind "$(dirname "$app")/hics-fm-preview" /hics-fm-preview \
@@ -115,6 +106,9 @@ if [[ ${3:-} == navigation-source || ${3:-} == navigation ]]; then
     bash qa/keyboard/check-tab-recovery.sh "$base"
 fi
 case ${3:-} in
+    scroll-timing)
+        grep -Fx "PASS preview 10000 rows 600 moves 8 thumbnails" "$base/preview.log"
+        python3 -B qa/ux-motion/verify_grid.py "$base/grid.png" "${HICS_UX_CACHE:-cold}" ;;
     dialog-motion) grep -Fx "PASS dialog motion menus properties ACL batch nested Escape focus" "$base/preview.log" ;;
     tabs-motion) grep -Fx "PASS tabs motion open cancel drag reorder close restore" "$base/preview.log" ;;
     search-motion) grep -Fx "PASS search motion filters results clear queued close reopen" "$base/preview.log" ;;
