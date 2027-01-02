@@ -97,6 +97,24 @@ static void probe(QQuickWindow *w, QQuickItem *view) {
   key(Qt::Key_Home);
   key(Qt::Key_Space);
   at(0);
+  if (count == 10) {
+    auto *viewport = body->parentItem();
+    while (viewport && !viewport->property("contentY").isValid())
+      viewport = viewport->parentItem();
+    check(viewport && QTest::qWaitFor([&] {
+      return viewport->property("contentHeight").toReal() > viewport->height() + 80;
+    }), "scrollable preview");
+    auto offset = [&] {
+      return viewport->property("contentY").toReal() - viewport->property("originY").toReal();
+    };
+    viewport->setProperty("contentY", viewport->property("originY").toReal() + 75);
+    check(offset() > 70, "scrolled first file");
+    click(next);
+    at(1);
+    check(QTest::qWaitFor([&] { return qAbs(offset()) < 1; }), "new file starts at top");
+    click(prev);
+    at(0);
+  }
   if (count == 1) {
     // Inject only metadata flags. The listing, popup and file are real.
     for (const char *flag :
@@ -231,7 +249,9 @@ static void probe(QQuickWindow *w, QQuickItem *view) {
     at(1);
   }
   int focusedRow = count > 2 ? 1 : 0;
-  click(body);
+  // Long documents extend below the clipped viewport. Hit the first line.
+  QTest::mouseClick(w, Qt::LeftButton, Qt::NoModifier,
+                    body->mapToScene(QPointF(15, 12)).toPoint());
   check(body->hasActiveFocus(), "text focus");
   for (auto direction :
        {Qt::Key_Right, Qt::Key_Down, Qt::Key_Left, Qt::Key_Up}) {

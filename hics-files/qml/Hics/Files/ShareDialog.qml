@@ -80,7 +80,10 @@ Dialog {
         }
         accept();
     }
-    onOpened: app.forceActiveFocus()
+    onOpened: {
+        shareScroll.rewind();
+        app.forceActiveFocus();
+    }
     onAboutToHide: {
         ++generation;
         paste.invalidateScope();
@@ -117,7 +120,8 @@ Dialog {
             color: Theme.primary
             font.family: Theme.fontFamily
         }
-        ScrollView {
+        DocumentScroll {
+            id: shareScroll
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true

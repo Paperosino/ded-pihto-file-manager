@@ -1,4 +1,5 @@
 #include <QAbstractItemModel>
+#include <QClipboard>
 #include <QFile>
 #include <QGuiApplication>
 #include <QInputMethodEvent>
@@ -99,6 +100,23 @@ static void probe(QQuickWindow *w, QQuickItem *view) {
     auto *diff = item("gitPatch");
     if (!diff || !diff->hasActiveFocus() || !diff->property("readOnly").toBool())
       qFatal("diff focus");
+    auto openTextMenu = [&] {
+      const auto pos = diff->mapToScene(QPointF(18, 12)).toPoint();
+      QTest::mouseClick(w, Qt::RightButton, Qt::NoModifier, pos);
+      wait([&] { return item("readOnlySelectAll") && item("readOnlyCopy"); }, "read-only menu");
+    };
+    openTextMenu();
+    if (item("readOnlyCopy")->isEnabled())
+      qFatal("copy without selection");
+    click("readOnlySelectAll");
+    wait([&] { return !item("readOnlyCopy") && diff->hasActiveFocus() && diff->property("selectedText").toString() ==
+                     diff->property("text").toString(); }, "select all from menu");
+    auto *clipboard = QGuiApplication::clipboard();
+    clipboard->clear();
+    openTextMenu();
+    click("readOnlyCopy");
+    wait([&] { return !item("readOnlyCopy") && diff->hasActiveFocus() &&
+                     clipboard->text() == diff->property("text").toString(); }, "copy from menu");
     QTest::keyClick(w, Qt::Key_A, Qt::ControlModifier);
     if (!diff->property("selectedText").toString().contains("+working"))
       qFatal("select patch");

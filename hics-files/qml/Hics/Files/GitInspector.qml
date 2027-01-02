@@ -256,7 +256,8 @@ Dialog {
             symbol: "arrow_back"
             text: inspector.filename
         }
-        ScrollView {
+        DocumentScroll {
+            id: diffScroll
             Layout.fillWidth: true
             Layout.fillHeight: true
             visible: !!inspector.patch
@@ -267,6 +268,11 @@ Dialog {
                 text: inspector.patch
                 textFormat: TextEdit.PlainText
                 wrapMode: TextEdit.WrapAnywhere
+                ContextMenu.menu: ReadOnlyTextMenu { editor: diff }
+                onTextChanged: {
+                    cursorPosition = 0;
+                    diffScroll.rewind();
+                }
                 readOnly: true
                 selectByMouse: true
                 persistentSelection: true

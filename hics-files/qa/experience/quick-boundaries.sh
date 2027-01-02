@@ -18,6 +18,9 @@ for ((i=0;i<$4;++i)); do
         printf -v name '%02d-%s' "$i" "$(printf 'ДлинноеИмя%.0s' {1..11})"
     fi
     printf "sample-%s text contents" "$i" >"$base/home/$name.txt"
+    if [[ $4 == 10 ]]; then
+        printf '\nline %d' {1..120} >>"$base/home/$name.txt"
+    fi
 done
 g++ -shared -fPIC -o "$base/probe.so" "$probe" $(pkg-config --cflags --libs Qt6Quick Qt6Test)
 locale=en_US.UTF-8

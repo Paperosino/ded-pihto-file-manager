@@ -597,7 +597,8 @@ FocusScope {
                             enabled: gallery.panMode && gallery.imageReady
                         }
                     }
-                    ScrollView {
+                    DocumentScroll {
+                        id: galleryTextScroll
                         anchors.fill: parent
                         visible: !preview.busy && preview.kind === "text"
                         clip: true
@@ -605,6 +606,12 @@ FocusScope {
                             id: galleryText
                             objectName: "galleryText"
                             text: preview.text
+                            persistentSelection: true
+                            ContextMenu.menu: ReadOnlyTextMenu { editor: galleryText }
+                            onTextChanged: {
+                                cursorPosition = 0;
+                                galleryTextScroll.rewind();
+                            }
                             readOnly: true
                             selectByMouse: true
                             implicitHeight: Math.min(Math.max(Theme.touchTargetSize, contentHeight

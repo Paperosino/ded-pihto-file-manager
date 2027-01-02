@@ -661,7 +661,8 @@ Dialog {
                     }
                 }
             }
-            ScrollView {
+            DocumentScroll {
+                id: quickTextScroll
                 anchors.fill: parent
                 visible: !quickView.directory && !preview.busy && preview.kind === "text"
                 clip: true
@@ -669,6 +670,11 @@ Dialog {
                     id: quickText
                     objectName: "quickViewText"
                     text: preview.text
+                    ContextMenu.menu: ReadOnlyTextMenu { editor: quickText }
+                    onTextChanged: {
+                        cursorPosition = 0;
+                        quickTextScroll.rewind();
+                    }
                     readOnly: true
                     selectByMouse: true
                     persistentSelection: true

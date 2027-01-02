@@ -155,7 +155,8 @@ Dialog {
                 wrapMode: Text.WrapAnywhere
             }
         }
-        ScrollView {
+        DocumentScroll {
+            id: outputScroll
             Layout.fillWidth: true
             Layout.fillHeight: true
             visible: !!dialog.report?.manifest
@@ -165,6 +166,12 @@ Dialog {
                 objectName: "shaList"
                 text: dialog.report?.manifest ?? ""
                 textFormat: TextEdit.PlainText
+                persistentSelection: true
+                ContextMenu.menu: ReadOnlyTextMenu { editor: output }
+                onTextChanged: {
+                    cursorPosition = 0;
+                    outputScroll.rewind();
+                }
                 readOnly: true
                 selectByMouse: true
                 color: Theme.onSurface

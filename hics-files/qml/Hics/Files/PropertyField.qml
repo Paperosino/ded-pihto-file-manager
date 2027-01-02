@@ -24,6 +24,9 @@ ColumnLayout {
         Layout.fillWidth: true
         Layout.minimumHeight: Theme.touchTargetSize
         text: field.value
+        id: propertyText
+        persistentSelection: true
+        ContextMenu.menu: ReadOnlyTextMenu { editor: propertyText }
         readOnly: true
         selectByMouse: true
         wrapMode: TextEdit.Wrap

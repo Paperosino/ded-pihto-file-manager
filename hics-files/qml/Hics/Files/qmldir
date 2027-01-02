@@ -51,6 +51,8 @@ QueryTools 1.0 QueryTools.qml
 FullTextHint 1.0 FullTextHint.qml
 ReviewList 1.0 ReviewList.qml
 CopyableMessage 1.0 CopyableMessage.qml
+ReadOnlyTextMenu 1.0 ReadOnlyTextMenu.qml
+DocumentScroll 1.0 DocumentScroll.qml
 QuickView 1.0 QuickView.qml
 ListHeader 1.0 ListHeader.qml
 ArrowRepeat 1.0 ArrowRepeat.qml

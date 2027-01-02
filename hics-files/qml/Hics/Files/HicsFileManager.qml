@@ -6361,6 +6361,9 @@ ApplicationWindow {
                         Layout.minimumHeight: Theme.touchTargetSize
                         visible: viewStateNoticeDetails.checked
                         text: hicsPreferences.viewStateError
+                        id: noticeText
+                        persistentSelection: true
+                        ContextMenu.menu: ReadOnlyTextMenu { editor: noticeText }
                         readOnly: true
                         selectByMouse: true
                         textFormat: TextEdit.PlainText

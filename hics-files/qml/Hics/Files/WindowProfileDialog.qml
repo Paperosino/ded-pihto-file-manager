@@ -134,6 +134,8 @@ Dialog {
     Component.onCompleted: Qt.callLater(refresh)
     onReadyChanged: if (ready && initialRead) Qt.callLater(refresh)
     onAboutToShow: {
+        profileViewport.cancelFlick()
+        profileViewport.contentY = profileViewport.originY
         candidate = null
         profileName.clear()
         run("windowRead", null)
@@ -176,6 +178,7 @@ Dialog {
                 panel.titles[Profiles.identify(panel.state.current, panel.templates)] || qsTr("Custom") : "…")
         }
         Flickable {
+            id: profileViewport
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true

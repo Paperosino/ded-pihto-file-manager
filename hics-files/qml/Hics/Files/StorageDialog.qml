@@ -851,6 +851,9 @@ Dialog {
                     Accessible.name: qsTr("Recovery path")
                     text: service.workPath
                     textFormat: TextEdit.PlainText
+                    id: workingPathText
+                    persistentSelection: true
+                    ContextMenu.menu: ReadOnlyTextMenu { editor: workingPathText }
                     readOnly: true
                     selectByMouse: true
                     wrapMode: TextEdit.WrapAnywhere
@@ -2079,7 +2082,8 @@ Dialog {
                 text: remoteList.query ? qsTr("No matches") : qsTr("This folder is empty.")
             }
         }
-        ScrollView {
+        DocumentScroll {
+            id: remoteTextScroll
             Layout.fillWidth: true
             Layout.fillHeight: true
             visible: !!dialog.document
@@ -2087,6 +2091,12 @@ Dialog {
             TextArea {
                 id: remoteText
                 objectName: "remoteText"
+                persistentSelection: true
+                ContextMenu.menu: ReadOnlyTextMenu { editor: remoteText }
+                onTextChanged: {
+                    cursorPosition = 0;
+                    remoteTextScroll.rewind();
+                }
                 readOnly: true
                 selectByMouse: true
                 implicitHeight: Math.max(Theme.touchTargetSize, contentHeight + topPadding
@@ -2123,7 +2133,8 @@ Dialog {
                 symbol: "check"
                 checkable: true
             }
-            ScrollView {
+            DocumentScroll {
+                id: mountCommandScroll
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 clip: true
@@ -2132,6 +2143,12 @@ Dialog {
                     objectName: "nfsCommand"
                     text: !dialog.showNfs ? "" : nfsOptions.checked ? dialog.nfsPlan.recommended :
                                                                       dialog.nfsPlan.plain
+                    persistentSelection: true
+                    ContextMenu.menu: ReadOnlyTextMenu { editor: mountCommand }
+                    onTextChanged: {
+                        cursorPosition = 0;
+                        mountCommandScroll.rewind();
+                    }
                     readOnly: true
                     selectByMouse: true
                     implicitHeight: Math.max(Theme.touchTargetSize, contentHeight + topPadding

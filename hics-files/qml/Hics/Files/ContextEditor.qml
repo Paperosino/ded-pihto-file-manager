@@ -78,6 +78,7 @@ Dialog {
         preview = false
         failed = false
         draft = next
+        list.positionViewAtBeginning()
         open()
     }
     function replaceRows(next: var): void {
@@ -116,6 +117,7 @@ Dialog {
         accept()
     }
     Component.onCompleted: profile = JSON.parse(store.contextMenuProfile() || "null")
+    onPageChanged: Qt.callLater(list.positionViewAtBeginning)
     onClosed: draft = null
     objectName: "contextEditor"
     parent: Overlay.overlay

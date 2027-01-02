@@ -986,7 +986,8 @@ FocusScope {
                             Accessible.role: Accessible.Graphic
                             Accessible.name: columns.previewName
                         }
-                        ScrollView {
+                        DocumentScroll {
+                            id: columnsTextScroll
                             anchors.fill: parent
                             visible: !filePreview.busy && filePreview.kind === "text"
                             clip: true
@@ -994,6 +995,11 @@ FocusScope {
                                 id: columnsText
                                 objectName: "columnsPreviewText"
                                 text: filePreview.text
+                                ContextMenu.menu: ReadOnlyTextMenu { editor: columnsText }
+                                onTextChanged: {
+                                    cursorPosition = 0;
+                                    columnsTextScroll.rewind();
+                                }
                                 readOnly: true
                                 selectByMouse: true
                                 persistentSelection: true

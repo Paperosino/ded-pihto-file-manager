@@ -135,6 +135,9 @@ Dialog {
         onActivated: nextPage.click()
     }
     onOpened: {
+        reportScroll.rewind();
+        statusScroll.rewind();
+        locationScroll.rewind();
         exportFailed = false;
         summaryDetails.checked = false;
         showResults = false;
@@ -228,7 +231,7 @@ Dialog {
             wrapMode: Text.Wrap
             Accessible.role: Accessible.AlertMessage
         }
-        ScrollView {
+        DocumentScroll {
             id: reportScroll
             Layout.preferredHeight: reportDetails.implicitHeight
             objectName: "copyReportScroll"
@@ -481,6 +484,8 @@ Dialog {
                             id: fullDetail
                             objectName: "copyReportFullDetail"
                             width: detailScroll.availableWidth
+                            persistentSelection: true
+                            ContextMenu.menu: ReadOnlyTextMenu { editor: fullDetail }
                             readOnly: true
                             selectByMouse: true
                             implicitHeight: Math.max(Theme.touchTargetSize, contentHeight
@@ -597,7 +602,7 @@ Dialog {
             }
             Item { Layout.fillWidth: true }
         }
-        ScrollView {
+        DocumentScroll {
             id: statusScroll
             Layout.fillWidth: true
             Layout.preferredHeight: Math.min(Theme.scaled(dialog.parent && dialog.parent.height
@@ -617,7 +622,7 @@ Dialog {
                 Accessible.role: Accessible.StaticText
             }
         }
-        ScrollView {
+        DocumentScroll {
             id: locationScroll
             Layout.fillWidth: true
             Layout.preferredHeight: Theme.scaled(dialog.parent && dialog.parent.height < 600 ? 44 :
@@ -630,6 +635,9 @@ Dialog {
                 objectName: "copyReportLocation"
                 width: locationScroll.availableWidth
                 text: Format.displayPath(dialog.copyJob.reportUri)
+                id: reportLocationText
+                persistentSelection: true
+                ContextMenu.menu: ReadOnlyTextMenu { editor: reportLocationText }
                 readOnly: true
                 padding: Theme.spaceXS
                 selectByMouse: true

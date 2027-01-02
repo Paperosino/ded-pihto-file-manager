@@ -121,6 +121,10 @@ Dialog {
                             ScrollBar.vertical: ScrollBar {}
                             Label {
                                 id: snippet
+                                onTextChanged: {
+                                    preview.cancelFlick();
+                                    preview.contentY = preview.originY;
+                                }
                                 objectName: pane.index ? "archiveAfter" : "archiveBefore"
                                 width: preview.width
                                 color: Theme.onSurface

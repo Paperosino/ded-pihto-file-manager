@@ -82,6 +82,8 @@
 <file alias="FullTextHint.qml">Hics/Files/FullTextHint.qml</file>
 <file alias="ReviewList.qml">Hics/Files/ReviewList.qml</file>
 <file alias="CopyableMessage.qml">Hics/Files/CopyableMessage.qml</file>
+<file alias="ReadOnlyTextMenu.qml">Hics/Files/ReadOnlyTextMenu.qml</file>
+<file alias="DocumentScroll.qml">Hics/Files/DocumentScroll.qml</file>
 <file alias="QuickView.qml">Hics/Files/QuickView.qml</file>
 <file alias="ListHeader.qml">Hics/Files/ListHeader.qml</file>
 <file alias="ArrowRepeat.qml">Hics/Files/ArrowRepeat.qml</file>
