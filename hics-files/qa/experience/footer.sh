@@ -178,7 +178,7 @@ elif [[ $3 == image-private ]]; then
     sha256sum "$base/home/portrait.jpg" >"$base/originals.sha"
 elif [[ $3 == images || $3 == image-one ]]; then
     magick -size 640x320 xc:red "$base/home/a.png"
-    if [[ $3 == images ]]; then magick -size 320x640 xc:blue "$base/home/b.jpg"; fi
+    if [[ $3 == images ]]; then magick -size 320x640 xc:blue "$base/home/b-$(printf '%120s' '' | tr ' ' w).jpg"; fi
     sha256sum "$base"/home/* >"$base/originals.sha"
 elif [[ $3 == art ]]; then
     mkdir "$base/home/album"

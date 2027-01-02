@@ -38,9 +38,13 @@ Dialog {
         open();
     }
     function movePage(i: int, step: int): void {
+        if (saving || i < 0 || i >= pages.length || i + step < 0 || i + step >= pages.length)
+            return;
         const next = pages.slice();
         next.splice(i + step, 0, next.splice(i, 1)[0]);
         pages = next;
+        list.currentIndex = i + step;
+        list.forceActiveFocus();
         list.positionViewAtIndex(i + step, ListView.Contain);
     }
     onOpened: {
@@ -102,6 +106,20 @@ Dialog {
         ListView {
             id: list
             objectName: "imagePages"
+            activeFocusOnTab: count > 1
+            Keys.onPressed: event => {
+                if (event.modifiers === Qt.AltModifier && (event.key === Qt.Key_Up || event.key === Qt.Key_Down)) {
+                    event.accepted = true;
+                    dialog.movePage(currentIndex, event.key === Qt.Key_Up ? -1 : 1);
+                }
+            }
+            highlightMoveDuration: 0
+            highlightResizeDuration: 0
+            highlight: Rectangle {
+                visible: list.activeFocus
+                color: Theme.primaryContainer
+                radius: Theme.radiusSmall
+            }
             Layout.fillWidth: true
             Layout.preferredHeight: Math.min(3, count) * Theme.touchTargetSize
             model: dialog.pages
@@ -115,10 +133,11 @@ Dialog {
                 height: Theme.touchTargetSize
                 Label {
                     Layout.fillWidth: true
-                    color: Theme.onSurface
+                    color: list.activeFocus && list.currentIndex === parent.index ? Theme.onPrimaryContainer : Theme.onSurface
                     textFormat: Text.PlainText
                     text: (parent.index + 1) + ". " + parent.modelData.name
                     elide: Text.ElideMiddle
+                    FullTextHint {}
                 }
                 ToolbarButton {
                     onClicked: dialog.movePage(parent.index, -1)

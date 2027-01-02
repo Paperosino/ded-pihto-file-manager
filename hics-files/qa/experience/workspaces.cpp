@@ -127,6 +127,7 @@ static void exercise(QQuickWindow *w) {
       go(path, left);
     }
     eval("view.mode='icons';view.zoomLevel=3");
+    w->resize(2560, w->height());
     hit("splitPanelButton");
     wait(
         [&] {
@@ -150,6 +151,14 @@ static void exercise(QQuickWindow *w) {
     hit("workspaceSave");
     wait([&] { return eval("workspacePicker.names.length===1").toBool(); },
          "saved");
+    name->forceActiveFocus();
+    name->setProperty("text", QString("draft"));
+    QTest::keyClick(w, Qt::Key_Down);
+    wait([&] { return !name->hasActiveFocus() && eval("workspacePicker.names.length===1").toBool(); },
+         "workspace navigation");
+    QTest::keyClick(w, Qt::Key_Up);
+    wait([&] { return name->hasActiveFocus() && name->property("text") == "draft"; },
+         "workspace draft preserved");
     if (!eval("workspacePicker.counts[0]===3").toBool())
       qFatal("workspace tab count");
     if (!QDir().rename("/work/nas", "/work/offline"))

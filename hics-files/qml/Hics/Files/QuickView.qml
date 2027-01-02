@@ -1094,6 +1094,36 @@ Dialog {
         running: quickView.opened && quickView.playing && !quickView.waitingForFrame
     }
     Shortcut {
+        sequences: ["Ctrl++", "Ctrl+="]
+        enabled: quickView.activeFocus && canvas.ready && zoomIn.enabled
+        onActivated: zoomIn.click()
+    }
+    Shortcut {
+        sequences: ["Ctrl+-"]
+        enabled: quickView.activeFocus && canvas.ready && zoomOut.enabled
+        onActivated: zoomOut.click()
+    }
+    Shortcut {
+        sequences: ["Ctrl+0"]
+        enabled: quickView.activeFocus && canvas.ready && fitImage.enabled
+        onActivated: fitImage.click()
+    }
+    Shortcut {
+        sequences: ["Ctrl+1"]
+        enabled: quickView.activeFocus && canvas.ready && actualSize.enabled
+        onActivated: actualSize.click()
+    }
+    Shortcut {
+        sequence: "Home"
+        enabled: quickView.activeFocus && contents.visible
+        onActivated: contents.positionViewAtBeginning()
+    }
+    Shortcut {
+        sequence: "End"
+        enabled: quickView.activeFocus && contents.visible
+        onActivated: contents.positionViewAtEnd()
+    }
+    Shortcut {
         sequence: "PgDown"
         enabled: quickView.opened && contents.visible
         onActivated: contents.contentY = Math.min(Math.max(0, contents.contentHeight - contents.height),

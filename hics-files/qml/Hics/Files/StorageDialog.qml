@@ -1470,6 +1470,7 @@ Dialog {
                 textFormat: Text.PlainText
                 color: Theme.onSurface
                 elide: Text.ElideMiddle
+                FullTextHint {}
             }
             Label {
                 visible: remoteList.count > 8 && !dialog.document && !dialog.editing
@@ -1700,6 +1701,7 @@ Dialog {
                 wrapMode: Text.Wrap
                 maximumLineCount: dialog.editing === "renameReplace" ? 6 : 3
                 elide: Text.ElideMiddle
+                FullTextHint {}
                 text: dialog.editing === "renameReplace" ?
                           //: %1 names the existing target, %2 the proposed replacement.
                           qsTr("Replace “%1” with “%2”? Without atomic rename, the target may temporarily disappear. Its previous contents will stay in an HICS-backup file.").arg(
@@ -1943,6 +1945,7 @@ Dialog {
                         textFormat: Text.PlainText
                         font.family: Theme.fontFamily
                         elide: Text.ElideMiddle
+                        FullTextHint {}
                         color: Theme.onSurface
                     }
                     ToolbarButton {
@@ -2411,6 +2414,7 @@ Dialog {
                             text: volume.modelData.label
                             textFormat: Text.PlainText
                             elide: Text.ElideMiddle
+                            FullTextHint {}
                             color: Theme.onSurface
                         }
                         Label {

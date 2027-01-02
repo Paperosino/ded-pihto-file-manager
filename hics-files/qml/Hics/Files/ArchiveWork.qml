@@ -60,6 +60,7 @@ Dialog {
             font.pixelSize: Theme.fontHeadline
             textFormat: Text.PlainText
             elide: Text.ElideMiddle
+            FullTextHint {}
             text: dialog.filename || qsTr("Edit ZIP member")
         }
         Label {

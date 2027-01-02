@@ -75,7 +75,10 @@ if (qgetenv("CHECK_MODE").startsWith("usage")) {
                 "other pages keep whole-folder denominator");
       };
       checkRemainder();
-      dialog->setProperty("offset", 100);
+      for (int target : {100, 0, 100}) {
+        QTest::keyClick(w, target ? Qt::Key_PageDown : Qt::Key_PageUp, Qt::AltModifier);
+        wait([&] { return dialog->property("offset").toInt() == target; }, "usage paging");
+      }
       click("usageMode2");
       frame();
       checkRemainder();

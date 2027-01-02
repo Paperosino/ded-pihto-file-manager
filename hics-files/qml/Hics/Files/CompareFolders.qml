@@ -53,6 +53,25 @@ Dialog {
     property string first: ""
     property string second: ""
     property int filterIndex: 0
+    function changePage(delta: int): void {
+        const next = offset + delta;
+        if (next < 0 || next >= (pageData?.total ?? 0))
+            return;
+        offset = next;
+        results.currentIndex = results.count ? 0 : -1;
+        results.positionViewAtBeginning();
+        results.forceActiveFocus();
+    }
+    Shortcut {
+        sequence: "Alt+PgUp"
+        enabled: dialog.activeFocus && dialog.offset > 0
+        onActivated: dialog.changePage(-100)
+    }
+    Shortcut {
+        sequence: "Alt+PgDown"
+        enabled: dialog.activeFocus && dialog.offset + 100 < (dialog.pageData?.total ?? 0)
+        onActivated: dialog.changePage(100)
+    }
     property int offset: 0
     readonly property var pageData: comparison.phase === 2 ? JSON.parse(
         comparison.page(reviewSet ? -reviewSet : filterIndex, offset)) : ({ total: 0, rows: [] })
@@ -73,6 +92,7 @@ Dialog {
         color: Theme.onSurface
         verticalAlignment: Text.AlignVCenter
         elide: Text.ElideMiddle
+        FullTextHint {}
     }
     signal prepared(var requests)
     function showDuplicates(root) {
@@ -142,6 +162,7 @@ Dialog {
             textFormat: Text.PlainText
             color: Theme.onSurface
             elide: Text.ElideMiddle
+            FullTextHint {}
         }
         Label {
             Layout.fillWidth: true
@@ -427,14 +448,16 @@ Dialog {
         Flow {
             Layout.fillWidth: true
             ToolbarButton {
-                onClicked: dialog.offset -= 100
+                onClicked: dialog.changePage(-100)
+                toolTipText: text + "  Alt+PgUp"
                 compact: dialog.compactTable
                 symbol: compact ? "chevron_left" : ""
                 visible: dialog.offset > 0
                 text: qsTr("Previous")
             }
             ToolbarButton {
-                onClicked: dialog.offset += 100
+                onClicked: dialog.changePage(100)
+                toolTipText: text + "  Alt+PgDown"
                 compact: dialog.compactTable
                 symbol: compact ? "chevron_right" : ""
                 visible: dialog.offset + 100 < dialog.pageData.total

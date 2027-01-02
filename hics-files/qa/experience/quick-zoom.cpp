@@ -124,6 +124,14 @@ static void probe(QQuickWindow *w, QQuickItem *view,
   wait([&] { return val("zoom") > 1; }, "zoom in");
   click(minus);
   wait(fitted, "zoom out");
+  QTest::keyClick(w, Qt::Key_Equal, Qt::ControlModifier);
+  wait([&] { return val("zoom") > 1; }, "keyboard zoom");
+  QTest::keyClick(w, Qt::Key_Minus, Qt::ControlModifier);
+  wait(fitted, "keyboard zoom out");
+  QTest::keyClick(w, Qt::Key_1, Qt::ControlModifier);
+  wait(actual, "keyboard actual size");
+  QTest::keyClick(w, Qt::Key_0, Qt::ControlModifier);
+  wait(fitted, "keyboard fit");
   click(one);
   wait(actual, "button actual");
   const auto start =

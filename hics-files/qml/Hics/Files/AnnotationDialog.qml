@@ -155,6 +155,7 @@ Dialog {
                 color: Theme.mOnSurfaceVariant
                 textFormat: Text.PlainText
                 elide: Text.ElideMiddle
+                FullTextHint {}
                 text: editor.metadata.displayName
             }
             Flow {

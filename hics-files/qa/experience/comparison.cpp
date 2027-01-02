@@ -93,6 +93,10 @@ static void run(QQuickWindow *w, QAbstractItemModel *) {
         frame();
       };
       QSet<QString> paths;
+      for (int target : {100, 0}) {
+        QTest::keyClick(w, target ? Qt::Key_PageDown : Qt::Key_PageUp, Qt::AltModifier);
+        wait([&] { return dialog->property("offset").toInt() == target; }, "duplicate paging");
+      }
       for (int i = 0; i < 2; ++i) {
         auto rows = dialog->property("pageData").value<QJSValue>().property("rows");
         int count = rows.property("length").toInt();

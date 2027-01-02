@@ -73,6 +73,14 @@ Dialog {
                 id: entry
                 onAccepted: picker.save()
                 objectName: "workspaceName"
+                Keys.onDownPressed: event => {
+                    event.accepted = !entry.inputMethodComposing && !paste.confirmationBlocked && rows.enabled && rows.count > 0;
+                    if (event.accepted) {
+                        rows.currentIndex = 0;
+                        rows.positionViewAtBeginning();
+                        rows.forceActiveFocus();
+                    }
+                }
                 Layout.fillWidth: true
                 implicitHeight: Math.max(Theme.touchTargetSize, Theme.scaled(40))
                 maximumLength: 256
@@ -119,6 +127,16 @@ Dialog {
         ListView {
             id: rows
             objectName: "workspaceList"
+            Keys.onPressed: event => {
+                if (event.key === Qt.Key_Up && currentIndex === 0) {
+                    event.accepted = true;
+                    entry.forceActiveFocus();
+                } else if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && currentItem) {
+                    event.accepted = true;
+                    if (!event.isAutoRepeat)
+                        currentItem.click();
+                }
+            }
             Layout.fillWidth: true
             Layout.fillHeight: true
             enabled: !picker.waiting
@@ -135,6 +153,7 @@ Dialog {
                         picker.issue = qsTr("Could not start a new window.");
                 }
                 objectName: "workspaceOpen" + index
+                highlighted: rows.activeFocus && rows.currentIndex === index
                 width: rows.width
                 wrapText: true
                 //: %1 is the workspace name, %2 the number of tabs.

@@ -125,6 +125,7 @@ Dialog {
                                 text: heading.text
                                 textFormat: Text.PlainText
                                 elide: Text.ElideMiddle
+                                FullTextHint {}
                                 color: Theme.onSurface
                                 font.pixelSize: Theme.fontBodyLarge
                             }

@@ -112,6 +112,7 @@ Dialog {
             text: dialog.filename
             textFormat: Text.PlainText
             elide: Text.ElideMiddle
+            FullTextHint {}
             color: Theme.primary
             font.family: Theme.fontFamily
         }

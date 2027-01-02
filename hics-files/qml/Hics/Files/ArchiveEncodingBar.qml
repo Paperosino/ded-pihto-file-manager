@@ -42,6 +42,7 @@ Flow {
         color: Theme.onSurface
         textFormat: Text.PlainText
         elide: Text.ElideMiddle
+        FullTextHint {}
         //: %1 is a member name decoded with the active archive encoding.
         text: qsTr("Example: %1").arg(sample)
     }

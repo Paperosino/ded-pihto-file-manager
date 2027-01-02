@@ -1610,3 +1610,27 @@ filter-actions проверяет возврат из поиска с прежн
 storage-footer проверяет вход в сетевой диалог, без живого сетевого ресурса.
 Прошли update-translations --check, delegate_budget, check-motion,
 visual/fields, visual/hierarchy и check-contrast. Без смены статусов реестра.
+
+### Длинные имена и управление диалогами после 279103ef
+
+В 18 местах с сокращением текста в середине добавлена подсказка FullTextHint.
+Показывает полный отображаемый текст без интерпретации разметки, только при
+усечении и наведении. Исходные URI и идентичности не меняются.
+В предпросмотре Ctrl+= и Ctrl++ увеличивают изображение, Ctrl+- уменьшает,
+Ctrl+0 вписывает, Ctrl+1 показывает 1:1. Home и End в списке папки ведут
+к краям списка. Alt+PgUp и Alt+PgDown меняют страницу анализа места,
+сравнения и дубликатов с возвратом фокуса к строкам.
+В сборке PDF Alt+↑/↓ перемещают страницу вместе с выделением.
+В рабочих пространствах ↓ из поля имени ведёт в список, ↑ с первой строки
+возвращает черновик. Enter открывает выбранную запись.
+
+Qt offscreen, dev b8565ad2ffe0, polish7666 и повтор images в polish7667.
+Из qa/experience прошли quick-zoom en 1 и ru 1.5, workspaces, comparison
+в режимах usage-pages, duplicates-pages, compare и sha-list, trash-filter ru,
+share, storage-footer, footer с images, project-rename, zip-conflict и
+image-one при 100%. Проверены клавиатурные переходы по отчётам и сохранение
+черновика. Для PDF проверены полный текст подсказки в визуальном дереве,
+исчезновение после ухода, порядок страниц в файле, отмена и коллизия.
+Пройдены update-translations --check, delegate_budget, check-motion,
+visual/fields, visual/hierarchy и check-contrast. Пробы не покрывают
+наведение в каждом диалоге и Home/End отдельно. Без смены статусов реестра.

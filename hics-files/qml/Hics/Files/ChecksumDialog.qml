@@ -69,6 +69,7 @@ Dialog {
             textFormat: Text.PlainText
             text: Format.displayLocation(dialog.folder)
             elide: Text.ElideMiddle
+            FullTextHint {}
         }
         TextField {
             id: field

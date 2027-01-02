@@ -689,6 +689,7 @@ Dialog {
                                 textFormat: Text.PlainText
                                 color: Theme.mOnSurface
                                 elide: Text.ElideMiddle
+                                FullTextHint {}
                                 Layout.fillWidth: true
                                 font.family: Theme.fontFamily
                             }
@@ -729,6 +730,7 @@ Dialog {
                                 text: panel.volume(row.modelData.scope)
                                 color: Theme.mOnSurfaceVariant
                                 elide: Text.ElideMiddle
+                                FullTextHint {}
                                 Layout.fillWidth: true
                                 font.pixelSize: Theme.fontSmall
                                 textFormat: Text.PlainText
@@ -827,6 +829,7 @@ Dialog {
                 text: trashModel.location()
                 color: Theme.mOnSurfaceVariant
                 elide: Text.ElideMiddle
+                FullTextHint {}
                 font.pixelSize: Theme.fontSmall
             }
             ToolbarButton {

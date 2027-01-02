@@ -16,6 +16,25 @@ Dialog {
     property int folderIndex: 0
     property int sortIndex: 0
     property bool reversed: false
+    function changePage(delta: int): void {
+        const next = offset + delta;
+        if (next < 0 || next >= (pageData?.total ?? 0))
+            return;
+        offset = next;
+        list.currentIndex = list.count ? 0 : -1;
+        list.positionViewAtBeginning();
+        list.forceActiveFocus();
+    }
+    Shortcut {
+        sequence: "Alt+PgUp"
+        enabled: dialog.activeFocus && dialog.offset > 0
+        onActivated: dialog.changePage(-100)
+    }
+    Shortcut {
+        sequence: "Alt+PgDown"
+        enabled: dialog.activeFocus && dialog.offset + 100 < (dialog.pageData?.total ?? 0)
+        onActivated: dialog.changePage(100)
+    }
     property int offset: 0
     property var pendingHit: null
     readonly property var pageData: scanner.phase === 2 ? JSON.parse(
@@ -95,6 +114,7 @@ Dialog {
             textFormat: Text.PlainText
             text: dialog.pageData ? Format.displayPath(dialog.pageData.uri) : (scanner.phase === 3 ? qsTr("Cannot scan this location") : qsTr("Scanning…"))
             elide: Text.ElideMiddle
+            FullTextHint {}
         }
         Label {
             Layout.fillWidth: true
@@ -287,6 +307,7 @@ Dialog {
                     textFormat: Text.PlainText
                     color: Theme.onSurface
                     elide: Text.ElideMiddle
+                    FullTextHint {}
                     horizontalAlignment: Text.AlignHCenter
                 }
             }
@@ -354,6 +375,7 @@ Dialog {
                                 textFormat: Text.PlainText
                                 text: (row.modelData.child != null ? "› " : "") + row.caption
                                 elide: Text.ElideMiddle
+                                FullTextHint {}
                             }
                             Rectangle {
                                 anchors.left: parent.left
@@ -386,7 +408,8 @@ Dialog {
             Layout.fillWidth: true
             visible: (dialog.pageData?.total ?? 0) > 100
             ToolbarButton {
-                onClicked: dialog.offset -= 100
+                onClicked: dialog.changePage(-100)
+                toolTipText: text + "  Alt+PgUp"
                 enabled: dialog.offset > 0
                 text: qsTr("Previous")
             }
@@ -395,7 +418,8 @@ Dialog {
                 text: (dialog.offset + 1) + " / " + (dialog.pageData?.total ?? 0)
             }
             ToolbarButton {
-                onClicked: dialog.offset += 100
+                onClicked: dialog.changePage(100)
+                toolTipText: text + "  Alt+PgDown"
                 enabled: dialog.offset + 100 < (dialog.pageData?.total ?? 0)
                 text: qsTr("Next")
             }

@@ -335,6 +335,7 @@ Dialog {
                                 textFormat: Text.PlainText
                                 maximumLineCount: 2
                                 elide: Text.ElideMiddle
+                                FullTextHint {}
                                 wrapMode: Text.WrapAnywhere
                                 text: Format.displayPath(side.modelData.uri)
                                 color: Theme.onSurface

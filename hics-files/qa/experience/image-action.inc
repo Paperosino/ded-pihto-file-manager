@@ -47,6 +47,37 @@ if (qgetenv("FOOTER_MODE").startsWith("image")) {
     auto *down = page ? page->findChild<QQuickItem *>("moveImageDown0") : nullptr;
     require(down && down->isEnabled(), "page move button");
     click(down);
+    auto *pages = item("imagePages");
+    auto at = [&](int index) {
+      return pages->hasActiveFocus() && pages->property("currentIndex").toInt() == index;
+    };
+    require(at(1), "follow moved page");
+    QTest::keyClick(w, Qt::Key_Down, Qt::AltModifier);
+    require(at(1), "last page stays last");
+    QTest::keyClick(w, Qt::Key_Up, Qt::AltModifier);
+    require(at(0), "page up");
+    QTest::keyClick(w, Qt::Key_Down, Qt::AltModifier);
+    require(at(1), "page down");
+    frame();
+    const auto location = pages->mapToScene(QPointF(30, pages->height() / 4)).toPoint();
+    const auto fullName = "1. b-" + QString(120, 'w') + ".jpg";
+    auto visibleName = [&](auto &&self, QQuickItem *node, bool clipped) -> bool {
+      if (!node->isVisible()) return false;
+      if (node->property("text").toString() == fullName &&
+          node->property("truncated").isValid() &&
+          node->property("truncated").toBool() == clipped)
+        return true;
+      for (auto *child : node->childItems())
+        if (self(self, child, clipped)) return true;
+      return false;
+    };
+    auto hintShown = [&] { return visibleName(visibleName, w->contentItem(), false); };
+    require(visibleName(visibleName, pages, true) && !hintShown(), "page name truncated");
+    QTest::mouseMove(w, location);
+    require(QTest::qWaitFor(hintShown), "full elided page name");
+    require(w->grabWindow().save("/work/full-name.png"), "capture page hint");
+    QTest::mouseMove(w, QPoint(1, 1));
+    require(QTest::qWaitFor([&] { return !hintShown(); }), "hint released");
   } else {
     click(item("imageRotate"));
     for (int i = 0; i < 6; ++i) click(item("imageResize"));
