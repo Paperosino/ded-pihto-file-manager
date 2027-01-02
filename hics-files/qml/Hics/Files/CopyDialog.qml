@@ -861,7 +861,7 @@ Dialog {
                     objectName: "copyShortcut"
                     Layout.fillWidth: true
                     Layout.minimumWidth: 0
-                    text: modelData.label + "\n" + modelData.uri
+                    text: modelData.label + "\n" + Format.displayPath(modelData.uri)
                     textAlignment: Text.AlignLeft
                     symbol: modelData.icon
                     wrapText: true
@@ -882,7 +882,7 @@ Dialog {
                 objectName: "copyPickedPath"
                 Layout.fillWidth: true
                 visible: dialog.pickedUri.length > 0 && dialog.canBrowse
-                text: dialog.pickedUri
+                text: Format.displayPath(dialog.pickedUri)
                 textFormat: Text.PlainText
                 wrapMode: Text.Wrap
                 color: Theme.onSurface

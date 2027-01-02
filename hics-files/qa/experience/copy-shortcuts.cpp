@@ -97,9 +97,21 @@ static void probe(QQuickWindow *w, QQuickItem *) {
   check(QTest::qWaitFor([&] { return dialog->property("opened").toBool(); }),
         "opened");
   press("copyDestinations");
+  auto display = [](const QString &uri) {
+    auto parts = QUrl(uri).toLocalFile().split('/');
+    for (auto &part : parts)
+      if (!part.isEmpty())
+        part = QChar(0x2068) + part + QChar(0x2069);
+    return QChar(0x2066) + parts.join('/') + QChar(0x2069);
+  };
+  auto showsPath = [&](QQuickItem *button, const QString &uri) {
+    const auto text = button->property("text").toString();
+    return text.section('\n', -1) == display(uri) &&
+           !text.contains("file://");
+  };
   auto shortcut = [&](QString uri) {
     for (auto *i : w->contentItem()->findChildren<QQuickItem *>("copyShortcut"))
-      if (i->isVisible() && i->property("text").toString().endsWith(uri))
+      if (i->isVisible() && showsPath(i, uri))
         return i;
     return (QQuickItem *)nullptr;
   };
@@ -107,7 +119,7 @@ static void probe(QQuickWindow *w, QQuickItem *) {
   auto find = [&](QString uri) {
     for (auto *i : button->parentItem()->childItems())
       if (i->objectName() == "copyShortcut" && i->isVisible() &&
-          i->property("text").toString().endsWith(uri))
+          showsPath(i, uri))
         return i;
     return shortcut(uri);
   };
@@ -126,7 +138,10 @@ static void probe(QQuickWindow *w, QQuickItem *) {
   QTest::keyClick(w, Qt::Key_Space);
   auto valid = [&] {
     auto *label = item("copyPickedPath");
-    return label && label->isVisible() && label->property("text") == chosen &&
+    return label && label->isVisible() && label->property("text") == display(chosen) &&
+           dialog->property("pickedUri") == chosen &&
+           field->property("text") == QUrl(chosen).toLocalFile() &&
+           field->property("labelText") == QUrl(chosen).toLocalFile() &&
            dialog->property("conflictsLeft").toInt() == (mode == "bookmark" ? 0
                                                          : mode == "panel"
                                                              ? 2

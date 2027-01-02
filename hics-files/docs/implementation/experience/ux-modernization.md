@@ -1119,3 +1119,75 @@ polish7448/matrix/ru-200/480-main.png и polish7450/matrix/ru-200/480-main.png.
 доступности команды новой вкладки и закрытия через Escape. PASS.
 `bash qa/experience/comparison.sh "$APP" "$OUT" MODE` для table,
 table-simple, table-late прошёл на 7448 и повторно на 7451.
+
+### Специализированные поверхности и операции
+
+На dev 7449 (7d048254, df7d1db3, среда как для главного окна) выполнен
+прогон 7452. 19 сценариев прошли автоматические проверки. Данные
+синтетические, каждый каталог изолирован. Воспроизведение из hics-files
+через `bash qa/experience/ИМЯ.sh "$APP" "$OUT" АРГУМЕНТЫ`, отдельный OUT
+на запуск. Базовый путь журналов /mnt/SSD200/recovery.lKF5Eb2k/polish7452.
+
+| ИМЯ | Аргументы | Проверено |
+|---|---|---|
+| trash-batch | ru | Отмена, конфликт, сохранение занятого имени и оригинала под другим именем, отказ и повтор. Сверены байты и отсутствие остатков в files и info. Кадр trash/partial.png |
+| rename-filter | ru | 500 строк, два конфликта и фильтр ошибок. filter/conflicts.png |
+| preset-undo | ru | Возврат, перезапуск, конкурентная запись, отказ, обновление и копия. Сверены TOML и байты исходников |
+| copy-reveal | ru narrow, ru mixed | Обнаружена техническая подпись назначения на narrow/actions.png, см. отдельный повтор |
+| comparison | compare-scale, compare-rtl | 200% и RTL. В 640×480 при прокрутке предыдущая строка может быть частично видна, каждая текущая проверяется на полную видимость. compare-scale/narrow.png |
+| comparison | update | Выбранная замена, создание вложенных объектов и неизменность исключённых данных. update/complete.png |
+| comparison | duplicates-pages, duplicates-stale, duplicates-new | Группа через границу страницы, устаревшие данные и проверка выбора. duplicates-pages/page0.png и page1.png |
+| comparison | usage-scale, usage-charts | Режимы анализа занятого пространства, карта и кольцо. usage-scale/small.png |
+| footer | photos 125, builder-edit 150, zip-edit 100 | Фото после перезапуска, редактор действия, изменение ZIP со сверкой архива |
+| collection | без аргументов | Ссылки, замена и отправка в другую панель |
+| versions | без аргументов | Снимки на тестовом дереве, сравнение, исчезновение и восстановление рядом. versions/restored.png |
+| cloud | без аргументов | Приватные метаданные GVfs, пять состояний, проверка отсутствия неявного чтения. Реального OneDrive нет |
+
+### Портал и сетевые службы
+
+7453 на той же сборке. Команды `bash qa/ИМЯ.sh "$APP" "$OUT" АРГУМЕНТЫ`,
+артефакты рядом с 7452 в polish7453. Независимый клиент Flatpak прошёл
+portal/provider с мышью и повтор с --keyboard. В каждом случае отклонён
+прямой отправитель, проверены png, jpeg, choices, folders, file, directory,
+cancel, multiple, save и batch. На кадрах mouse/batch.png и keyboard/choices.png
+видны инициатор и действие. В логе мыши после batch есть предупреждение
+«A connection to the bus can't be made». Все десять ответов клиента
+зарегистрированы перед предупреждением. Причина предупреждения не установлена.
+`python3 -B qa/portal/provider-contract.py "$APP" "$OUT"` прошёл Close,
+повторное использование, смену владельца и неподдерживаемые параметры.
+Отдельно прошли experience/picker-multi, experience/picker-history,
+keyboard/picker. Локальный TLS-стенд keyboard/davs-keyboard-auth прошёл
+401, закрытие, таймаут и успешный повтор. keyboard/retry-network download
+проверил обрыв DAV и ручной повтор. keyboard/storage-auth проверяет форму
+FTP, FTPS и SSH, без утверждения о реальном подключении к этим серверам.
+experience/share с обычным запуском и offline проверяет передачу запроса,
+без обещания доставки.
+
+### Исследование с участниками
+
+[Методика и команды](ux-study.md). На диске study7456 создан пустой
+протокол для двух групп по шесть человек и 180 попыток. Это число мест
+в шаблоне, проведённых попыток 0. `python3 -B qa/experience/ux_study_test.py`
+прошёл две синтетические проверки, включая независимость копий, перестановки,
+отказ при пустых данных, медиану успешных попыток и остановку при потере
+данных. В PATH есть Nautilus, Dolphin в PATH и списке Flatpak не найден.
+Сравнение с людьми не проведено, выводов о преимуществе нет.
+
+### Исправление подписей назначения UX-01 и UX-04
+
+После просмотра 7452 в CopyDialog.qml для copyShortcut и copyPickedPath
+включён Format.displayPath. В модели остаётся исходный URI. Сравнение
+polish7452/narrow/actions.png и polish7455/narrow/actions.png для одной
+фикстуры показывает /work/out вместо file:///work/out. Прежняя строка
+подтверждения и отдельная кнопка выбора остались.
+
+Сборка 7454, SHA-256 547bfbbd6ff9ba2b69f1389fe0905ecc258b92185a66da4b46ef4701ca22e75c.
+7455 PASS copy-reveal ru narrow и mixed, footer ux-copy и ux-copy-same 100.
+Общий код возврата 7455 равен 1. Новая проверка трёх быстрых переходов
+сначала ожидала URI и в кнопке после навигации. В действительности
+onLocationChanged присваивает ей локальный путь. На той же сборке 7457
+`bash qa/experience/copy-shortcuts.sh "$APP" "$OUT" ru MODE` прошёл
+tab, bookmark и panel. Проверены точный URI в pickedUri, отображение
+с изоляцией направления в подписях и локальный путь в кнопке, отсутствие
+автокопирования. Для вкладки и закладки дополнительно сверены файлы
+после явного подтверждения. Кадры polish7457/panel/options.png и preview.png.
