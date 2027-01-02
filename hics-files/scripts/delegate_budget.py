@@ -42,6 +42,14 @@ def inspect():
             if not delegates and parent["name"] in ("Repeater", "Instantiator"):
                 delegates = parent["children"]
             for row in delegates:
+                if "name" not in row:
+                    ref = row.get("code", "").strip()
+                    matches = [node for node in objects(parts)
+                               if node["name"] == "Component" and node["idStr"] == ref]
+                    require(bool(re.fullmatch(r"[a-z_]\w*", ref)) and len(matches) == 1
+                            and len(matches[0]["children"]) == 1,
+                            f"{module}: unresolved or ambiguous delegate {ref}")
+                    row = matches[0]["children"][0]
                 name = row["name"]
                 base = modules[name][0] if name in modules else {}
                 key = f"{module}/{parent['name']}/{name}"
