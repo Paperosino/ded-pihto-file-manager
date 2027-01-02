@@ -10264,6 +10264,7 @@ ApplicationWindow {
     }
     ProjectFiles {
         id: projectFiles
+        onFilterRequested: filterBar.open()
         view: window.activeFileView
         onConfirmed: (capturedView, snapshot, location, rename) => {
             if (capturedView !== window.activeFileView || location !== window.activeFolder.location)

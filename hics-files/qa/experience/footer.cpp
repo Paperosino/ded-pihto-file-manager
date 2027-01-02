@@ -1,4 +1,5 @@
 #include "../choose-folder.hpp"
+#include "../primary-filter.hpp"
 #include <QJsonArray>
 #include <unistd.h>
 #include <QClipboard>

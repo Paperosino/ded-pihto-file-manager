@@ -87,7 +87,7 @@ Dialog {
         }
         Note {
             objectName: "imagePrivacy"
-            visible: dialog.pages.length === 1
+            visible: dialog.pages.length === 1 && dialog.privacy !== -3
             color: Theme.primary
             text: dialog.privacy === -1 ? qsTr("Checking JPEG EXIF…") :
                   dialog.privacy < 0 ? qsTr("JPEG EXIF was not checked.") :
@@ -95,8 +95,9 @@ Dialog {
                   qsTr("GPS %1 · Author %2 · Device %3").arg(dialog.flag(1)).arg(dialog.flag(2)).arg(dialog.flag(4))
         }
         Note {
-            visible: dialog.pages.length === 1
-            text: qsTr("First 256 KiB of JPEG only. The copy uses pixels without source EXIF. Visible details remain.")
+            visible: dialog.ready
+            text: dialog.pages.length > 1 || dialog.privacy === -3 ? qsTr("Source metadata, including GPS, is not copied.") :
+                  qsTr("First 256 KiB of JPEG only. The copy uses pixels without source EXIF. Visible details remain.")
         }
         ListView {
             id: list
@@ -167,9 +168,25 @@ Dialog {
             }
         }
         Note {
-            text: dialog.format === "jpeg" ? qsTr("Transparent areas will become white.") :
-                  //: %1 is the full output filename including the extension.
-                  qsTr("Output file: %1").arg(field.text + "." + dialog.format)
+            objectName: "imageOutputSummary"
+            text: {
+                //: %1 is the full output filename including the extension.
+                const name = qsTr("Output file: %1").arg(field.text + "." + dialog.format);
+                if (dialog.format === "pdf")
+                    return name;
+                const rotated = dialog.angle % 180 !== 0;
+                const width = rotated ? dialog.destination?.exportHeight : dialog.destination?.exportWidth;
+                const height = rotated ? dialog.destination?.exportWidth : dialog.destination?.exportHeight;
+                const scale = dialog.edge && width && height ? Math.min(1, dialog.edge / Math.max(width, height)) : 1;
+                //: %1 is the estimated output width and %2 the height in pixels.
+                const size = width && height ? qsTr("%1 × %2 px").arg(Math.max(1, Math.floor(width * scale)))
+                                              .arg(Math.max(1, Math.floor(height * scale)))
+                                           : qsTr("Output dimensions unavailable");
+                //: %1 is the output filename label and %2 the output dimensions.
+                const jpeg = qsTr("%1 · %2\nTransparent areas will become white.");
+                //: %1 is the output filename label and %2 the output dimensions.
+                return Format.pair(dialog.format === "jpeg" ? jpeg : qsTr("%1 · %2"), name, size);
+            }
         }
         TextField {
             id: field

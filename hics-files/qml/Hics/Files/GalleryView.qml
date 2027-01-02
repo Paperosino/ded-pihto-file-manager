@@ -321,7 +321,10 @@ FocusScope {
             return qsTr("The image could not be decoded.");
         switch (preview.errorCode) {
         case "cloud":
-            return qsTr("Cloud file. Load the preview to view its contents.");
+            const size = Format.dataSizeText(metadataCard ? metadataCard.sizeBytes : "");
+            //: %1 is the file size reported by the directory listing, before any download.
+            return size ? qsTr("Cloud file · %1. Load preview to view contents.").arg(size)
+                        : qsTr("Cloud file. Load the preview to view its contents.");
         case "source_changed":
             return qsTr("The file changed while the preview was being prepared. Try again.");
         case "encoding_unsupported":
@@ -644,6 +647,7 @@ FocusScope {
                         }
                         Label {
                             Layout.fillWidth: true
+                            objectName: "galleryPreviewStatus"
                             text: gallery.directory && imageSearch.exhausted
                                   ? qsTr("No images in the current view.") : gallery.errorText()
                             textFormat: Text.PlainText

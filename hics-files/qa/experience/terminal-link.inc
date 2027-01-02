@@ -40,6 +40,10 @@ click("terminalLink");
 check(panel()->property("paused").toBool(), "paused");
 command("cd -; pwd > /work/paused");
 wait([&] { return receipt("paused") == target + '\n'; }, "paused shell change");
+wait([&] {
+    auto *path = panel()->findChild<QQuickItem *>("terminalPromptPath");
+    return path && path->isVisible() && panel()->property("promptPath").toString().toUtf8() == target;
+}, "paused shell reports its own directory");
 check(location() == "/work/home", "paused panel");
 click("terminalLink");
 cwd("/work/home");

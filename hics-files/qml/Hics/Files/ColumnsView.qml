@@ -134,7 +134,10 @@ FocusScope {
     function previewErrorText(code) {
         switch (code) {
         case "cloud":
-            return qsTr("Cloud file. Load the preview to view its contents.");
+            const size = Format.dataSizeText(previewSnapshot.length ? activeDirectoryModel.selectedSizeBytes : "");
+            //: %1 is the file size reported by the directory listing, before any download.
+            return size ? qsTr("Cloud file · %1. Load preview to view contents.").arg(size)
+                        : qsTr("Cloud file. Load the preview to view its contents.");
         case "unsupported":
             return qsTr("No preview is available for this type. Open the file to view it.");
         case "encoding_unsupported":

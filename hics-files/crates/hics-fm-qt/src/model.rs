@@ -134,6 +134,8 @@ pub(crate) mod qobject {
         /// Available bytes on the current volume as a decimal u128 string; empty when the
         /// backend cannot report it (REQ-VIEW-114: shown only when available).
         #[qproperty(i32, archive_encoding, cxx_name = "archiveEncoding")]
+        #[qproperty(u32, export_width, cxx_name = "exportWidth")]
+        #[qproperty(u32, export_height, cxx_name = "exportHeight")]
         #[qproperty(i32, privacy_mask, cxx_name = "privacyMask")]
         #[qproperty(QString, aes_summary, cxx_name = "aesSummary")]
         #[qproperty(bool, fuse_unavailable, cxx_name = "fuseUnavailable")]
@@ -1227,6 +1229,8 @@ pub struct FolderModelRust {
     selected_size_bytes: QString,
     tree_selected_size_bytes: QString,
     archive_encoding: i32,
+    export_width: u32,
+    export_height: u32,
     privacy_mask: i32,
     privacy_stop: Option<CancellationToken>,
     aes_summary: QString,

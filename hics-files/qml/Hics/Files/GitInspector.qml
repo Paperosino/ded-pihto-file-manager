@@ -8,6 +8,7 @@ Dialog {
     id: inspector
     property string location
     property string issue
+    property bool unavailable: false
     property var repository: ({})
     property string patch
     property string filename
@@ -22,12 +23,16 @@ Dialog {
         running = false;
         patch = "";
         issue = "";
+        unavailable = false;
+        details.checked = false;
         repository = {};
     }
     function query(key, name) {
         if (!enabledHere || running)
             return;
         running = true;
+        unavailable = false;
+        details.checked = false;
         issue = "";
         patch = "";
         filename = name;
@@ -37,10 +42,11 @@ Dialog {
             running = false;
             const response = data ? JSON.parse(data) : {error: "unavailable"};
             if (response.error) {
+                unavailable = response.error === "unavailable";
                 issue = response.error === "missing" ? qsTr("This folder is outside a Git repository.")
                       : response.error === "local" ? qsTr("Choose a local folder.")
                       : response.error === "limit" ? qsTr("The result exceeds the preview limit.")
-                      : response.error === "unavailable" ? qsTr("Git extension unavailable or timed out. Check hics-fm-git and libgit2.")
+                      : unavailable ? qsTr("Could not load Git status. Try again.")
                       : qsTr("Cannot read repository data. Refresh and try again.");
                 return;
             }
@@ -122,9 +128,10 @@ Dialog {
                 objectName: "gitRefresh"
                 visible: inspector.enabledHere
                 enabled: !inspector.running
-                compact: true
+                compact: !inspector.unavailable
+                tonal: inspector.unavailable
                 symbol: "refresh"
-                text: qsTr("Refresh")
+                text: inspector.unavailable ? qsTr("Retry") : qsTr("Refresh")
             }
             ToolbarButton {
                 onClicked: inspector.reject()
@@ -154,6 +161,22 @@ Dialog {
             wrapMode: Text.Wrap
             color: Theme.mOnSurface
             font.family: Theme.fontFamily
+        }
+        ToolbarButton {
+            id: details
+            objectName: "gitDetails"
+            visible: inspector.unavailable
+            checkable: true
+            symbol: checked ? "expand_less" : "expand_more"
+            text: qsTr("Details")
+        }
+        Label {
+            objectName: "gitDiagnostic"
+            Layout.fillWidth: true
+            visible: inspector.unavailable && details.checked
+            text: qsTr("Git extension unavailable or timed out. Check hics-fm-git and libgit2.")
+            color: Theme.mOnSurfaceVariant
+            wrapMode: Text.Wrap
         }
         ListView {
             id: files

@@ -12,6 +12,29 @@ if (qgetenv("FOOTER_MODE").startsWith("project-")) {
     check(ok,why);
   };
   require(folder && registry && dialog, "project objects");
+  if (qgetenv("FOOTER_MODE") == "project-limit") {
+    require(QTest::qWaitFor([&] { return folder->property("count").toInt() == 10001 &&
+        !folder->property("busy").toBool() && !folder->property("refreshing").toBool() &&
+        w->isActive(); }, 20000), "full listing");
+    QVariant result;
+    require(QMetaObject::invokeMethod(registry, "dispatch", Q_RETURN_ARG(QVariant,result),
+        Q_ARG(QVariant,QVariant("projectFiles"))) && result.toBool(), "limit action");
+    require(QTest::qWaitFor([&] { return dialog->property("opened").toBool() &&
+        dialog->property("stale").toBool(); }), "limit warning");
+    frame();
+    click(item("projectFilter"));
+    auto *needle = primaryFilterControls(w)("filterNeedle");
+    require(QTest::qWaitFor([&] { return needle->hasActiveFocus() &&
+        !dialog->property("visible").toBool(); }), "filter focused");
+    QTest::keyClick(w, Qt::Key_N);
+    QTest::keyClick(w, Qt::Key_E);
+    QTest::keyClick(w, Qt::Key_F);
+    require(QTest::qWaitFor([&] { return folder->property("count").toInt() == 1; }),
+            "filtered to NEF");
+    fprintf(stderr, "PASS footer project filter 10001 to one\n");
+    qApp->quit();
+    return;
+  }
   require(QTest::qWaitFor([&] { return folder->property("count").toInt() == 9 &&
       !folder->property("busy").toBool() && !folder->property("refreshing").toBool() &&
       w->isActive(); }), "folder ready");

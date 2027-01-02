@@ -176,7 +176,7 @@ pub(crate) fn rename_tags(
 }
 
 /// Only presence bits leave the sandbox. Never return raw EXIF strings or coordinates.
-pub(crate) fn privacy_flags(bytes: &[u8], cancel: &CancellationToken) -> Option<i32> {
+pub(crate) fn privacy_flags(bytes: &[u8], cancel: &CancellationToken) -> Option<(i32, u32, u32)> {
     let deadline = Instant::now() + Duration::from_secs(3);
     if cancel.is_cancelled() || bytes.len() > LIMIT || !bwrap_available(cancel, deadline).ok()? {
         return None;
@@ -192,10 +192,22 @@ pub(crate) fn privacy_flags(bytes: &[u8], cancel: &CancellationToken) -> Option<
         |_| {},
     )
     .ok()?;
-    let ("bwrap+seccomp+landlock", [value @ b'0'..=b'7']) = isolation_header(&reply).ok()? else {
+    let ("bwrap+seccomp+landlock", [value @ b'0'..=b'7', rest @ ..]) =
+        isolation_header(&reply).ok()?
+    else {
         return None;
     };
-    Some(i32::from(*value - b'0'))
+    let flags = i32::from(*value - b'0');
+    if rest.is_empty() {
+        return Some((flags, 0, 0));
+    }
+    let (w, h) = rest.split_at_checked(4)?;
+    let width = u32::from_be_bytes(w.try_into().ok()?);
+    let height = u32::from_be_bytes(h.try_into().ok()?);
+    if u64::from(width) * u64::from(height) > 32_000_000 {
+        return Some((flags, 0, 0));
+    }
+    Some((flags, width, height))
 }
 
 #[cfg(test)]

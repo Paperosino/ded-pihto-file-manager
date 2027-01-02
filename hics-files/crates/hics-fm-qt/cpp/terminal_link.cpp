@@ -39,6 +39,7 @@ _hics_apply() {
     local dest=$_hics_pending
     _hics_pending=''
     if builtin cd -q -- "$dest"; then
+        _hics_send "cwd:$PWD"
         zle reset-prompt
     else
         _hics_send ''
@@ -112,13 +113,23 @@ QString ShellBridge::startTerminalLink() {
                 continue;
             }
             const auto prefix = QByteArray::number(state->epoch) + ':';
-            if (!state->enabled || !msg.startsWith(prefix))
+            if (!msg.startsWith(prefix))
                 continue;
-            const auto path = msg.mid(prefix.size());
-            if (!path.startsWith('/') || QString::fromUtf8(path).toUtf8() != path)
-                emit terminalLinkFailed();
-            else
-                emit terminalLocation(QUrl::fromLocalFile(QString::fromUtf8(path)).toString(QUrl::FullyEncoded));
+            const auto payload = msg.mid(prefix.size());
+            const bool acknowledgement = payload.startsWith("cwd:");
+            const auto path = acknowledgement ? payload.mid(4) : payload;
+            const auto directory = QString::fromUtf8(path);
+            if (!path.startsWith('/') || directory.toUtf8() != path) {
+                if (state->enabled)
+                    emit terminalLinkFailed();
+            } else {
+                // A paused prompt may update the display, never the active pane.
+                emit terminalPromptPath(directory);
+                if (m_link != state)
+                    return;
+                if (!acknowledgement && state->enabled && msg.startsWith(QByteArray::number(state->epoch) + ':'))
+                    emit terminalLocation(QUrl::fromLocalFile(directory).toString(QUrl::FullyEncoded));
+            }
             if (m_link != state)
                 return;
         }

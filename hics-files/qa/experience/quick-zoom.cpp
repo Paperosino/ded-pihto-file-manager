@@ -69,7 +69,11 @@ static void probe(QQuickWindow *w, QQuickItem *view,
       "order");
   key(Qt::Key_Home);
   key(Qt::Key_Space);
-  wait([&] { return at("a.png") && fitted(); }, "fit first");
+  wait([&] {
+    auto *flight = popup->property("flight").value<QObject *>();
+    return flight && !flight->property("running").toBool() &&
+           popup->property("opened").toBool() && at("a.png") && fitted();
+  }, "fit after opening transition");
   auto point = [&] {
     return img
         ->mapToScene(
@@ -143,6 +147,14 @@ static void probe(QQuickWindow *w, QQuickItem *view,
   require(img->implicitWidth() * dpr <= 1600.01 &&
               img->implicitHeight() * dpr <= 1200.01,
           "decode bound");
+  // Exercise the UI branch for a Qt texture decode failure independently of the helper.
+  require(popup->setProperty("imageFailed", true), "inject Qt image error");
+  wait([&] {
+    auto *external = item("quickViewExternal");
+    return external && external->isVisible() && external->isEnabled();
+  }, "external action after Qt image error");
+  require(popup->setProperty("imageFailed", false), "clear Qt image error");
+  wait(fitted, "fit after recovery");
   click(plus);
   key(Qt::Key_Right);
   auto off = [&] {

@@ -12,6 +12,7 @@ Dialog {
     property var groups: []
     property int expanded: -1
     property bool stale: false
+    signal filterRequested()
     signal confirmed(var capturedView, string snapshot, string location, bool rename)
     function refresh(): void {
         owner = view.activeDirectoryModel;
@@ -166,6 +167,17 @@ Dialog {
             ToolbarButton {
                 onClicked: dialog.refresh()
                 text: qsTr("Refresh")
+            }
+            ToolbarButton {
+                onClicked: {
+                    dialog.close();
+                    dialog.filterRequested();
+                }
+                objectName: "projectFilter"
+                visible: dialog.stale
+                symbol: "filter_list"
+                text: qsTr("Filter folder")
+                tonal: true
             }
             Item { Layout.fillWidth: true }
             ToolbarButton {

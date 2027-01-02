@@ -79,6 +79,11 @@
             <translation>Ĥíĉš Fíĺéš: Ṕŕéṕáŕíńĝ ṕŕéṽíéŵ·····</translation>
         </message>
         <message>
+            <source>Cloud file · %1. Load preview to view contents.</source>
+            <extracomment>%1 is the file size reported by the directory listing, before any download.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Ĉĺóúđ ƒíĺé · %1. Ĺóáđ ṕŕéṽíéŵ ţó ṽíéŵ ĉóńţéńţš.················</translation>
+        </message>
+        <message>
             <source>File text preview</source>
             <translation>Ĥíĉš Fíĺéš: Ƒíĺé ţéẋţ ṕŕéṽíéŵ·····</translation>
         </message>
@@ -1430,6 +1435,11 @@ Méŕĝé ĉómƀíńéš áĺĺ ƒóĺđéŕ ṕáíŕš áńđ áđđš óńĺ
         <message>
             <source>The image could not be decoded.</source>
             <translation>Ĥíĉš Fíĺéš: Ţĥé ímáĝé ĉóúĺđ ńóţ ƀé đéĉóđéđ.··········</translation>
+        </message>
+        <message>
+            <source>Cloud file · %1. Load preview to view contents.</source>
+            <extracomment>%1 is the file size reported by the directory listing, before any download.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Ĉĺóúđ ƒíĺé · %1. Ĺóáđ ṕŕéṽíéŵ ţó ṽíéŵ ĉóńţéńţš.················</translation>
         </message>
         <message>
             <source>Cloud file. Load the preview to view its contents.</source>
@@ -10191,8 +10201,8 @@ Changed: %2. Errors: %3.</source>
             <translation>Ĥíĉš Fíĺéš: Ṕáúšé ĺíńķ···</translation>
         </message>
         <message>
-            <source>Switch shell</source>
-            <translation>Ĥíĉš Fíĺéš: Šŵíţĉĥ šĥéĺĺ····</translation>
+            <source>Switch shell · Both sessions keep running</source>
+            <translation>Ĥíĉš Fíĺéš: Šŵíţĉĥ šĥéĺĺ · Ɓóţĥ šéššíóńš ķééṕ ŕúńńíńĝ··············</translation>
         </message>
         <message>
             <source>Hide terminal</source>
@@ -10709,8 +10719,8 @@ Changed: %2. Errors: %3.</source>
             <translation>Ĥíĉš Fíĺéš: Ĉĥéĉķšúm míšmáţĉĥ·····</translation>
         </message>
         <message>
-            <source>File changed or unsupported</source>
-            <translation>Ĥíĉš Fíĺéš: Ƒíĺé ĉĥáńĝéđ óŕ úńšúṕṕóŕţéđ·········</translation>
+            <source>File changed or unsupported. Check the file and verify again.</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒíĺé ĉĥáńĝéđ óŕ úńšúṕṕóŕţéđ. Ĉĥéĉķ ţĥé ƒíĺé áńđ ṽéŕíƒý áĝáíń.·····················</translation>
         </message>
         <message>
             <source>Unsafe, duplicate or unsupported file name</source>
@@ -12158,6 +12168,10 @@ Existing   %2</source>
             <translation>Ĥíĉš Fíĺéš: ĜṔŠ %1 · Áúţĥóŕ %2 · Đéṽíĉé %3··········</translation>
         </message>
         <message>
+            <source>Source metadata, including GPS, is not copied.</source>
+            <translation>Ĥíĉš Fíĺéš: Šóúŕĉé méţáđáţá, íńĉĺúđíńĝ ĜṔŠ, íš ńóţ ĉóṕíéđ.················</translation>
+        </message>
+        <message>
             <source>First 256 KiB of JPEG only. The copy uses pixels without source EXIF. Visible details remain.</source>
             <translation>Ĥíĉš Fíĺéš: Ƒíŕšţ 256 ĶíƁ óƒ ĴṔÉĜ óńĺý. Ţĥé ĉóṕý úšéš ṕíẋéĺš ŵíţĥóúţ šóúŕĉé ÉẊÍƑ. Ṽíšíƀĺé đéţáíĺš ŕémáíń.································</translation>
         </message>
@@ -12184,13 +12198,30 @@ Existing   %2</source>
             <translation>Ĥíĉš Fíĺéš: Óŕíĝíńáĺ šížé····</translation>
         </message>
         <message>
-            <source>Transparent areas will become white.</source>
-            <translation>Ĥíĉš Fíĺéš: Ţŕáńšṕáŕéńţ áŕéáš ŵíĺĺ ƀéĉómé ŵĥíţé.············</translation>
+            <source>%1 × %2 px</source>
+            <extracomment>%1 is the estimated output width and %2 the height in pixels.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: %1 × %2 ṕẋ···</translation>
+        </message>
+        <message>
+            <source>Output dimensions unavailable</source>
+            <translation>Ĥíĉš Fíĺéš: Óúţṕúţ đíméńšíóńš úńáṽáíĺáƀĺé··········</translation>
         </message>
         <message>
             <source>Output file: %1</source>
             <extracomment>%1 is the full output filename including the extension.</extracomment>
             <translation>Ĥíĉš Fíĺéš: Óúţṕúţ ƒíĺé: %1·····</translation>
+        </message>
+        <message>
+            <source>%1 · %2
+Transparent areas will become white.</source>
+            <extracomment>%1 is the output filename label and %2 the output dimensions.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: %1 · %2
+Ţŕáńšṕáŕéńţ áŕéáš ŵíĺĺ ƀéĉómé ŵĥíţé.···············</translation>
+        </message>
+        <message>
+            <source>%1 · %2</source>
+            <extracomment>%1 is the output filename label and %2 the output dimensions.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: %1 · %2··</translation>
         </message>
         <message>
             <source>File name</source>
@@ -12307,6 +12338,10 @@ Existing   %2</source>
         <message>
             <source>Refresh</source>
             <translation>Ĥíĉš Fíĺéš: Ŕéƒŕéšĥ··</translation>
+        </message>
+        <message>
+            <source>Filter folder</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒíĺţéŕ ƒóĺđéŕ····</translation>
         </message>
         <message>
             <source>Close</source>
@@ -12568,12 +12603,20 @@ Existing   %2</source>
             <translation>Ĥíĉš Fíĺéš: Ţĥé ŕéšúĺţ éẋĉééđš ţĥé ṕŕéṽíéŵ ĺímíţ.············</translation>
         </message>
         <message>
+            <source>Details</source>
+            <translation>Ĥíĉš Fíĺéš: Đéţáíĺš··</translation>
+        </message>
+        <message>
             <source>Git extension unavailable or timed out. Check hics-fm-git and libgit2.</source>
             <translation>Ĥíĉš Fíĺéš: Ĝíţ éẋţéńšíóń úńáṽáíĺáƀĺé óŕ ţíméđ óúţ. Ĉĥéĉķ ĥíĉš-ƒm-ĝíţ áńđ ĺíƀĝíţ2.························</translation>
         </message>
         <message>
             <source>Cannot read repository data. Refresh and try again.</source>
             <translation>Ĥíĉš Fíĺéš: Ĉáńńóţ ŕéáđ ŕéṕóšíţóŕý đáţá. Ŕéƒŕéšĥ áńđ ţŕý áĝáíń.·················</translation>
+        </message>
+        <message>
+            <source>Could not load Git status. Try again.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóúĺđ ńóţ ĺóáđ Ĝíţ šţáţúš. Ţŕý áĝáíń.············</translation>
         </message>
         <message>
             <source>Staged changes</source>
@@ -12622,6 +12665,10 @@ Existing   %2</source>
         <message>
             <source>Refresh</source>
             <translation>Ĥíĉš Fíĺéš: Ŕéƒŕéšĥ··</translation>
+        </message>
+        <message>
+            <source>Retry</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéţŕý·</translation>
         </message>
         <message>
             <source>Close</source>

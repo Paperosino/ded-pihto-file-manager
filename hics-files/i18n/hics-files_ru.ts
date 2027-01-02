@@ -79,6 +79,11 @@
             <translation>Подготовка просмотра</translation>
         </message>
         <message>
+            <source>Cloud file · %1. Load preview to view contents.</source>
+            <extracomment>%1 is the file size reported by the directory listing, before any download.</extracomment>
+            <translation>Файл в облаке · %1. Загрузите просмотр, чтобы увидеть содержимое.</translation>
+        </message>
+        <message>
             <source>File text preview</source>
             <translation>Текстовый предпросмотр файла</translation>
         </message>
@@ -1430,6 +1435,11 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
         <message>
             <source>The image could not be decoded.</source>
             <translation>Не удалось декодировать изображение.</translation>
+        </message>
+        <message>
+            <source>Cloud file · %1. Load preview to view contents.</source>
+            <extracomment>%1 is the file size reported by the directory listing, before any download.</extracomment>
+            <translation>Файл в облаке · %1. Загрузите просмотр, чтобы увидеть содержимое.</translation>
         </message>
         <message>
             <source>Cloud file. Load the preview to view its contents.</source>
@@ -10191,8 +10201,8 @@ Changed: %2. Errors: %3.</source>
             <translation>Приостановить связь</translation>
         </message>
         <message>
-            <source>Switch shell</source>
-            <translation>Сменить оболочку</translation>
+            <source>Switch shell · Both sessions keep running</source>
+            <translation>Сменить оболочку · Оба сеанса продолжат работу</translation>
         </message>
         <message>
             <source>Hide terminal</source>
@@ -10709,8 +10719,8 @@ Changed: %2. Errors: %3.</source>
             <translation>Сумма не совпадает</translation>
         </message>
         <message>
-            <source>File changed or unsupported</source>
-            <translation>Файл изменился или не поддерживается</translation>
+            <source>File changed or unsupported. Check the file and verify again.</source>
+            <translation>Файл изменился или не поддерживается. Проверьте файл и повторите сверку.</translation>
         </message>
         <message>
             <source>Unsafe, duplicate or unsupported file name</source>
@@ -12158,6 +12168,10 @@ Existing   %2</source>
             <translation>GPS — %1 · Автор — %2 · Устройство — %3</translation>
         </message>
         <message>
+            <source>Source metadata, including GPS, is not copied.</source>
+            <translation>Исходные метаданные, включая GPS, не копируются.</translation>
+        </message>
+        <message>
             <source>First 256 KiB of JPEG only. The copy uses pixels without source EXIF. Visible details remain.</source>
             <translation>Проверяются первые 256 КиБ JPEG. Копия создаётся из пикселей без исходного EXIF. Видимые детали остаются.</translation>
         </message>
@@ -12184,13 +12198,30 @@ Existing   %2</source>
             <translation>Исходный размер</translation>
         </message>
         <message>
-            <source>Transparent areas will become white.</source>
-            <translation>Прозрачные области станут белыми.</translation>
+            <source>%1 × %2 px</source>
+            <extracomment>%1 is the estimated output width and %2 the height in pixels.</extracomment>
+            <translation>%1 × %2 пикс.</translation>
+        </message>
+        <message>
+            <source>Output dimensions unavailable</source>
+            <translation>Размеры копии неизвестны</translation>
         </message>
         <message>
             <source>Output file: %1</source>
             <extracomment>%1 is the full output filename including the extension.</extracomment>
             <translation>Итоговый файл: %1</translation>
+        </message>
+        <message>
+            <source>%1 · %2
+Transparent areas will become white.</source>
+            <extracomment>%1 is the output filename label and %2 the output dimensions.</extracomment>
+            <translation>%1 · %2
+Прозрачные области станут белыми.</translation>
+        </message>
+        <message>
+            <source>%1 · %2</source>
+            <extracomment>%1 is the output filename label and %2 the output dimensions.</extracomment>
+            <translation>%1 · %2</translation>
         </message>
         <message>
             <source>File name</source>
@@ -12307,6 +12338,10 @@ Existing   %2</source>
         <message>
             <source>Refresh</source>
             <translation>Обновить</translation>
+        </message>
+        <message>
+            <source>Filter folder</source>
+            <translation>Фильтровать папку</translation>
         </message>
         <message>
             <source>Close</source>
@@ -12568,12 +12603,20 @@ Existing   %2</source>
             <translation>Результат превышает лимит предпросмотра.</translation>
         </message>
         <message>
+            <source>Details</source>
+            <translation>Подробности</translation>
+        </message>
+        <message>
             <source>Git extension unavailable or timed out. Check hics-fm-git and libgit2.</source>
             <translation>Расширение Git недоступно или не ответило вовремя. Проверьте hics-fm-git и libgit2.</translation>
         </message>
         <message>
             <source>Cannot read repository data. Refresh and try again.</source>
             <translation>Не удалось прочитать данные репозитория. Обновите список и повторите попытку.</translation>
+        </message>
+        <message>
+            <source>Could not load Git status. Try again.</source>
+            <translation>Не удалось получить состояние Git. Повторите попытку.</translation>
         </message>
         <message>
             <source>Staged changes</source>
@@ -12622,6 +12665,10 @@ Existing   %2</source>
         <message>
             <source>Refresh</source>
             <translation>Обновить</translation>
+        </message>
+        <message>
+            <source>Retry</source>
+            <translation>Повторить</translation>
         </message>
         <message>
             <source>Close</source>

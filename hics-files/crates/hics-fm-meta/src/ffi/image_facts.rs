@@ -80,11 +80,15 @@ pub extern "C" fn hics_preview_facts(gps: u8) -> i32 {
             .unwrap_or(0);
         // The C++ host does not run Rust's stdout shutdown hook.
         let mut out = std::io::stdout().lock();
-        return if out.write_all(&[b'0' + flags]).and_then(|()| out.flush()).is_ok() {
-            0
-        } else {
-            121
-        };
+        let (mut width, mut height) = size(&data).unwrap_or_default();
+        let orientation = exif(&data).and_then(|t| t.short(t.field(t.offset(4)?, 0x112, 3, 1)?));
+        if matches!(orientation, Some(5..=8)) {
+            std::mem::swap(&mut width, &mut height);
+        }
+        let mut reply = vec![b'0' + flags];
+        reply.extend(width.to_be_bytes());
+        reply.extend(height.to_be_bytes());
+        return if out.write_all(&reply).and_then(|()| out.flush()).is_ok() { 0 } else { 121 };
     }
     if gps == 2 {
         return rename_facts(&data);

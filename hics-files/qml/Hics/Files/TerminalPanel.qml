@@ -10,6 +10,7 @@ FocusScope {
     property var toggleKeys: []
     property var bridge: null
     property string folderPath: ""
+    property string promptPath: ""
     property bool connected: false
     property bool original: false
     property bool paused: false
@@ -83,6 +84,9 @@ FocusScope {
             panel.connected = true;
             panel.failed = false;
         }
+        function onTerminalPromptPath(path) {
+            panel.promptPath = path;
+        }
         function onTerminalLocation(uri) {
             if (panel.linked)
                 panel.navigate(uri);
@@ -111,17 +115,32 @@ FocusScope {
                 symbol: "terminal"
                 color: Theme.primary
             }
-            Label {
+            ColumnLayout {
                 Layout.fillWidth: true
-                text: panel.failed ? qsTr("Directory link failed. Check Zsh and folder access.") :
-                      syncShell.active && !panel.connected ? qsTr("Connecting…") :
-                      syncShell.visible ? (panel.linked ? qsTr("Zsh · Linked") : qsTr("Zsh · Paused")) :
-                                         qsTr("Terminal panel")
-                elide: Text.ElideRight
-                color: Theme.onSurface
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontNormal
-                font.weight: Font.DemiBold
+                Layout.minimumWidth: 0
+                spacing: 0
+                Label {
+                    Layout.fillWidth: true
+                    text: panel.failed ? qsTr("Directory link failed. Check Zsh and folder access.") :
+                          syncShell.active && !panel.connected ? qsTr("Connecting…") :
+                          syncShell.visible ? (panel.linked ? qsTr("Zsh · Linked") : qsTr("Zsh · Paused")) :
+                                             qsTr("Terminal panel")
+                    elide: Text.ElideRight
+                    color: Theme.onSurface
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.fontNormal
+                    font.weight: Font.DemiBold
+                }
+                Label {
+                    objectName: "terminalPromptPath"
+                    Layout.fillWidth: true
+                    visible: syncShell.visible && panel.promptPath.length > 0 && panel.promptPath !== panel.folderPath
+                    text: Format.displayPath(panel.promptPath)
+                    textFormat: Text.PlainText
+                    elide: Text.ElideMiddle
+                    color: Theme.mOnSurfaceVariant
+                    font.family: Theme.fontFamily
+                }
             }
             ToolbarButton {
                 onClicked: panel.toggleLink()
@@ -141,7 +160,7 @@ FocusScope {
                 visible: syncShell.active
                 symbol: "swap_horiz"
                 compact: true
-                text: qsTr("Switch shell")
+                text: qsTr("Switch shell · Both sessions keep running")
             }
             ToolbarButton {
                 id: hideButton
@@ -232,6 +251,7 @@ FocusScope {
                         onFinished: Qt.callLater(function() {
                             if (syncShell.item === linkedDisplay) {
                                 syncShell.active = false;
+                                panel.promptPath = "";
                                 panel.bridge.stopTerminalLink();
                                 panel.resume();
                             }

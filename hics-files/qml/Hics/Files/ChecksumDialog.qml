@@ -27,7 +27,7 @@ Dialog {
         case "ok": return qsTr("Verified")
         case "missing": return qsTr("File missing")
         case "mismatch": return qsTr("Checksum mismatch")
-        case "changed": return qsTr("File changed or unsupported")
+        case "changed": return qsTr("File changed or unsupported. Check the file and verify again.")
         case "path": return qsTr("Unsafe, duplicate or unsupported file name")
         case "selection": return qsTr("Check the selection in this folder.")
         case "root": return qsTr("Open a local folder.")

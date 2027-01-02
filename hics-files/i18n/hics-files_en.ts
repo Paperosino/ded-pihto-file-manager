@@ -79,6 +79,11 @@
             <translation>Preparing preview</translation>
         </message>
         <message>
+            <source>Cloud file · %1. Load preview to view contents.</source>
+            <extracomment>%1 is the file size reported by the directory listing, before any download.</extracomment>
+            <translation>Cloud file · %1. Load preview to view contents.</translation>
+        </message>
+        <message>
             <source>File text preview</source>
             <translation>File text preview</translation>
         </message>
@@ -1418,6 +1423,11 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
         <message>
             <source>The image could not be decoded.</source>
             <translation>The image could not be decoded.</translation>
+        </message>
+        <message>
+            <source>Cloud file · %1. Load preview to view contents.</source>
+            <extracomment>%1 is the file size reported by the directory listing, before any download.</extracomment>
+            <translation>Cloud file · %1. Load preview to view contents.</translation>
         </message>
         <message>
             <source>Cloud file. Load the preview to view its contents.</source>
@@ -10144,8 +10154,8 @@ Changed: %2. Errors: %3.</translation>
             <translation>Pause link</translation>
         </message>
         <message>
-            <source>Switch shell</source>
-            <translation>Switch shell</translation>
+            <source>Switch shell · Both sessions keep running</source>
+            <translation>Switch shell · Both sessions keep running</translation>
         </message>
         <message>
             <source>Hide terminal</source>
@@ -10662,8 +10672,8 @@ Changed: %2. Errors: %3.</translation>
             <translation>Checksum mismatch</translation>
         </message>
         <message>
-            <source>File changed or unsupported</source>
-            <translation>File changed or unsupported</translation>
+            <source>File changed or unsupported. Check the file and verify again.</source>
+            <translation>File changed or unsupported. Check the file and verify again.</translation>
         </message>
         <message>
             <source>Unsafe, duplicate or unsupported file name</source>
@@ -12111,6 +12121,10 @@ Existing   %2</translation>
             <translation>GPS %1 · Author %2 · Device %3</translation>
         </message>
         <message>
+            <source>Source metadata, including GPS, is not copied.</source>
+            <translation>Source metadata, including GPS, is not copied.</translation>
+        </message>
+        <message>
             <source>First 256 KiB of JPEG only. The copy uses pixels without source EXIF. Visible details remain.</source>
             <translation>First 256 KiB of JPEG only. The copy uses pixels without source EXIF. Visible details remain.</translation>
         </message>
@@ -12137,13 +12151,30 @@ Existing   %2</translation>
             <translation>Original size</translation>
         </message>
         <message>
-            <source>Transparent areas will become white.</source>
-            <translation>Transparent areas will become white.</translation>
+            <source>%1 × %2 px</source>
+            <extracomment>%1 is the estimated output width and %2 the height in pixels.</extracomment>
+            <translation>%1 × %2 px</translation>
+        </message>
+        <message>
+            <source>Output dimensions unavailable</source>
+            <translation>Output dimensions unavailable</translation>
         </message>
         <message>
             <source>Output file: %1</source>
             <extracomment>%1 is the full output filename including the extension.</extracomment>
             <translation>Output file: %1</translation>
+        </message>
+        <message>
+            <source>%1 · %2
+Transparent areas will become white.</source>
+            <extracomment>%1 is the output filename label and %2 the output dimensions.</extracomment>
+            <translation>%1 · %2
+Transparent areas will become white.</translation>
+        </message>
+        <message>
+            <source>%1 · %2</source>
+            <extracomment>%1 is the output filename label and %2 the output dimensions.</extracomment>
+            <translation>%1 · %2</translation>
         </message>
         <message>
             <source>File name</source>
@@ -12260,6 +12291,10 @@ Existing   %2</translation>
         <message>
             <source>Refresh</source>
             <translation>Refresh</translation>
+        </message>
+        <message>
+            <source>Filter folder</source>
+            <translation>Filter folder</translation>
         </message>
         <message>
             <source>Close</source>
@@ -12521,12 +12556,20 @@ Existing   %2</translation>
             <translation>The result exceeds the preview limit.</translation>
         </message>
         <message>
+            <source>Details</source>
+            <translation>Details</translation>
+        </message>
+        <message>
             <source>Git extension unavailable or timed out. Check hics-fm-git and libgit2.</source>
             <translation>Git extension unavailable or timed out. Check hics-fm-git and libgit2.</translation>
         </message>
         <message>
             <source>Cannot read repository data. Refresh and try again.</source>
             <translation>Cannot read repository data. Refresh and try again.</translation>
+        </message>
+        <message>
+            <source>Could not load Git status. Try again.</source>
+            <translation>Could not load Git status. Try again.</translation>
         </message>
         <message>
             <source>Staged changes</source>
@@ -12575,6 +12618,10 @@ Existing   %2</translation>
         <message>
             <source>Refresh</source>
             <translation>Refresh</translation>
+        </message>
+        <message>
+            <source>Retry</source>
+            <translation>Retry</translation>
         </message>
         <message>
             <source>Close</source>

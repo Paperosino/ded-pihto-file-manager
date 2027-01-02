@@ -60,6 +60,7 @@ public:
     Q_INVOKABLE QString startTerminalLink();
     Q_INVOKABLE void stopTerminalLink();
     Q_INVOKABLE bool followFolder(const QString& path);
+    Q_SIGNAL void terminalPromptPath(const QString& path);
     Q_SIGNAL void terminalLocation(const QString& uri);
     Q_SIGNAL void terminalLinkFailed();
     Q_SIGNAL void terminalLinkReady();

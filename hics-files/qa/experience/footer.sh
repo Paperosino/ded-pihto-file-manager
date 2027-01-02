@@ -140,6 +140,12 @@ elif [[ $3 == caption ]]; then
     printf text > "$base/home/note.txt"
 elif [[ $3 == project-* ]]; then
     for name in set.01.NEF set.01.jpg set.01.XmP set.01.txt SET.01.cr2 other.jpg other.jpeg; do printf "%s" "$name" >"$base/home/$name"; done
+    if [[ $3 == project-limit ]]; then
+        python3 -B -c 'from pathlib import Path
+import sys
+for i in range(9992):
+    (Path(sys.argv[1]) / f"extra-{i}").touch()' "$base/home"
+    fi
     mkdir "$base/home/set.01.dng"
     ln -s set.01.NEF "$base/home/set.01.raw"
     sha256sum "$base/home/"*.{NEF,jpg,XmP,txt,cr2,jpeg,raw} >"$base/originals.sha"

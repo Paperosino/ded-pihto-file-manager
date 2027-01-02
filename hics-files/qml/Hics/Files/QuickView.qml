@@ -1048,7 +1048,7 @@ Dialog {
                 compact: externalMetrics.advanceWidth(text) + Theme.scaled(360) > quickView.width
                 symbol: compact ? "open_in_new" : ""
                 text: qsTr("Open externally")
-                visible: !quickView.directory && !preview.busy && (preview.errorCode === "timeout"
+                visible: !quickView.directory && !preview.busy && (quickView.imageFailed || preview.errorCode === "timeout"
                                                                    || preview.errorCode
                                                                    === "invalid_media")
             }

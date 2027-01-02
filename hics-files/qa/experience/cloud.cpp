@@ -170,6 +170,11 @@ static void probe(QQuickWindow *w, QQmlEngine *) {
                    !preview->property("busy").toBool();
           },
           "explicit cloud preview");
+      wait([&] {
+        auto *status = w->findChild<QQuickItem *>(mode + "PreviewStatus");
+        return status && status->isVisible() &&
+               status->property("text").toString().simplified().contains("· 7 Б.");
+      }, "cloud file size before loading");
       bool reachable = false;
       for (auto *button : w->findChildren<QQuickItem *>())
         if (button->isVisible() && button->isEnabled() &&

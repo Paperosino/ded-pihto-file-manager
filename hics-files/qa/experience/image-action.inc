@@ -28,6 +28,8 @@ if (qgetenv("FOOTER_MODE").startsWith("image")) {
   require(item("imagePages")->property("count").toInt() == (pdf ? 2 : 1), "source count");
   if (qgetenv("FOOTER_MODE") == "image-private") {
     auto *note = item("imagePrivacy");
+    require(item("imageOutputSummary")->property("text").toString().contains("96 × 192"),
+            "EXIF orientation applied to output dimensions");
     require(dialog->property("privacy").toInt() == 7 && note->isVisible() &&
             note->property("text").toString().contains("GPS"), "three EXIF flags");
     name->setProperty("text", "result");
@@ -50,6 +52,16 @@ if (qgetenv("FOOTER_MODE").startsWith("image")) {
     for (int i = 0; i < 6; ++i) click(item("imageResize"));
   }
   name->setProperty("text", "result");
+  if (!pdf) {
+    auto output = [&] { return item("imageOutputSummary")->property("text").toString(); };
+    require(dialog->property("privacy").toInt() == -3, "PNG skips JPEG-specific warning");
+    require(QTest::qWaitFor([&] { return output().contains("result.png") &&
+        output().contains("160 × 320"); }), "rotated output size");
+    dialog->setProperty("format", "jpeg");
+    require(output().contains("result.jpeg") && output().contains("160 × 320") &&
+            output().contains('\n'), "JPEG warning preserves output name");
+    dialog->setProperty("format", "png");
+  }
   frame();
   w->grabWindow().save("/work/image.png");
   auto done = [&] { return !folder->property("creatingDirectory").toBool(); };

@@ -63,8 +63,17 @@ static void probe(QQuickWindow *w, QQuickItem *view) {
   auto idle = [&] { return !dialog->property("running").toBool(); };
   wait(idle, "git status");
   if (qEnvironmentVariableIsSet("NO_PLUGIN")) {
-    if (!dialog->property("issue").toString().contains("hics-fm-git"))
+    if (!dialog->property("unavailable").toBool() ||
+        dialog->property("issue").toString().contains("hics-fm-git") ||
+        dialog->property("issue").toString().isEmpty())
       qFatal("missing plugin not reported");
+    click("gitDetails");
+    wait([&] { return item("gitDiagnostic") && item("gitDiagnostic")->isVisible() &&
+                      item("gitDiagnostic")->property("text").toString().contains("hics-fm-git"); },
+         "technical details");
+    click("gitRefresh");
+    wait([&] { return idle() && dialog->property("unavailable").toBool() &&
+                      item("gitDetails") && !item("gitDetails")->property("checked").toBool(); }, "retry");
     w->grabWindow().save("/work/missing.png");
   } else {
     wait(
