@@ -41,7 +41,22 @@ int main(int argc, char** argv) {
     const auto previewBytes = scheme("00bbcc");
     if (!preview.open(QIODevice::WriteOnly) || preview.write(previewBytes) != previewBytes.size()) return 39;
     preview.close();
+    // A cached scheme and a stale session fallback must not opt KDE into HICS.
+    qputenv("XDG_SESSION_DESKTOP", "hics");
+    qputenv("XDG_CURRENT_DESKTOP", "KDE:NotHICS");
+    {
+        HicsPalette other;
+        if (other.shellSession()) return 81;
+    }
+    qunsetenv("XDG_CURRENT_DESKTOP");
+    {
+        HicsPalette fallback;
+        if (!fallback.shellSession()) return 82;
+    }
+    qputenv("XDG_CURRENT_DESKTOP", "HICS:Hyprland");
+    qunsetenv("XDG_SESSION_DESKTOP");
     HicsPalette palette;
+    if (!palette.shellSession()) return 83;
     int stage = missingAtStart ? -1 : 0;
     QObject::connect(&palette, &HicsPalette::coloursChanged, &app, [&] {
         const auto value = palette.colours().value("surface").toString();

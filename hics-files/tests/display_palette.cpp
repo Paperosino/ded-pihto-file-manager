@@ -22,6 +22,14 @@ int main() {
             high.value("outline") != high.value("onSurface")) return 4;
         results[name] = QJsonObject::fromVariantMap(applied);
         results[name+"-high"] = QJsonObject::fromVariantMap(high);
+        auto muted = base;
+        muted["term8"] = muted["term0"];
+        muted["onPrimaryFixedVariant"] = muted["primaryFixedDim"];
+        muted["outlineVariant"] = muted["surface"];
+        const auto corrected = displayPalette(muted, 0, !day, false);
+        if (!readable(corrected) || corrected["shadow"] != "#123456" ||
+            corrected["primary"] != muted["primary"] || corrected["surface"] != muted["surface"])
+            return 6;
         base["onSurface"] = base["surface"];
         if (readable(base)) return 5;
         results[name+"-repaired"] = QJsonObject::fromVariantMap(displayPalette(base,0,!day,false));

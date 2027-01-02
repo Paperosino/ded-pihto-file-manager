@@ -11,8 +11,10 @@ QtObject {
     readonly property FontLoader symbolFont: FontLoader {
         source: "qrc:/hics/files/fonts/MaterialSymbolsRounded.ttf"
     }
-    readonly property bool qtAppearance: typeof hicsPreferences !== "undefined" && hicsPreferences
+    readonly property bool forceQtAppearance: typeof hicsPreferences !== "undefined" && hicsPreferences
                                          && hicsPreferences.qtAppearance === true
+    readonly property bool qtAppearance: forceQtAppearance || (themeMode === 0
+                                         && hicsPalette.shellSession === false)
     readonly property SystemPalette systemColors: SystemPalette { colorGroup: SystemPalette.Active }
     readonly property string fontFamily: qtAppearance ? Qt.application.font.family : bodyFont.name
     readonly property string symbolFamily: symbolFont.name

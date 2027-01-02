@@ -54,6 +54,11 @@ QString HicsPalette::schemePath(const QString& state) {
     return state + "/hics/scheme.json";
 }
 HicsPalette::HicsPalette(QObject* parent) : QObject(parent) {
+    // A previous HICS login may leave a valid scheme on another desktop.
+    auto desktops = qEnvironmentVariable("XDG_CURRENT_DESKTOP").split(':', Qt::SkipEmptyParts);
+    if (desktops.isEmpty())
+        desktops.append(qEnvironmentVariable("XDG_SESSION_DESKTOP"));
+    m_shellSession = desktops.contains(QStringLiteral("hics"), Qt::CaseInsensitive);
     auto state = qEnvironmentVariable("XDG_STATE_HOME");
     if (!QDir::isAbsolutePath(state)) {
         const auto home = QDir::homePath();

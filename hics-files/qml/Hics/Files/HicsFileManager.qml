@@ -3251,14 +3251,14 @@ ApplicationWindow {
                                     objectName: "qtAppearanceAction"
                                     text: qsTr("Use Qt system appearance")
                                     checkable: true
-                                    checked: Theme.qtAppearance
+                                    checked: Theme.forceQtAppearance
                                     onTriggered: {
-                                        hicsPreferences.requestQtAppearance(!Theme.qtAppearance);
-                                        checked = Qt.binding(() => Theme.qtAppearance);
+                                        hicsPreferences.requestQtAppearance(!Theme.forceQtAppearance);
+                                        checked = Qt.binding(() => Theme.forceQtAppearance);
                                     }
                                 }
                                 HicsMenu {
-                                    enabled: !Theme.qtAppearance
+                                    enabled: !Theme.forceQtAppearance
                                     objectName: "colorSchemeMenu"
                                     title: qsTr("Color scheme")
                                     Repeater {

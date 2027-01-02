@@ -77,7 +77,7 @@ double luminance(const QColor& color) {
     return .2126*linear(color.redF()) + .7152*linear(color.greenF()) + .0722*linear(color.blueF());
 }
 
-bool readable(const QVariantMap& roles) {
+bool readable(const QVariantMap& roles, QStringList* failures = nullptr) {
     struct Pair { const char* ink; const char* layer; double minimum; };
     static constexpr Pair pairs[] = {
         {"onSurface", "surface", 4.5},
@@ -161,9 +161,32 @@ bool readable(const QVariantMap& roles) {
         values.insert(it.key(), luminance(QColor(it.value().toString())) + .05);
     for (const auto& pair : pairs) {
         const double a = values.value(pair.ink), b = values.value(pair.layer);
-        if (!a || !b || std::max(a,b) < pair.minimum * std::min(a,b)) return false;
+        if (!a || !b || std::max(a,b) < pair.minimum * std::min(a,b)) {
+            if (!failures) return false;
+            if (!failures->contains(pair.ink)) failures->append(pair.ink);
+        }
     }
-    return true;
+    return !failures || failures->isEmpty();
+}
+
+// Try the theme's own foreground first. Validate every pairing again because
+// one foreground can be used on multiple surfaces.
+void repairForegrounds(QVariantMap& roles) {
+    QStringList failures;
+    if (readable(roles, &failures)) return;
+    for (const auto& ink : failures) {
+        const auto original = roles.value(ink);
+        const auto peer = ink.startsWith("term") ? QStringLiteral("term15")
+                        : ink.endsWith("FixedVariant") ? ink.chopped(7)
+                        : QStringLiteral("onSurface");
+        for (const auto& candidate : {roles.value(peer), QVariant("#000000"), QVariant("#ffffff")}) {
+            roles[ink] = candidate;
+            QStringList remaining;
+            readable(roles, &remaining);
+            if (!remaining.contains(ink)) break;
+            roles[ink] = original;
+        }
+    }
 }
 
 QVariantMap displayPalette(QVariantMap roles, int mode, bool systemLight, bool high) {
@@ -171,12 +194,13 @@ QVariantMap displayPalette(QVariantMap roles, int mode, bool systemLight, bool h
     const bool light = saved ? luminance(QColor(roles.value("surface").toString())) > .35
                              : mode == 1 || (mode == 0 && systemLight);
     if (!saved) roles = builtinDisplay(light);
-    // Repair subdued shell outlines before considering a complete fallback.
+    if (saved && !high) repairForegrounds(roles);
     const auto normal = roles;
     if (high || !readable(roles)) {
         const auto ink = high ? QVariant(light ? "#000000" : "#ffffff") : roles.value("onSurface");
         roles["outline"] = roles["outlineVariant"] = ink;
         if (high) roles["onSurface"] = roles["onSurfaceVariant"] = ink;
+        if (saved) repairForegrounds(roles);
         if (!readable(roles)) {
             if (saved) return displayPalette({}, light ? 1 : 2, light, high);
             return normal;
