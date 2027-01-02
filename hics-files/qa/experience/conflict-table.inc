@@ -35,11 +35,12 @@ if (qgetenv("CHECK_MODE").startsWith("table")) {
     require(selected(), "copy command reachable in overflow");
     QTest::keyClick(w, Qt::Key_Return);
   }
+  require(!w->findChild<QQuickItem *>("copyDestinationPath"), "copy form deferred");
+  require(chooseFolder(w, nullptr, "/work/right", "copyTo"),"destination picker");
   auto field = w->findChild<QQuickItem *>("copyDestinationPath");
   auto job = w->findChild<QObject *>("copyJob");
   auto table = w->findChild<QObject *>("conflictTable");
   require(job && field && table, "copy controls");
-  require(chooseFolder(w, nullptr, "/work/right", "copyTo"),"destination picker");
   auto data = [](const QString &name) {
     QFile file("/work/right/" + name);
     return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();

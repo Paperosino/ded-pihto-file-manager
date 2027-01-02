@@ -19,13 +19,13 @@ static void probe(QQuickWindow *w, QQuickItem *) {
   auto item = [&](const char *id) { return w->findChild<QQuickItem *>(id); };
   auto *dialog = w->findChild<QObject *>("copyDialog");
   auto *job = w->findChild<QObject *>("copyJob");
-  auto *field = item("copyDestinationPath");
-  if (!dialog || !job || !field)
+  if (!dialog || !job)
     qFatal("missing copy controls");
   auto check = [&](bool ok, const char *reason) {
     if (ok)
       return;
-    qWarning() << reason << field->property("text")
+    auto *path = item("copyDestinationPath");
+    qWarning() << reason << (path ? path->property("text") : QVariant())
                << dialog->property("conflictsLeft")
                << job->property("conflictExceptions")
                << dialog->property("decisionNotice")
@@ -70,6 +70,8 @@ static void probe(QQuickWindow *w, QQuickItem *) {
   };
   toolbar("copyToButton");
   check(chooseFolder(w, nullptr, "/work", "copyTo"), "initial destination");
+  auto *field = item("copyDestinationPath");
+  check(field, "loaded copy destination");
   check(QTest::qWaitFor([&] { return dialog->property("opened").toBool(); }),
         "opened");
   auto enter = [&](QString text) {
