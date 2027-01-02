@@ -25,8 +25,7 @@ Dialog {
                                         + (dialog.extra.capabilities?.inheritable?.length || 0) > 0
                                         || dialog.extra.capabilities?.rootId != null || !
                                         !dialog.extra.capabilityIssue
-    readonly property bool hasStorage: metadata.kind === 2 || (metadata.kind === 1 &&
-                                                               !metadata.cloudFolder)
+    readonly property bool hasStorage: metadata.kind === 2
                                        || metadata.links.length > 0 || !!dialog.extra.allocated || (
                                            dialog.extra.regions?.length || 0) > 0
     readonly property bool hasAdditional: !!dialog.extra.attributes?.length || dialog.extra.project
@@ -98,8 +97,7 @@ Dialog {
     }
     function showUsageFor(uri, name) {
         showFor(uri, name);
-        pendingUsageUri = uri;
-        Qt.callLater(startPendingUsage);
+        usageRevealPending = true;
     }
 
     function startPendingUsage() {
@@ -109,7 +107,6 @@ Dialog {
         pendingUsageUri = "";
         if (uri === metadata.requestedUri && metadata.kind === 1 && !metadata.cloudFolder &&
                 !metadata.error.length && !metadata.measuring) {
-            page = 3;
             metadata.measure();
         }
     }
@@ -226,7 +223,7 @@ Dialog {
                     dialog.usageRevealPending = false;
                 }
             }
-            enabled: dialog.opened && dialog.usageRevealPending && usageLabel.visible
+            enabled: dialog.opened && dialog.usageRevealPending && usageLabel.visible && !metadata.measuring
             target: scroll.Window.window
         }
         Connections {
@@ -588,6 +585,83 @@ Dialog {
                                                       "Unavailable");
                         }
                         visible: metadata.kind !== 1
+                    }
+                    ColumnLayout {
+                        visible: metadata.kind === 1 && !metadata.cloudFolder
+                        Layout.fillWidth: true
+                        spacing: Theme.small
+                        Label {
+                            id: usageLabel
+                            function revealUsage() {
+                                if (!visible || !dialog.opened || !dialog.usageRevealPending)
+                                    return;
+                                fields.ensurePolished();
+                                const viewport = scroll.contentItem;
+                                const top = mapToItem(viewport, 0, 0).y;
+                                const bottom = top + height;
+                                let target = viewport.contentY;
+                                if (top < 0)
+                                    target += top;
+                                else if (bottom > viewport.height)
+                                    target += bottom - viewport.height;
+                                const maximum = Math.max(0, viewport.contentHeight
+                                                         - viewport.height);
+                                target = Math.max(0, Math.min(maximum, target));
+                                viewport.contentY = target;
+                            }
+                            onTextChanged: {
+                                if (dialog.usageRevealPending && usageLabel.text.length && metadata.kind === 1) {
+                                    Qt.callLater(revealUsage);
+                                }
+                            }
+                            // The first text change may be laid out with the previous height;
+                            // a wrapped pseudolocale or narrow label needs a second reveal.
+                            onHeightChanged: {
+                                if (dialog.usageRevealPending && usageLabel.text.length && metadata.kind === 1) {
+                                    Qt.callLater(revealUsage);
+                                }
+                            }
+                            objectName: "folderUsage"
+                            Layout.fillWidth: true
+                            color: metadata.usage === "error" || metadata.skipped > 0 ? Theme.error :
+                                                                                        Theme.mOnSurfaceVariant
+
+                            visible: metadata.measuring || metadata.usage.length > 0
+                            wrapMode: Text.Wrap
+                            text: {
+                                if (metadata.measuring)
+                                    return qsTr("Calculating space used…");
+                                if (metadata.usage === "error")
+                                    return qsTr("Could not measure all items. Try again.");
+                                if (!metadata.usage.length)
+                                    return "";
+                                const size = Format.dataSizeText(metadata.usage);
+                                //: %1 is the exact total including the localized byte unit.
+                                const exact = qsTr("Space used (unique files): %1").arg(size);
+                                //: %1 is the human-readable size, %2 the exact byte count.
+                                const total = Format.usesExactSizes() ? exact : qsTr(
+                                                                            "Space used (unique files): %1 (%2 bytes)").arg(
+                                                                            size).arg(
+                                                                            Format.exactBytesText(
+                                                                                metadata.usage));
+                                //: %1 is the subtotal with units, %2 counts skipped folders.
+                                return metadata.skipped > 0 ? qsTr(
+                                                                  "%1\nPartial result. Unavailable folders: %2").arg(
+                                                                  total).arg(metadata.skipped) :
+                                                              total;
+                            }
+                        }
+                        ToolbarButton {
+                            onClicked: {
+                                dialog.usageRevealPending = !metadata.measuring;
+                                metadata.measure();
+                            }
+                            enabled: !dialog.pendingUsageUri.length
+                            objectName: "folderMeasure"
+                            text: metadata.measuring ? qsTr("Cancel calculation") : qsTr(
+                                                           "Calculate space used")
+                            symbol: metadata.measuring ? "close" : "calculate"
+                        }
                     }
                     // REQ-META-028: the exact number of entries, read when the panel opens. The
                     // text may still end in "+" if the directory could not be read at all, in
@@ -1398,81 +1472,6 @@ Dialog {
                         value: metadata.links
                         visible: metadata.links.length > 0
                     }
-                    ColumnLayout {
-                        visible: metadata.kind === 1 && !metadata.cloudFolder
-                        Layout.fillWidth: true
-                        spacing: Theme.small
-                        ToolbarButton {
-                            onClicked: metadata.measure()
-                            objectName: "folderMeasure"
-                            text: metadata.measuring ? qsTr("Cancel calculation") : qsTr(
-                                                           "Calculate space used")
-                            symbol: metadata.measuring ? "close" : "calculate"
-                        }
-                        Label {
-                            id: usageLabel
-                            function revealUsage() {
-                                if (!visible || !dialog.opened || !dialog.usageRevealPending)
-                                    return;
-                                fields.ensurePolished();
-                                const viewport = scroll.contentItem;
-                                const top = mapToItem(viewport, 0, 0).y;
-                                const bottom = top + height;
-                                let target = viewport.contentY;
-                                if (top < 0)
-                                    target += top;
-                                else if (bottom > viewport.height)
-                                    target += bottom - viewport.height;
-                                const maximum = Math.max(0, viewport.contentHeight
-                                                         - viewport.height);
-                                target = Math.max(0, Math.min(maximum, target));
-                                viewport.contentY = target;
-                            }
-                            onTextChanged: {
-                                if (usageLabel.text.length && metadata.kind === 1) {
-                                    dialog.usageRevealPending = true;
-                                    Qt.callLater(revealUsage);
-                                }
-                            }
-                            // The first text change may be laid out with the previous height;
-                            // a wrapped pseudolocale or narrow label needs a second reveal.
-                            onHeightChanged: {
-                                if (usageLabel.text.length && metadata.kind === 1) {
-                                    dialog.usageRevealPending = true;
-                                    Qt.callLater(revealUsage);
-                                }
-                            }
-                            objectName: "folderUsage"
-                            Layout.fillWidth: true
-                            color: metadata.usage === "error" || metadata.skipped > 0 ? Theme.error :
-                                                                                        Theme.mOnSurfaceVariant
-
-                            visible: metadata.measuring || metadata.usage.length > 0
-                            wrapMode: Text.Wrap
-                            text: {
-                                if (metadata.measuring)
-                                    return qsTr("Calculating space used…");
-                                if (metadata.usage === "error")
-                                    return qsTr("Could not measure all items. Try again.");
-                                if (!metadata.usage.length)
-                                    return "";
-                                const size = Format.dataSizeText(metadata.usage);
-                                //: %1 is the exact total including the localized byte unit.
-                                const exact = qsTr("Space used (unique files): %1").arg(size);
-                                //: %1 is the human-readable size, %2 the exact byte count.
-                                const total = Format.usesExactSizes() ? exact : qsTr(
-                                                                            "Space used (unique files): %1 (%2 bytes)").arg(
-                                                                            size).arg(
-                                                                            Format.exactBytesText(
-                                                                                metadata.usage));
-                                //: %1 is the subtotal with units, %2 counts skipped folders.
-                                return metadata.skipped > 0 ? qsTr(
-                                                                  "%1\nPartial result. Unavailable folders: %2").arg(
-                                                                  total).arg(metadata.skipped) :
-                                                              total;
-                            }
-                        }
-                    }
                     ToolbarButton {
                         onClicked: metadata.calculateChecksum()
                         objectName: "propertiesChecksumButton"
@@ -1676,6 +1675,7 @@ Dialog {
                 objectName: "propertiesTab" + index
                 Layout.fillWidth: true
                 Layout.minimumWidth: Theme.touchTargetSize
+                Layout.minimumHeight: Theme.touchTargetSize
                 compact: pageStrip.iconsOnly
                 symbol: compact ? glyph : ""
                 Layout.preferredWidth: compact ? Theme.touchTargetSize : labelWidth
@@ -1802,7 +1802,11 @@ Dialog {
 
         objectName: "propertiesModel"
         onBusyChanged: {
-            if (!busy && dialog.pendingUsageUri)
+            // Each inspection clears the previous result, including refresh
+            // after editing metadata. Consume the URI once, never on tab changes.
+            if (busy)
+                dialog.pendingUsageUri = requestedUri;
+            else if (dialog.pendingUsageUri)
                 Qt.callLater(dialog.startPendingUsage);
         }
     }

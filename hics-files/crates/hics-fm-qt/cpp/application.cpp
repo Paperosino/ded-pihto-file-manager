@@ -8697,7 +8697,7 @@ void SmokeProbe::check() {
             QMetaObject::invokeMethod(metadata, "inspect", Q_ARG(QString, previousUri), Q_ARG(QString, previousName));
             auto* button = root->findChild<QQuickItem*>("propertiesButton");
             if (!button) { finishSmoke(42); return; }
-            if (!button->isVisible() && qEnvironmentVariableIsSet("HICS_FM_TEST_OWNERSHIP")) {
+            if (!button->isVisible()) {
                 // In the compact toolbar the command is in overflow, with no hit target here.
                 if (!view->property("activeFocus").toBool()) { finishSmoke(45); return; }
                 QKeyEvent down(QEvent::KeyPress, Qt::Key_Return, Qt::AltModifier);
@@ -8869,9 +8869,13 @@ void SmokeProbe::check() {
                 finishSmoke(45); return;
             }
             std::fprintf(stderr, "PASS: folder properties include hidden and dangling entries\n");
-            if (!propertiesPage(3)) return;
+            if (metadata->property("measuring").toBool() || metadata->property("usage").toString().isEmpty()) {
+                QTimer::singleShot(50, this, &SmokeProbe::check);
+                return;
+            }
             auto* button = root->findChild<QQuickItem*>("folderMeasure");
-            if (!button || !button->isVisible() || !button->isEnabled() || !metadata->property("usage").toString().isEmpty()) {
+            if (!button || !button->isVisible() || !button->isEnabled()
+                || metadata->property("usage").toString() != qEnvironmentVariable("HICS_FM_EXPECT_USAGE")) {
                 finishSmoke(45); return;
             }
             m_propertiesStage = 5;

@@ -79,6 +79,8 @@ static void probe(QQuickWindow *w, QQmlEngine *) {
     fprintf(stderr, "case %s\n", qPrintable(name));
     bool cloud = name.startsWith("dav:");
     auto uri = (cloud ? "file:///work/run/gvfs/" : "file:///work/home/") + name;
+    QSignalSpy measurements(m, SIGNAL(measuringChanged()));
+    check(measurements.isValid(), "measurement observer");
     check(QMetaObject::invokeMethod(d, "showFor", Q_ARG(QVariant, uri),
                                     Q_ARG(QVariant, name)),
           "show");
@@ -91,9 +93,24 @@ static void probe(QQuickWindow *w, QQmlEngine *) {
     check(m->property("error").toString().isEmpty() &&
               m->property("requestedUri").toString() == uri,
           "inspect");
-    check(!m->property("measuring").toBool() &&
-              m->property("usage").toString().isEmpty(),
-          "lazy");
+    QString usage;
+    if (name == "folder") {
+      wait([&] {
+        return !m->property("measuring").toBool() &&
+               !m->property("usage").toString().isEmpty();
+      }, "automatic folder measurement");
+      usage = m->property("usage").toString();
+      auto label = item("folderUsage");
+      check(d->property("page").toInt() == 0 && measurements.count() == 2 &&
+                usage.toULongLong() > 0 && label->isVisible() &&
+                rect(item("propertiesScroll")).contains(rect(label)) &&
+                label->property("text").toString().contains(QLocale().toString(usage.toULongLong())),
+            "automatic total visible in overview");
+    } else {
+      check(measurements.isEmpty() && !m->property("measuring").toBool() &&
+                m->property("usage").toString().isEmpty(),
+            "no scan for file, symlink or cloud");
+    }
     check(item("propertiesDisplayName")->property("text").toString() == name,
           "object name");
     if (name == "file") {
@@ -149,24 +166,22 @@ static void probe(QQuickWindow *w, QQmlEngine *) {
       next(3);
       grab(name + "-storage");
       if (name == "folder") {
+        check(!item("folderUsage")->isVisible() && !item("folderMeasure")->isVisible(),
+              "no duplicate in storage");
+        next(0);
+        check(item("folderUsage")->isVisible() && measurements.count() == 2 &&
+                  m->property("usage").toString() == usage,
+              "measurement retained");
         auto button = item("folderMeasure");
         visible(button);
         click(button);
-        next(0);
-        wait(
-            [&] {
-              return !m->property("measuring").toBool() &&
-                     !m->property("usage").toString().isEmpty();
-            },
-            "usage");
-        auto usage = m->property("usage").toString();
-        QTest::keyClick(w, Qt::Key_Tab,
-                        Qt::ControlModifier | Qt::ShiftModifier);
+        wait([&] { return measurements.count() == 4 &&
+                         m->property("usage").toString() == usage; },
+             "manual recalculation");
+        QTest::keyClick(w, Qt::Key_Tab, Qt::ControlModifier | Qt::ShiftModifier);
         frame();
-        check(d->property("page").toInt() == 3 &&
-                  item("folderUsage")->isVisible() &&
-                  m->property("usage").toString() == usage,
-              "measurement retained");
+        check(d->property("page").toInt() == 3 && measurements.count() == 4,
+              "backward tab without rescan");
       }
     }
     close();
