@@ -275,6 +275,7 @@ static void drive() {
         static QString finished;
         static int activated = 0;
         static int frames = 0;
+        static bool checkedStem = false;
         for (auto *window : QGuiApplication::allWindows()) {
             auto *w = qobject_cast<QQuickWindow *>(window);
             if (!w || !w->isVisible()) continue;
@@ -287,6 +288,7 @@ static void drive() {
                 qFatal("Unexpected portal request");
             if (previous != title) {
                 previous = title;
+                checkedStem = false;
                 activated = 0;
                 frames = 0;
             }
@@ -405,6 +407,19 @@ static void drive() {
                 auto *group = findItem(root, "portalCurrentFilter");
                 if (!group) qFatal("Missing save filter");
                 if (group->property("text").toString() == "JPEG") {
+                    // Opening the format menu deliberately moves focus on subsequent frames.
+                    if (!checkedStem) {
+                        auto *initial = findItem(root, "portalPickerSaveName");
+                        if (!initial || !initial->hasActiveFocus() ||
+                            initial->property("selectedText").toString() != "response") {
+                            w->grabWindow().save(output + ".stem.png");
+                            fprintf(stderr, "FAIL initial stem focus=%d selected=%s\n",
+                                    initial && initial->hasActiveFocus(),
+                                    initial ? qPrintable(initial->property("selectedText").toString()) : "-");
+                            qFatal("Expected suggested stem selected before editing");
+                        }
+                        checkedStem = true;
+                    }
                     if (activated) qFatal("Consent before filter selection");
                     chooseFirst(group, "Text");
                     return;
@@ -427,6 +442,15 @@ static void drive() {
             if (!w->grabWindow().save(output)) qFatal("Cannot save picker frame");
             finished = title;
             if (title == "cancel") QTest::keyClick(w, Qt::Key_Escape);
+#ifdef KEYBOARD_ONLY
+            else if (title == "save") {
+                auto *name = findItem(root, "portalPickerSaveName");
+                for (int step = 0; step < 32 && !name->hasActiveFocus(); ++step)
+                    QTest::keyClick(w, Qt::Key_Tab);
+                if (!name->hasActiveFocus()) qFatal("Save name unreachable");
+                QTest::keyClick(w, Qt::Key_Return);
+            }
+#endif
             else activate(w, confirm);
             return;
         }

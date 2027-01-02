@@ -21,7 +21,9 @@ Dialog {
     padding: Theme.spaceL
     modal: true
     closePolicy: saving ? Popup.NoAutoClose : Popup.CloseOnEscape
+    property string capturedKind: ""
     onOpened: {
+        capturedKind = "";
         destination = owner;
         location = owner.location;
         destination.clearCreationError();
@@ -39,9 +41,14 @@ Dialog {
         function onStateChanged() {
             if (!dialog.ready || !dialog.opened)
                 return;
-            field.text = dialog.reader.state === "png" ? qsTr("Screenshot.png") : qsTr("Text.txt");
+            const kind = dialog.reader.state;
+            if (dialog.capturedKind !== kind || !field.text.length) {
+                field.text = kind === "png" ? qsTr("Screenshot.png") : qsTr("Text.txt");
+                dialog.capturedKind = kind;
+            }
             field.forceActiveFocus();
-            field.select(0, field.text.lastIndexOf("."));
+            const dot = field.text.lastIndexOf(".");
+            field.select(0, dot > 0 ? dot : field.text.length);
         }
     }
     Connections {
@@ -147,10 +154,13 @@ Dialog {
                 }
             }
             ToolbarButton {
+                objectName: "clipboardReadAgain"
                 text: qsTr("Read again")
-                enabled: !dialog.saving && dialog.reader.state !== "reading" && dialog.sameFolder
+                enabled: !field.inputMethodComposing && !paste.confirmationBlocked &&
+                         !dialog.saving && dialog.reader.state !== "reading" && dialog.sameFolder
                 onClicked: {
                     dialog.destination.clearCreationError();
+                    paste.invalidateScope();
                     dialog.reader.capture();
                 }
             }

@@ -42,6 +42,7 @@ Dialog {
     property string sourceSummary: ""
     property bool deferLocalClose: false
     property bool confirmationAllowed: true
+    property TextField initialNameField: null
     property Item returnFocusItem
     property string confirmText: foldersOnly ? qsTr("Select folder") : qsTr("Open")
     property string accessibleName: foldersOnly ? qsTr("Select folder") : qsTr("Choose files")
@@ -312,7 +313,14 @@ Dialog {
             picker.goHome();
         if (!pathEdited)
             destinationInput.text = picker.location;
-        cancelButton.forceActiveFocus();
+        const field = initialNameField;
+        if (field && field.visible && field.enabled) {
+            field.forceActiveFocus();
+            const dot = field.text.lastIndexOf(".");
+            field.select(0, dot > 0 ? dot : field.text.length);
+        } else {
+            cancelButton.forceActiveFocus();
+        }
     }
     onAboutToHide: {
         pendingVisit = null;

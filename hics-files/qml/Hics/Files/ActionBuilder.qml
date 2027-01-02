@@ -115,6 +115,8 @@ Dialog {
     }
 
     onClosed: {
+        for (const field of [titleField, mime, minimum, maximum, raw])
+            field.policy.invalidateScope()
         invalidate()
         owner = null
         payload = ""
@@ -333,10 +335,13 @@ Dialog {
                 symbol: "edit"
             }
             ToolbarButton {
+                id: checkButton
                 onClicked: editor.checkDraft()
                 visible: !editor.inspecting
                 objectName: "builderCheck"
-                enabled: !editor.busy && (editor.importing ? !!raw.text : !!editor.chosen && !!titleField.text.trim() && minimum.acceptableInput && maximum.acceptableInput)
+                enabled: !editor.busy && (editor.importing ? [raw] : [titleField, mime, minimum, maximum])
+                         .every(f => !f.inputMethodComposing && !f.policy.confirmationBlocked)
+                         && (editor.importing ? !!raw.text : !!editor.chosen && !!titleField.text.trim() && minimum.acceptableInput && maximum.acceptableInput)
                 text: qsTr("Check")
             }
             ToolbarButton {
@@ -375,6 +380,18 @@ Dialog {
     component Field: TextField {
         id: field
         readonly property alias policy: pastePolicy
+        onAccepted: {
+            if (inputMethodComposing || policy.confirmationBlocked)
+                return;
+            const next = field === titleField ? mime : field === mime ? minimum :
+                         field === minimum ? maximum : null;
+            if (next) {
+                next.forceActiveFocus(Qt.TabFocusReason);
+                next.selectAll();
+            } else if (checkButton.enabled && checkButton.visible) {
+                checkButton.forceActiveFocus(Qt.TabFocusReason);
+            }
+        }
         onTextChanged: if (editor.review) editor.invalidate()
         Layout.fillWidth: true
         Layout.minimumWidth: 0

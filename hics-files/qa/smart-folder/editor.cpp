@@ -117,6 +117,11 @@ static void exercise(QQuickWindow *w) {
   if (create) {
     verify("Original", "needle", d + "/home", true);
     fill("smartFolderName", "Private");
+    get("smartFolderName")->forceActiveFocus();
+    QTest::keyClick(w, Qt::Key_Return);
+    wait([&] { return get("smartFolderQuery")->hasActiveFocus() &&
+                      get("smartFolderQuery")->property("selectedText") == "needle"; },
+         "edit query after name");
     if (!chooseFolder(w, get("smartFolderScope"), d + "/scope", "scopeFolder", true)
         || !chooseFolder(w, get("smartFolderScope"), d + "/scope", "scopeFolder"))
       std::exit(5);

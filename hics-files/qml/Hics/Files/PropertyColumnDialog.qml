@@ -120,8 +120,7 @@ Dialog {
                 id: input
                 onActiveFocusChanged: if (activeFocus)
                                           Qt.callLater(chooser.reveal, input)
-                Keys.onReturnPressed: if (applyButton.enabled)
-                                          chooser.apply()
+                onAccepted: if (applyButton.enabled) applyButton.click()
                 objectName: "propertyKey"
                 Layout.fillWidth: true
                 Layout.preferredHeight: Theme.scaled(Theme.touchTargetSize)
@@ -182,6 +181,7 @@ Dialog {
             symbol: "check"
             text: qsTr("Apply")
             enabled: chooser.valid && !chooser.pane.activeDirectoryModel.busy
+                     && !input.inputMethodComposing && !paste.confirmationBlocked
         }
     }
     FilenamePastePolicy {

@@ -3,6 +3,7 @@
 #include <QFile>
 #include <QGuiApplication>
 #include <QPointer>
+#include <QJSValue>
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QTest>
@@ -134,12 +135,21 @@ static void probe() {
           if (!view->hasActiveFocus())
             return;
           press(Qt::Key_F6);
-        } else if (step <= 7) {
+        } else if (step == 6) {
           if (!places)
             return;
-          fprintf(stderr, "index %d\n",
-                  places->property("currentIndex").toInt());
-          press(step == 6 ? Qt::Key_Down : Qt::Key_Return);
+          // Recent can share its heading, so Home has no fixed row number.
+          auto *row = places->property("currentItem").value<QQuickItem *>();
+          if (!row) return;
+          const auto id = row->property("record").value<QJSValue>().property("id").toString();
+          if (id != "home") {
+            const int index = places->property("currentIndex").toInt();
+            if (index + 1 >= places->property("count").toInt())
+              qFatal("Home missing from Places");
+            press(Qt::Key_Down);
+            return;
+          }
+          press(Qt::Key_Return);
         } else {
           if (path != "/work/home")
             return;
@@ -156,7 +166,17 @@ static void probe() {
         } else if (step <= 4) {
           if (!opened("fileContextMenu"))
             return;
+          if (step == 4 && (!w->activeFocusItem() ||
+              w->activeFocusItem()->objectName() != "contextMenuTransferAction"))
+            qFatal("Expected transfer submenu");
           press(step == 4 ? Qt::Key_Return : Qt::Key_Down);
+        } else if (step == 5) {
+          auto *action = w->activeFocusItem();
+          if (!action || action->property("actionId").toString() != "openWith") {
+            press(Qt::Key_Down);
+            return;
+          }
+          press(Qt::Key_Return);
         } else {
           if (!opened("applicationChooser"))
             return;

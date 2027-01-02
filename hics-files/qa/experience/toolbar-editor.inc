@@ -138,6 +138,9 @@ if (qgetenv("FOOTER_MODE").startsWith("toolbar-")) {
   }
   if (qgetenv("FOOTER_MODE").startsWith("toolbar-preset")) {
     const bool restart = qgetenv("FOOTER_MODE") == "toolbar-preset-restart";
+    // Keep the Copy button outside overflow when comparing restored layouts.
+    w->resize(2560, 900);
+    frame();
     auto presetButton = [&](const QString &key) {
       auto walk = [&](auto &&self, QQuickItem *node) -> QQuickItem * {
         if (node->isVisible() && node->objectName() == key) return node;
@@ -160,7 +163,11 @@ if (qgetenv("FOOTER_MODE").startsWith("toolbar-")) {
       require(!save->isEnabled(), "empty name");
       field->setProperty("text", QString("  Работа  "));
       frame();
-      click(save);
+      field->forceActiveFocus();
+      QTest::keyClick(w, Qt::Key_Enter);
+      frame();
+      require(field->hasActiveFocus() && field->property("text").toString().isEmpty(),
+              "preset saved by keypad");
       field->setProperty("text", QString("Работа"));
       frame();
       require(!save->isEnabled(), "duplicate name");

@@ -64,6 +64,10 @@ if (qgetenv("FOOTER_MODE") == "document") {
   openDoc("UTF-8");
   name->setProperty("text","текст.txt");
   require(!QFile::exists("/work/home/текст.txt") && w->grabWindow().save("/work/utf.png"), "text preview");
+  click(item("clipboardReadAgain"));
+  require(QTest::qWaitFor([&] { return name->hasActiveFocus() &&
+          name->property("text") == "текст.txt" &&
+          name->property("selectedText") == "текст"; }), "retain clipboard file stem");
   peer(false,"replacement");
   complete();
   QFile result("/work/home/текст.txt");

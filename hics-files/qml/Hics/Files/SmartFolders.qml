@@ -22,6 +22,8 @@ Dialog {
         backend.manageDefinitions("list");
     }
     function select(row) {
+        titleField.policy.invalidateScope();
+        queryField.policy.invalidateScope();
         original = row;
         titleField.text = row.name;
         queryField.text = row.query;
@@ -122,6 +124,10 @@ Dialog {
                 Caption { text: titleField.placeholderText }
                 Entry {
                     id: titleField
+                    onAccepted: if (!inputMethodComposing && !policy.confirmationBlocked) {
+                        queryField.forceActiveFocus(Qt.TabFocusReason);
+                        queryField.selectAll();
+                    }
                     objectName: "smartFolderName"
                     placeholderText: qsTr("Name")
                     maximumLength: 256
@@ -130,6 +136,7 @@ Dialog {
                 Caption { text: queryField.placeholderText }
                 Entry {
                     id: queryField
+                    onAccepted: if (save.enabled) save.forceActiveFocus(Qt.TabFocusReason)
                     objectName: "smartFolderQuery"
                     placeholderText: qsTr("Search query")
                 }

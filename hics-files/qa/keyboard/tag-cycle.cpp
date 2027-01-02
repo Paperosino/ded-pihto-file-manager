@@ -104,6 +104,8 @@ static void exercise(QQuickWindow *w, QQuickItem *view, QAbstractItemModel *mode
   key(Qt::Key_Home);
   wait([&] { return view->property("selectionCount").toInt() == 1
                     && view->property("currentIndex").toInt() == 0; }, "selection");
+  // Include the tag chips below the new size and allocation rows in the pixel capture.
+  w->resize(1280, 1200);
   key(Qt::Key_Return, Qt::AltModifier);
   wait([&] {
     auto *edit = w->findChild<QQuickItem *>("editMetadata");

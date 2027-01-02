@@ -73,6 +73,10 @@ static void probe(QQuickWindow *w, QQuickItem *view) {
   if (item("shareConfirm")->isEnabled())
     qFatal("invalid address");
   item("shareAddress")->setProperty("text", "owner@example.org");
+  item("shareAddress")->forceActiveFocus();
+  QTest::keyClick(w, Qt::Key_Return);
+  if (!item("shareConfirm")->hasActiveFocus() || QFile::exists("/work/mail"))
+    qFatal("enter must focus confirmation without sending");
   w->grabWindow().save("/work/mail.png");
   QTest::keyClick(w, Qt::Key_Escape);
   show();

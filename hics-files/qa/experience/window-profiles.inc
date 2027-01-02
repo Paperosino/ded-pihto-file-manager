@@ -187,7 +187,12 @@ if (qgetenv("FOOTER_MODE").startsWith("window-profiles")) {
                        current().property("density").toInt() == 2; }, "fresh manual profile");
     check(panel->findChild<QQuickItem *>("windowProfileName")->setProperty("text", "Work"),
           "profile name");
-    press("saveWindowProfile");
+    auto *field = panel->findChild<QQuickItem *>("windowProfileName");
+    field->forceActiveFocus();
+    QTest::keyClick(w, Qt::Key_Return);
+    check(field->setProperty("text", "Next"), "next draft");
+    wait(ready, "save profile from keyboard");
+    check(field->property("text") == "Next", "save must preserve next draft");
     check(state().property("named").property("Work").toVariant() == current().toVariant(), "named manual profile");
     press("exportWindowProfile");
     press("importWindowProfile");

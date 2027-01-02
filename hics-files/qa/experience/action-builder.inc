@@ -112,6 +112,9 @@ if (qgetenv("FOOTER_MODE").startsWith("builder-")) {
       frame();
     };
     write("builderName", "Pair");
+    item("builderName")->forceActiveFocus();
+    QTest::keyClick(w, Qt::Key_Return);
+    require(item("builderMime")->hasActiveFocus(), "next builder field");
     write("builderMime", "image/*");
     click(verify);
     ready();

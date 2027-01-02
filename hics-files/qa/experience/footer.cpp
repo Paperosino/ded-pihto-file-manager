@@ -248,6 +248,16 @@ static void setup() {
       if (!w || !w->isVisible())
         continue;
       auto *view = w->findChild<QQuickItem *>("folderView");
+      if (qgetenv("FOOTER_MODE").startsWith("window-profiles") &&
+          qgetenv("FOOTER_MODE").endsWith("-restart")) {
+        auto *other = w->findChild<QQuickItem *>("folderViewSecondary");
+        if (other && other->hasActiveFocus()) view = other;
+        static int attempts = 0;
+        if (++attempts == 60) {
+          qWarning() << "Profile startup focus" << w->activeFocusItem();
+          w->grabWindow().save("/work/startup.png");
+        }
+      }
       if (view && view->hasActiveFocus() && qmlEngine(view)) {
         timer->stop();
         probe(w, qmlEngine(view));

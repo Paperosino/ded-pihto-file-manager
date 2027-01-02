@@ -43,7 +43,9 @@ Dialog {
         if (!name || presets.length >= 16 || presets.some(p => p.name === name)) return
         const saved = {name, compact:draft.compact, small:draft.small, full:draft.full}
         draft = Object.assign({}, draft, {presets:presets.concat(saved)})
+        pastePolicy.invalidateScope()
         presetName.clear()
+        presetName.forceActiveFocus()
     }
     function loadPreset(saved: var): void {
         draft = Object.assign({}, draft, {compact:saved.compact, small:saved.small, full:saved.full})
@@ -196,6 +198,7 @@ Dialog {
     }
     Component.onCompleted: profile = JSON.parse(store.toolbarProfile() || "null")
     onClosed: {
+        pastePolicy.invalidateScope()
         catalog = false
         draft = null
     }
@@ -242,6 +245,7 @@ Dialog {
                 objectName: "toolbarPresetName"
                 placeholderText: qsTr("Layout name")
                 id: presetName
+                onAccepted: if (saveLayout.enabled) saveLayout.click()
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
                 maximumLength: 48
@@ -261,15 +265,25 @@ Dialog {
                 FilenamePastePolicy { id: pastePolicy; target: presetName; plainText: true }
             }
             ToolbarButton {
+                id: saveLayout
                 objectName: "toolbarPresetSave"
                 text: qsTr("Save layout")
                 symbol: "save"
                 enabled: presetName.text.trim().length > 0 && editor.presets.length < 16
+                    && !presetName.inputMethodComposing && !pastePolicy.confirmationBlocked
                     && !editor.presets.some(p => p.name === presetName.text.trim())
                 onClicked: editor.savePreset()
             }
         }
         TextPasteStatus { policy: pastePolicy }
+        Label {
+            visible: editor.managing && editor.presets.some(p => p.name === presetName.text.trim())
+            text: qsTranslate("WindowProfileDialog", "This name is already in use.")
+            color: Theme.error
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            Accessible.role: Accessible.AlertMessage
+        }
         Label {
             visible: editor.managing
             Layout.fillWidth: true

@@ -50,8 +50,11 @@ Dialog {
         submitted = false;
         open();
     }
+    readonly property bool canSubmit: !places.busy && targetUri.length > 0
+                                      && !name.inputMethodComposing && !sectionInput.inputMethodComposing
+                                      && !bookmarkNamePaste.confirmationBlocked && !bookmarkSectionPaste.confirmationBlocked
     function submit(copy = false) {
-        if (places.busy || !targetUri.length)
+        if (!canSubmit)
             return;
         problem = "";
         submitted = true;
@@ -268,7 +271,7 @@ Dialog {
                     id: copyBinding
                     onClicked: dialog.submit(true)
                     visible: !!dialog.current && dialog.chosenSection !== dialog.originalSection
-                    enabled: !dialog.places.busy
+                    enabled: dialog.canSubmit
                     objectName: "copyBinding"
                     text: qsTr("Also add to group")
                     symbol: "add"
@@ -293,7 +296,7 @@ Dialog {
                     text: qsTr("Save")
                     symbol: "check"
                     compact: dialog.width < Theme.scaled(360)
-                    enabled: !dialog.places.busy && dialog.targetUri.length > 0
+                    enabled: dialog.canSubmit
                 }
             }
         }

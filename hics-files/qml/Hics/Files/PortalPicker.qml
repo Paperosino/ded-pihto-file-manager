@@ -108,6 +108,7 @@ ApplicationWindow {
                 checking = destination.reviewPortalTargets(++serial, JSON.stringify(names));
                 checkFailed = !checking;
             }
+            initialNameField: saving && !batch ? nameField : null
             deferLocalClose: saving
             objectName: "portalPicker"
             controlPrefix: "portalPicker"
@@ -238,6 +239,7 @@ ApplicationWindow {
                 }
                 TextField {
                     id: nameField
+                    onAccepted: if (!inputMethodComposing && !namePaste.confirmationBlocked) picker.submit()
                     objectName: "portalPickerSaveName"
                     Keys.onEscapePressed: event => {
                         event.accepted = !inputMethodComposing;

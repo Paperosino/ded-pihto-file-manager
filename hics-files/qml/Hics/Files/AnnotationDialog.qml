@@ -311,8 +311,16 @@ Dialog {
             Input {
                 id: first
                 visible: !tagPicker.visible
-                Keys.onReturnPressed: if (second.visible)
-                                          second.forceActiveFocus()
+                onAccepted: {
+                    if (inputMethodComposing || firstPaste.confirmationBlocked)
+                        return;
+                    if (second.visible) {
+                        second.forceActiveFocus(Qt.TabFocusReason);
+                        second.selectAll();
+                    } else if (save.enabled) {
+                        save.forceActiveFocus(Qt.TabFocusReason);
+                    }
+                }
                 objectName: "annotationFirst"
                 ContextMenu.menu: TextPasteMenu {
                     editor: first
@@ -326,6 +334,7 @@ Dialog {
             }
             Input {
                 id: second
+                onAccepted: if (save.enabled) save.forceActiveFocus(Qt.TabFocusReason)
                 objectName: "annotationSecond"
                 ContextMenu.menu: TextPasteMenu {
                     editor: second
@@ -387,6 +396,8 @@ Dialog {
             symbol: "check"
             destructive: !tagPicker.visible
             enabled: !editor.pending && editor.metadata.annotationStatus !== 6
+                     && !first.inputMethodComposing && !second.inputMethodComposing
+                     && !firstPaste.confirmationBlocked && !secondPaste.confirmationBlocked
                      && editor.metadata.annotationStatus !== 4 && (tagPicker.visible
                                                                    ? tagPicker.names.length > 0
                                                                      && tagPicker.tone

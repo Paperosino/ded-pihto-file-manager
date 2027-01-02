@@ -56,8 +56,10 @@ Dialog {
         }
         return ""
     }
+    property string submittedName: ""
     function run(op: string, value: var): void {
         if (!ready) return
+        if (op === "windowSave") submittedName = profileName.text
         request = op
         status = ""
         failed = false
@@ -123,7 +125,10 @@ Dialog {
             contexts.profile = state.current.layout.menus
         }
         if (owner) owner.accept()
-        if (op === "windowSave") profileName.clear()
+        if (op === "windowSave" && profileName.text === submittedName && !profileName.inputMethodComposing) {
+            paste.invalidateScope()
+            profileName.clear()
+        }
         if (op !== "windowRead") status = qsTr("Saved")
     }
     Component.onCompleted: Qt.callLater(refresh)
@@ -253,6 +258,7 @@ Dialog {
                     width: parent.width
                     TextField {
                         id: profileName
+                        onAccepted: if (saveProfile.enabled) saveProfile.click()
                         objectName: "windowProfileName"
                         placeholderText: qsTr("Profile name")
                         Accessible.name: placeholderText
@@ -272,9 +278,11 @@ Dialog {
                         FilenamePastePolicy { id: paste; target: profileName; plainText: true }
                     }
                     ToolbarButton {
+                        id: saveProfile
                         objectName: "saveWindowProfile"
                         text: qsTr("Save current")
-                        enabled: panel.ready && !!panel.state && !!profileName.text.trim() && !paste.confirmationBlocked
+                        enabled: panel.ready && !!panel.state && !!profileName.text.trim()
+                                 && !profileName.inputMethodComposing && !paste.confirmationBlocked
                         onClicked: panel.run("windowSave", {before: panel.state.current, name: profileName.text.trim()})
                     }
                 }

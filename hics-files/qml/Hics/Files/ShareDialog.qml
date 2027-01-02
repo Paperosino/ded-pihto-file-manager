@@ -49,9 +49,10 @@ Dialog {
         route = kind;
         destination = label;
         device = key;
-        if (kind === "mail")
+        if (kind === "mail") {
             address.forceActiveFocus();
-        else
+            address.selectAll();
+        } else
             cancel.forceActiveFocus();
     }
     function confirm() {
@@ -142,6 +143,7 @@ Dialog {
                 }
                 TextField {
                     id: address
+                    onAccepted: if (proceed.enabled) proceed.forceActiveFocus(Qt.TabFocusReason)
                     objectName: "shareAddress"
                     Layout.fillWidth: true
                     visible: dialog.route === "mail"
@@ -213,7 +215,8 @@ Dialog {
                 onClicked: dialog.confirm()
                 objectName: "shareConfirm"
                 enabled: !!dialog.route && !dialog.sending && !dialog.launcher.preparing
-                         && !dialog.launcher.portalBusy && (dialog.route !== "mail" || address.acceptableInput)
+                         && !dialog.launcher.portalBusy && (dialog.route !== "mail" ||
+                            (address.acceptableInput && !address.inputMethodComposing && !paste.confirmationBlocked))
                 text: dialog.route === "device" ? qsTr("Send") : qsTr("Continue")
                 checked: enabled
             }
