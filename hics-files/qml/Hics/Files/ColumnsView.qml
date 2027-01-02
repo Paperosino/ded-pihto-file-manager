@@ -868,7 +868,7 @@ FocusScope {
                 Accessible.name: text
             }
         }
-        Label {
+        CopyableMessage {
             objectName: "columnsError"
             Layout.fillWidth: true
             visible: columns.error.length > 0

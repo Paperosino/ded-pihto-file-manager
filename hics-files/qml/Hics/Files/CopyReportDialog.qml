@@ -281,7 +281,7 @@ Dialog {
                     }
                     Item { Layout.fillWidth: true }
                 }
-                Label {
+                CopyableMessage {
                     Layout.fillWidth: true
                     visible: dialog.summary.error.length > 0
                     text: dialog.summary.error
@@ -392,7 +392,7 @@ Dialog {
             objectName: "copyReportPasteStatus"
             policy: reportSearchPaste
         }
-        Label {
+        CopyableMessage {
             Layout.fillWidth: true
             visible: dialog.showResults && dialog.copyJob.reportPageError.length > 0
             text: dialog.copyJob.reportPageError

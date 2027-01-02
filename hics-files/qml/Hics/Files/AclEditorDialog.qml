@@ -702,7 +702,7 @@ Dialog {
             compact: editor.shortForm
         }
         }
-            Label {
+            CopyableMessage {
             Layout.fillWidth: true
             visible: editor.localError.length > 0
             text: editor.localError

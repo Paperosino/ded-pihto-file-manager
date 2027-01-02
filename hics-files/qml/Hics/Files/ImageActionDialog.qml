@@ -236,7 +236,10 @@ Dialog {
         TextPasteStatus {
             policy: paste
         }
-        Note {
+        CopyableMessage {
+            Layout.fillWidth: true
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontBodyLarge
             visible: text.length > 0
             text: dialog.destination?.creationError ?? ""
             color: Theme.error

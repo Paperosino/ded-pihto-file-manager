@@ -354,7 +354,7 @@ Dialog {
                 text: qsTr("Keys use a–z, digits, dot, hyphen or underscore. Up to 64 characters.")
                 wrapMode: Text.Wrap
             }
-            Label {
+            CopyableMessage {
                 id: feedback
                 onTextChanged: if (feedback.text.length)
                                    Qt.callLater(editor.reveal, feedback)

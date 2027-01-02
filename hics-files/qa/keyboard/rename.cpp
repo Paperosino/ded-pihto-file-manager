@@ -16,9 +16,14 @@ static bool shows(QQuickItem *item, const QString &before,
                   const QString &after) {
   if (!item->isVisible())
     return false;
-  auto text = item->property("text").toString();
-  if (text.contains(before) && text.contains(after))
-    return true;
+  if (item->objectName() == "batchNameChange") {
+    auto matches = [&](const char *name, const QString &expected) {
+      auto *side = item->findChild<QQuickItem *>(name);
+      return side && side->isVisible() && side->width() > 0 && side->height() > 0 &&
+             side->property("text").toString() == QChar(0x2068) + expected + QChar(0x2069);
+    };
+    return matches("batchBefore", before) && matches("batchAfter", after);
+  }
   for (auto *child : item->childItems())
     if (shows(child, before, after))
       return true;

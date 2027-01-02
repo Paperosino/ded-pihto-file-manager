@@ -418,7 +418,8 @@ Dialog {
         anchors.leftMargin: Theme.space2XL
         anchors.rightMargin: Theme.space2XL
 
-        Label {
+        CopyableMessage {
+            FullTextHint {}
             Layout.fillWidth: true
             objectName: "trashPanelError"
             Layout.leftMargin: Theme.space2XL

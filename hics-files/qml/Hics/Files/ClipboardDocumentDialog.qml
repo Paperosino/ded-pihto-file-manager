@@ -136,7 +136,10 @@ Dialog {
             text: qsTr("The captured copy will be saved even if the clipboard changes.")
             color: Theme.onSurfaceVariant
         }
-        Note {
+        CopyableMessage {
+            Layout.fillWidth: true
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontBodyLarge
             visible: text.length > 0
             text: dialog.destination?.creationError ?? ""
             color: Theme.error

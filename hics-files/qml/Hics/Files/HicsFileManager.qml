@@ -7765,7 +7765,8 @@ ApplicationWindow {
             checkable: true
             compact: true
         }
-        Label {
+        CopyableMessage {
+            FullTextHint {}
             Layout.fillWidth: true
             visible: portalDetails.visible && portalDetails.checked
             text: activation.portalError

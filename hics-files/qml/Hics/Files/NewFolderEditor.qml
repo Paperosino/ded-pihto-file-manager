@@ -696,7 +696,7 @@ Rectangle {
                                                                                 qsTr("Creating folder…")
                 color: Theme.mOnSurfaceVariant
             }
-            Label {
+            CopyableMessage {
                 objectName: "renameInlineError"
                 Layout.fillWidth: true
                 visible: editor.directoryModel.creationError.length > 0

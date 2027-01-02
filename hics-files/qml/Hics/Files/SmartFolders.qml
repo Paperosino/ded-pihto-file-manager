@@ -85,7 +85,9 @@ Dialog {
             id: form
             width: scroll.availableWidth
             spacing: Theme.spaceS
-            Caption {
+            CopyableMessage {
+                Layout.fillWidth: true
+                font.family: Theme.fontFamily
                 visible: editor.issue.length > 0
                 text: editor.issue
                 color: Theme.error

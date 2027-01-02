@@ -1,6 +1,9 @@
 // REQ-KBD-131 §8.2.5. Observe the actual controls and pixels across restarts.
 #include <QAbstractItemModel>
+#include <QClipboard>
+#include <QContextMenuEvent>
 #include <QGuiApplication>
+#include <QMimeData>
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QTest>
@@ -145,6 +148,26 @@ static void exercise(QQuickWindow *w, QQuickItem *view, QAbstractItemModel *mode
         return opened("annotationEditor") && meta && meta->property("annotationStatus").toInt() == 3
                && issue && issue->isVisible() && !issue->property("text").toString().isEmpty();
       }, "destination exists");
+      seek("annotationIssue");
+      const auto message = w->activeFocusItem()->property("text").toString();
+      auto *clipboard = QGuiApplication::clipboard();
+      auto copied = [&] {
+        auto *data = clipboard->mimeData();
+        return data && data->text() == message && !data->hasUrls() && !data->hasHtml();
+      };
+      clipboard->clear();
+      key(Qt::Key_C, Qt::ControlModifier);
+      wait(copied, "plain diagnostic by Ctrl+C");
+      clipboard->clear();
+      const auto point = w->activeFocusItem()->mapToScene(
+          w->activeFocusItem()->boundingRect().center()).toPoint();
+      QContextMenuEvent menu(QContextMenuEvent::Keyboard, point, w->mapToGlobal(point));
+      QCoreApplication::sendEvent(w, &menu);
+      wait([&] { return focus() != "annotationIssue"; }, "diagnostic menu");
+      key(Qt::Key_Home);
+      key(Qt::Key_Return);
+      wait(copied, "plain diagnostic by context menu");
+      wait([&] { return focus() == "annotationIssue"; }, "diagnostic focus");
       key(Qt::Key_Escape);
     }
     wait([&] { return !opened("annotationEditor") && opened("propertiesDialog")

@@ -273,7 +273,7 @@ Dialog {
                 text: qsTr("Reading properties…")
                 visible: dialog.single && metadata.busy
             }
-            Label {
+            CopyableMessage {
                 Accessible.role: Accessible.AlertMessage
                 Layout.fillWidth: true
                 color: Theme.error
@@ -763,7 +763,7 @@ Dialog {
                             symbol: "close"
                         }
                     }
-                    Label {
+                    CopyableMessage {
                         Layout.fillWidth: true
                         objectName: "typeDetectionError"
                         visible: metadata.typeDetectionError.length > 0
@@ -1247,7 +1247,7 @@ Dialog {
                                 text: qsTr("Apply")
                             }
                         }
-                        Label {
+                        CopyableMessage {
                             Accessible.role: Accessible.AlertMessage
                             Layout.fillWidth: true
                             color: metadata.saving ? Theme.mOnSurfaceVariant : Theme.error
