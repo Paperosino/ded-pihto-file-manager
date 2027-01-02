@@ -11,6 +11,7 @@ export TMPDIR="$base/run"
 python3 -B scripts/view_profile.py "$base/config"
 probe=qa/experience/properties-tabs.cpp
 options=()
+printf test >"$base/run/Имя #1 50%.txt"
 printf test >"$base/home/file"; mkdir "$base/home/folder" "$base/run/gvfs" "$base/run/gvfs/dav:host=fixture"; ln -s file "$base/home/link"; mkdir "$base/home/folder/nested"
 dd if=/dev/urandom of="$base/home/folder/nested/child" bs=16384 count=1 conv=fsync status=none
 g++ -shared -fPIC -o "$base/probe.so" "$probe" $(pkg-config --cflags --libs Qt6Quick Qt6Test)

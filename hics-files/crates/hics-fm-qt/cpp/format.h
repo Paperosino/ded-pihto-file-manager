@@ -95,6 +95,7 @@ public:
     // Link payloads are literal filesystem strings, even if they look like URIs.
     Q_INVOKABLE QString displayLiteralPath(const QString& value) const;
     Q_INVOKABLE QString displayLocation(const QString& uri) const;
+    Q_INVOKABLE QString plainLocalPath(const QString& uri) const;
     Q_INVOKABLE QString displayPath(const QString& value) const;
     Q_INVOKABLE QString number(double value, int decimals = 0) const;
 

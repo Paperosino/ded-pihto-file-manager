@@ -523,10 +523,26 @@ Dialog {
                             wrapMode: Text.WrapAnywhere
                         }
                     }
-                    PropertyField {
+                    RowLayout {
                         Layout.fillWidth: true
-                        label: qsTr("Location")
-                        value: Format.displayLocation(metadata.requestedUri)
+                        spacing: Theme.spaceS
+                        PropertyField {
+                            Layout.fillWidth: true
+                            Layout.minimumWidth: 0
+                            label: qsTr("Location")
+                            value: Format.displayLocation(metadata.requestedUri)
+                        }
+                        ToolbarButton {
+                            readonly property string path: Format.plainLocalPath(metadata.requestedUri)
+                            objectName: "propertiesCopyPath"
+                            Layout.alignment: Qt.AlignBottom
+                            Layout.minimumHeight: Theme.touchTargetSize
+                            visible: path.length > 0
+                            compact: true
+                            text: qsTranslate("FileView", "Copy path")
+                            symbol: "content_copy"
+                            onClicked: Format.copyPlainPath(path)
+                        }
                     }
                     PropertyField {
                         objectName: "cloudStatus"
@@ -565,28 +581,41 @@ Dialog {
                             compact: dialog.width < Theme.scaled(400)
                         }
                     }
-                    // REQ-I18N-012/013: the human-readable size follows the locale, while the exact byte
-                    // count is always shown so there is no argument about the real number.
-                    PropertyField {
+                    GridLayout {
                         Layout.fillWidth: true
-                        label: qsTr("Size")
-                        objectName: "propertiesSizeField"
-                        value: {
-                            if (metadata.cloudFolder)
-                                return "—";
-                            const exact = Format.exactBytesText(metadata.size);
-                            if (!exact.length)
-                                return qsTr("Unavailable");
-                            const human = Format.dataSizeText(metadata.size);
-                            if (Format.usesExactSizes())
-                                return human;
-                            //: %1 is the human-readable size, %2 the exact byte count.
-                            return human.length ? qsTr("%1 (%2 bytes)").arg(human).arg(exact) : qsTr(
-                                                      "Unavailable");
-                        }
+                        columns: width >= Theme.scaled(380) ? 2 : 1
+                        columnSpacing: Theme.spaceL
                         visible: metadata.kind !== 1
+                        // REQ-I18N-012/013: the human-readable size follows the locale, while the exact byte
+                        // count is always shown so there is no argument about the real number.
+                        PropertyField {
+                            Layout.fillWidth: true
+                            label: qsTr("Size")
+                            objectName: "propertiesSizeField"
+                            value: {
+                                if (metadata.cloudFolder)
+                                    return "—";
+                                const exact = Format.exactBytesText(metadata.size);
+                                if (!exact.length)
+                                    return qsTr("Unavailable");
+                                const human = Format.dataSizeText(metadata.size);
+                                if (Format.usesExactSizes())
+                                    return human;
+                                //: %1 is the human-readable size, %2 the exact byte count.
+                                return human.length ? qsTr("%1 (%2 bytes)").arg(human).arg(exact) : qsTr(
+                                                          "Unavailable");
+                            }
+                        }
+                        PropertyField {
+                            Layout.fillWidth: true
+                            Layout.alignment: Qt.AlignTop
+                            objectName: "overviewAllocation"
+                            label: qsTr("Allocated on disk")
+                            visible: metadata.kind === 2 && !!dialog.extra.allocated
+                            value: visible ? Format.dataSizeText(dialog.extra.allocated) : ""
+                        }
                     }
-                    ColumnLayout {
+                    RowLayout {
                         visible: metadata.kind === 1 && !metadata.cloudFolder
                         Layout.fillWidth: true
                         spacing: Theme.small
@@ -660,18 +689,32 @@ Dialog {
                             objectName: "folderMeasure"
                             text: metadata.measuring ? qsTr("Cancel calculation") : qsTr(
                                                            "Calculate space used")
-                            symbol: metadata.measuring ? "close" : "calculate"
+                            compact: true
+                            Layout.minimumHeight: Theme.touchTargetSize
+                            symbol: metadata.measuring ? "close" : metadata.usage.length ? "refresh" : "calculate"
                         }
                     }
-                    // REQ-META-028: the exact number of entries, read when the panel opens. The
-                    // text may still end in "+" if the directory could not be read at all, in
-                    // which case the link count is the only bound available.
-                    PropertyField {
+                    GridLayout {
                         Layout.fillWidth: true
-                        objectName: "propertiesCountField"
-                        label: qsTr("Items")
-                        value: metadata.itemCount
-                        visible: metadata.itemCount.length > 0 && metadata.kind === 1
+                        columns: width >= Theme.scaled(380) ? 2 : 1
+                        columnSpacing: Theme.spaceL
+                        // REQ-META-028: the exact number of entries, read when the panel opens. The
+                        // text may still end in "+" if the directory could not be read at all, in
+                        // which case the link count is the only bound available.
+                        PropertyField {
+                            Layout.fillWidth: true
+                            objectName: "propertiesCountField"
+                            label: qsTr("Items")
+                            value: metadata.itemCount
+                            visible: metadata.itemCount.length > 0 && metadata.kind === 1
+                        }
+                        PropertyField {
+                            objectName: "overviewModified"
+                            Layout.fillWidth: true
+                            label: qsTr("Modified")
+                            visible: metadata.modified.length > 0
+                            value: visible ? Format.relativeTimeText(metadata.modified, Format.clockSeconds) : ""
+                        }
                     }
                     RowLayout {
                         Layout.fillWidth: true

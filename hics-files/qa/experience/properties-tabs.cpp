@@ -1,5 +1,7 @@
 #include <QAbstractItemModel>
+#include <QClipboard>
 #include <QGuiApplication>
+#include <QUrl>
 #include <QPointer>
 #include <QQmlEngine>
 #include <QQuickItem>
@@ -93,7 +95,7 @@ static void probe(QQuickWindow *w, QQmlEngine *) {
     check(m->property("error").toString().isEmpty() &&
               m->property("requestedUri").toString() == uri,
           "inspect");
-    QString usage;
+    QString usage, allocation;
     if (name == "folder") {
       wait([&] {
         return !m->property("measuring").toBool() &&
@@ -113,12 +115,29 @@ static void probe(QQuickWindow *w, QQmlEngine *) {
     }
     check(item("propertiesDisplayName")->property("text").toString() == name,
           "object name");
+    if (name == "file" || name == "folder") {
+      auto modified = item("overviewModified");
+      check(modified->isVisible() && !modified->property("value").toString().isEmpty(),
+            "modified in overview");
+      auto copy = item("propertiesCopyPath");
+      check(copy->isVisible() && rect(item("propertiesScroll")).contains(rect(copy)),
+            "path action in overview");
+      click(copy);
+      check(QGuiApplication::clipboard()->text() == "/work/home/" + name,
+            "copy current path");
+    }
     if (name == "file") {
       const auto size = item("propertiesSizeField");
       auto viewport = item("propertiesScroll");
       check(size->isVisible() && rect(viewport).contains(rect(size)) &&
                 size->property("value").toString().contains("4"),
             "initial size");
+      auto disk = item("overviewAllocation");
+      allocation = disk->property("value").toString();
+      check(disk->isVisible() && rect(viewport).contains(rect(disk)) &&
+                !rect(size).intersects(rect(disk)) &&
+                !disk->property("value").toString().isEmpty(),
+            "allocated next to logical size");
       for (int index = 0; index < 4; ++index) {
         auto tab = item(qPrintable(QString("propertiesTab%1").arg(index)));
         check(tab->isVisible() && tab->width() >= 44 && tab->height() >= 44 &&
@@ -165,6 +184,10 @@ static void probe(QQuickWindow *w, QQmlEngine *) {
     if (name != "link") {
       next(3);
       grab(name + "-storage");
+      if (name == "file")
+        check(item("propertiesAllocationField")->property("value").toString() ==
+                  allocation,
+              "same allocation on both tabs");
       if (name == "folder") {
         check(!item("folderUsage")->isVisible() && !item("folderMeasure")->isVisible(),
               "no duplicate in storage");
@@ -186,6 +209,24 @@ static void probe(QQuickWindow *w, QQmlEngine *) {
     }
     close();
   }
+  w->resize(480, 600);
+  frame();
+  const QString special = QStringLiteral("Имя #1 50%.txt");
+  const auto local = "/work/run/" + special;
+  const auto encoded = QUrl::fromLocalFile(local).toString(QUrl::FullyEncoded);
+  check(QMetaObject::invokeMethod(d, "showFor", Q_ARG(QVariant, encoded),
+                                  Q_ARG(QVariant, special)), "special name");
+  wait([&] { return d->property("opened").toBool() &&
+                    !m->property("busy").toBool(); }, "narrow overview");
+  auto copy = item("propertiesCopyPath");
+  check(copy->isVisible() && rect(item("propertiesScroll")).contains(rect(copy)),
+        "copy reachable on narrow window");
+  click(copy);
+  check(QGuiApplication::clipboard()->text() == local, "literal UTF-8 path");
+  grab("narrow-path");
+  close();
+  w->resize(1024, 600);
+  frame();
   auto v = item("folderView");
   v->forceActiveFocus();
   QTest::keyClick(w, Qt::Key_A, Qt::ControlModifier);

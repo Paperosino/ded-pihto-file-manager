@@ -703,10 +703,10 @@ QString FormatHelper::displayLocation(const QString& uri) const
                                           | QUrl::RemoveFragment | QUrl::FullyEncoded));
 }
 
-QString FormatHelper::displayPath(const QString& value) const
+QString FormatHelper::plainLocalPath(const QString& value) const
 {
-    // Presentation only. Never reinterpret remote authorities or fabricate a
-    // different name for invalid UTF-8, escaped separators or control bytes.
+    // Keep clipboard data free of presentation isolates. Never reinterpret
+    // remote authorities or invent a name for invalid UTF-8 or unsafe bytes.
     if (value.startsWith("file:///") && !value.startsWith("file:////")) {
         const auto encoded = value.sliced(7);
         static const QRegularExpression unsafe(QStringLiteral(
@@ -718,11 +718,17 @@ QString FormatHelper::displayPath(const QString& value) const
                 static const QRegularExpression controls(QStringLiteral(
                     R"([\p{Cc}\x{061c}\x{200e}\x{200f}\x{2028}-\x{202e}\x{2066}-\x{2069}])"));
                 if (!decoded.contains(controls))
-                    return displayLiteralPath(decoded);
+                    return decoded;
             }
         }
     }
-    return displayLiteralPath(value);
+    return {};
+}
+
+QString FormatHelper::displayPath(const QString& value) const
+{
+    const auto decoded = plainLocalPath(value);
+    return displayLiteralPath(decoded.isEmpty() ? value : decoded);
 }
 
 QString FormatHelper::displayLiteralPath(const QString& value) const
