@@ -73,7 +73,8 @@ ApplicationWindow {
     readonly property var refreshKeys: ["F5", "Ctrl+R"]
     // REQ-KBD-040: a non-F-key alternative exists for every F-key action.
     readonly property var fullscreenKeys: ["F11", "Ctrl+Shift+F11", "Ctrl+Shift+U"]
-    readonly property bool narrowPlaces: width < 700 || (splitOpen
+    readonly property bool narrowPlaces: width < Math.max(700, Theme.scaled(560))
+                                         || height < Theme.scaled(340) || (splitOpen
                                           && width < Theme.scaled(1120 + placesDivider.preferredBase))
     // Logical key codes shared with FileView (REQ-KBD-005); the view reads them from
     // the window so the palette registry and direct handlers own the same action code.

@@ -49,6 +49,30 @@ void exercise(QQuickWindow *w) {
         qFatal("frame");
     };
     grab("main");
+    auto *places = w->findChild<QQuickItem *>("widePlacesSidebar");
+    if (!places)
+      qFatal("missing places sidebar");
+    if (size == QSize(760, 520)) {
+      const bool compact = profile[1].toInt() >= 150;
+      if (places->isVisible() == compact ||
+          (compact && view->width() < size.width() * .9))
+        qCritical() << "FAIL places crowd file pane" << size << view->width();
+      if (compact) {
+        if (!w->property("narrowPlaces").toBool())
+          qFatal("places drawer unavailable");
+        QTest::keyClick(w, Qt::Key_F9);
+        if (!QTest::qWaitFor([&] {
+              auto *drawer = w->findChild<QQuickItem *>("narrowPlacesSidebar");
+              return drawer && drawer->isVisible() && w->activeFocusItem() &&
+                     drawer->isAncestorOf(w->activeFocusItem());
+            }))
+          qFatal("places drawer focus");
+        grab("places");
+        QTest::keyClick(w, Qt::Key_Escape);
+        if (!QTest::qWaitFor([&] { return view->hasActiveFocus(); }))
+          qFatal("places drawer return");
+      }
+    }
     for (auto *item : {button, path, view}) {
       auto bounds = item->mapRectToScene(item->boundingRect());
       qInfo() << size << item->objectName() << bounds << item->isVisible();

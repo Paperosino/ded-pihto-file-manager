@@ -104,7 +104,12 @@ static void probe(QQuickWindow *w, QQmlEngine *) {
     const QJSValue js = value.value<QJSValue>();
     return !js.isNull() && !js.isUndefined();
   };
+  const bool rtl = locale.startsWith("ar", Qt::CaseInsensitive);
+  if ((qGuiApp->layoutDirection() == Qt::RightToLeft) != rtl)
+    fail("unexpected layout direction");
   auto drag = [&](QQuickItem *item, int dx) {
+    if (rtl)
+      dx = -dx;
     const auto start = scenePoint(item);
     const auto end = start + QPoint(dx, 0);
     QTest::mouseMove(w, start);
@@ -257,7 +262,9 @@ static void probe(QQuickWindow *w, QQmlEngine *) {
   const QRectF side = sidebar->mapRectToScene(sidebar->boundingRect());
   const QRectF rail = handle->mapRectToScene(handle->boundingRect());
   const QRectF pane = view->mapRectToScene(view->boundingRect());
-  if (side.right() > rail.left() + 0.5 || rail.right() > pane.left() + 0.5)
+  const auto &before = rtl ? pane : side;
+  const auto &after = rtl ? side : pane;
+  if (before.right() > rail.left() + 0.5 || rail.right() > after.left() + 0.5)
     fail("width divider is not between Places and the file view");
   fprintf(stderr, "M %s locale=%s width=%.1f base=%d\n", qPrintable(phase),
           qPrintable(locale), initialWidth, initialBase);
@@ -282,11 +289,11 @@ static void probe(QQuickWindow *w, QQmlEngine *) {
     key(Qt::Key_Tab);
   wait([&] { return handle->hasActiveFocus(); }, "keyboard divider focus");
   capture("resize-focus");
-  key(Qt::Key_Right);
-  key(Qt::Key_Right);
+  key(rtl ? Qt::Key_Left : Qt::Key_Right);
+  key(rtl ? Qt::Key_Left : Qt::Key_Right);
   wait([&] { return handle->property("preferredBase").toInt() == initialBase + 32; },
        "keyboard grow");
-  key(Qt::Key_Left);
+  key(rtl ? Qt::Key_Right : Qt::Key_Left);
   wait([&] { return handle->property("preferredBase").toInt() == initialBase + 16; },
        "keyboard shrink");
   stable("keyboard resize");
