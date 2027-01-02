@@ -1346,6 +1346,37 @@ void SmokeProbe::check() {
 #include "smoke_selection_handoff.inc"
 #include "smoke_view_flush.inc"
 #include "smoke_filter_retention.inc"
+    const auto overflowEntry = [](QObject *menu, const QString &name) {
+        QQmlExpression command(qmlContext(menu), menu, QStringLiteral(
+            "(function() { for (let i = 0; i < count; ++i) {"
+            " const entry = itemAt(i);"
+            " if (entry?.action?.objectName === 'more-%1') return entry;"
+            " } return null; })()").arg(name));
+        return command.evaluate().value<QQuickItem*>();
+    };
+    // Both the original and the fresh process must reach the journal via the toolbar.
+    const auto openJournal = [&](int &stage, const auto &click, int failure) {
+        if (!stage) {
+            auto *direct = root->findChild<QQuickItem*>("recoveryButton");
+            stage = direct && direct->isVisible() ? 1 : 101;
+            if (!click(stage == 1 ? "recoveryButton" : "toolbarMore")) { finishSmoke(failure); return; }
+            if (stage == 101) QTimer::singleShot(0, this, &SmokeProbe::check);
+            return;
+        }
+        auto *menu = root->findChild<QObject*>("toolbarMoreMenu");
+        if (!menu || !menu->property("opened").toBool()) {
+            QTimer::singleShot(20, this, &SmokeProbe::check);
+            return;
+        }
+        auto *row = overflowEntry(menu, QStringLiteral("recoveryButton"));
+        if (!row || !row->isVisible() || !row->isEnabled()) { finishSmoke(failure); return; }
+        stage = 1;
+        row->forceActiveFocus();
+        QKeyEvent press(QEvent::KeyPress, Qt::Key_Space, Qt::NoModifier);
+        QKeyEvent release(QEvent::KeyRelease, Qt::Key_Space, Qt::NoModifier);
+        QCoreApplication::sendEvent(window, &press);
+        QCoreApplication::sendEvent(window, &release);
+    };
     // Separate process probe: load the explicitly saved snapshot through actual UI controls.
     if(qEnvironmentVariableIntValue("HICS_FM_SMOKE_RESTORE_REPORT")==1) {
         auto* recovery=root->findChild<QObject*>("recoveryDialog");
@@ -1361,7 +1392,10 @@ void SmokeProbe::check() {
             connect(job,SIGNAL(reportLoadingChanged()),this,SLOT(check()),Qt::QueuedConnection);
             connect(job,SIGNAL(reportPageErrorChanged()),this,SLOT(check()),Qt::QueuedConnection);
             connect(job,SIGNAL(reportPageChanged()),this,SLOT(check()),Qt::QueuedConnection);
-            m_restoreReportStage=1;if(!click("recoveryButton")){finishSmoke(412);return;}return;
+        }
+        if (!m_restoreReportStage || m_restoreReportStage == 101) {
+            openJournal(m_restoreReportStage, click, 412);
+            return;
         }
         if(m_restoreReportStage==1) {
             if(!recovery->property("opened").toBool())return;
@@ -7538,8 +7572,59 @@ void SmokeProbe::check() {
             connect(dialog,SIGNAL(opened()),this,SLOT(check()),Qt::QueuedConnection);
             connect(destination,SIGNAL(creatingDirectoryChanged()),this,SLOT(check()),Qt::QueuedConnection);
             if (!QMetaObject::invokeMethod(model,"selectAll")) { finishSmoke(251);return; }
-            m_copyJobStage=1;
-            if (!click(root->findChild<QQuickItem*>("copyToButton")) || !dialog->property("visible").toBool()) { finishSmoke(251);return; }
+            auto *command = root->findChild<QQuickItem*>("copyToButton");
+            if (!command) { finishSmoke(251); return; }
+            m_copyJobStage = command->isVisible() ? 102 : 101;
+            if (!click(command->isVisible() ? command : root->findChild<QQuickItem*>("toolbarMore"))) {
+                finishSmoke(251); return;
+            }
+            QTimer::singleShot(0, this, &SmokeProbe::check);
+            return;
+        }
+        // The toolbar now opens a folder picker before the copy form.
+        if (m_copyJobStage >= 101 && m_copyJobStage <= 103) {
+            const auto retry = [this] { QTimer::singleShot(20, this, &SmokeProbe::check); };
+            const auto key = [window](Qt::Key code) {
+                QKeyEvent press(QEvent::KeyPress, code, Qt::NoModifier);
+                QKeyEvent release(QEvent::KeyRelease, code, Qt::NoModifier);
+                QCoreApplication::sendEvent(window, &press);
+                QCoreApplication::sendEvent(window, &release);
+            };
+            if (m_copyJobStage == 101) {
+                auto *menu = root->findChild<QObject*>("toolbarMoreMenu");
+                if (!menu || !menu->property("opened").toBool()) { retry(); return; }
+                auto *row = overflowEntry(menu, QStringLiteral("copyToButton"));
+                m_copyJobStage = 102;
+                if (!click(row)) { finishSmoke(251); return; }
+                retry();
+                return;
+            }
+            if (m_copyJobStage == 102) {
+                auto *picker = root->findChild<QObject*>("copyToPicker");
+                auto *confirm = root->findChild<QQuickItem*>("copyToConfirm");
+                if (!picker || !picker->property("opened").toBool() ||
+                    !picker->property("settled").toBool() || !confirm || !confirm->isEnabled()) {
+                    retry(); return;
+                }
+                m_copyJobStage = 103;
+                if (!picker->property("sameDirectory").toBool() || !click(confirm)) {
+                    finishSmoke(251); return;
+                }
+                retry();
+                return;
+            }
+            if (!dialog->property("opened").toBool() || destination->property("busy").toBool()) {
+                retry(); return;
+            }
+            // Restore the original skip policy before navigating to the child folder.
+            auto *keep = root->findChild<QQuickItem*>("copyKeepBoth");
+            if (!keep || !keep->isEnabled() || !keep->property("checked").toBool()) {
+                finishSmoke(251); return;
+            }
+            keep->forceActiveFocus();
+            key(Qt::Key_Space);
+            if (keep->property("checked").toBool()) { finishSmoke(251); return; }
+            m_copyJobStage = 1;
             if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_COPY_TREE")==1) {
                 auto sources=QJsonDocument::fromJson(dialog->property("sourcesJson").toString().toUtf8()).array();
                 const auto extra=QJsonDocument::fromJson(qEnvironmentVariable("HICS_FM_TEST_TREE_SOURCES").toUtf8()).array();
@@ -8097,7 +8182,10 @@ void SmokeProbe::check() {
         auto bottom=[&]{auto* scroll=root->findChild<QObject*>("copyReportScroll");auto* content=scroll ? scroll->property("contentItem").value<QObject*>() : nullptr;if(content)content->setProperty("contentY",qMax(0.0,content->property("contentHeight").toDouble()-content->property("height").toDouble()));};
         if(!m_copyReportStage) {
             connect(report,SIGNAL(opened()),this,SLOT(check()),Qt::QueuedConnection);connect(report,SIGNAL(closed()),this,SLOT(check()),Qt::QueuedConnection);connect(recovery,SIGNAL(opened()),this,SLOT(check()),Qt::QueuedConnection);connect(job,SIGNAL(savingReportChanged()),this,SLOT(check()),Qt::QueuedConnection);connect(job,SIGNAL(reportUriChanged()),this,SLOT(check()),Qt::QueuedConnection);connect(job,SIGNAL(reportLoadingChanged()),this,SLOT(check()),Qt::QueuedConnection);connect(job,SIGNAL(reportPageChanged()),this,SLOT(check()),Qt::QueuedConnection);
-            m_copyReportStage=1;if(!click("recoveryButton")){finishSmoke(379);return;}return;
+        }
+        if (!m_copyReportStage || m_copyReportStage == 101) {
+            openJournal(m_copyReportStage, click, 379);
+            return;
         }
         if(m_copyReportStage==1) {if(!recovery->property("opened").toBool())return;m_copyReportStage=2;if(!click("lastCopyReportButton")){finishSmoke(380);return;}return;}
         if(m_copyReportStage==2) {
@@ -8237,11 +8325,14 @@ void SmokeProbe::check() {
                     detailScroll->setProperty("contentY",qMax(0.0,detailScroll->property("contentHeight").toDouble()-detailScroll->height()));
                     m_ownerDetailScrolled=true;QTimer::singleShot(50,this,&SmokeProbe::check);return;
                 }
-                const QString ownerWarning=QStringLiteral("The file owner could not be preserved");
+                const auto ownerWarning = QCoreApplication::translate("CopyReportDialog",
+                    "The file owner could not be preserved: the filesystem refused the ownership change.");
+                const auto modeWarning = QCoreApplication::translate("CopyReportDialog",
+                    "Set-user-ID and set-group-ID bits were removed because the final owner differs from the source.");
                 const int warningIndex=detail->property("text").toString().indexOf(ownerWarning);
                 QRectF warningRect;
                 if(warningIndex<0 || !QMetaObject::invokeMethod(detail,"positionToRectangle",Q_RETURN_ARG(QRectF,warningRect),Q_ARG(int,warningIndex))
-                    || !detail->property("text").toString().contains("Set-user-ID and set-group-ID bits")){finishSmoke(705);return;}
+                    || !detail->property("text").toString().contains(modeWarning)){finishSmoke(705);return;}
                 const auto warningPoint=detail->mapToScene(warningRect.topLeft());
                 const QRectF scrollRect(detailScroll->mapToScene(QPointF(0,0)),QSizeF(detailScroll->width(),detailScroll->height()));
                 const QRectF listRect(list->mapToScene(QPointF(0,0)),QSizeF(list->width(),list->height()));

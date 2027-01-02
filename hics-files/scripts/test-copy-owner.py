@@ -9,6 +9,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser()
+parser.add_argument("--language", choices=("en", "ru"), default="en")
 parser.add_argument("--binary", type=Path, default=ROOT / "target/debug/hics-fm-app")
 args = parser.parse_args()
 binary = args.binary.resolve()
@@ -26,7 +27,7 @@ env.update(
     HICS_FM_SMOKE_COPY_JOB="1",
     HICS_FM_SMOKE_COPY_REPORT="1",
     HICS_FM_SMOKE_COPY_OWNER="1",
-    HICS_FM_UI_LANGUAGE="en",
+    HICS_FM_UI_LANGUAGE=args.language,
 )
 log = out / "gui-smoke.log"
 with log.open("w") as stream:
