@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/media/cover.svg" width="100%" alt="Дед Пихто · HICS Files">
+  <img src="docs/media/cover.png" width="100%" alt="Дед Пихто · HICS Files">
 </p>
 <h1 align="center">Файловый менеджер для Linux и Wayland</h1>
 <p align="center">

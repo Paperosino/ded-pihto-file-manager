@@ -37,6 +37,7 @@
 #include <QJsonArray>
 #include <QJSValue>
 #include <QGuiApplication>
+#include <QIcon>
 #include <QStyleHints>
 #include <QtGui/qguiapplication_platform.h>
 #include <QDateTime>
@@ -542,6 +543,10 @@ void load_ui(QQmlApplicationEngine& engine) {
         QGuiApplication::setLayoutDirection(Qt::LeftToRight);
     else if (nativeRtl || qEnvironmentVariableIntValue("HICS_FM_FORCE_RTL") == 1)
         QGuiApplication::setLayoutDirection(Qt::RightToLeft);
+    QGuiApplication::setDesktopFileName(QStringLiteral("org.hics.Files"));
+    QIcon appIcon(QStringLiteral(":/hics/files/icon.png"));
+    appIcon.addFile(QStringLiteral(":/hics/files/icon-small.png"));
+    QGuiApplication::setWindowIcon(QIcon::fromTheme(QStringLiteral("org.hics.Files"), appIcon));
     register_blob_types();
     qmlRegisterType<hics::OwnershipClient>("Hics.Native", QT_VERSION_MAJOR, QT_VERSION_MINOR, "OwnershipClient");
     qmlRegisterType<hics::BatchRenameModel>("Hics.Native", QT_VERSION_MAJOR, QT_VERSION_MINOR, "BatchRenameModel");

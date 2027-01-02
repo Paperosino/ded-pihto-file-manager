@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+<title>Дед Пихто</title>
+<defs><linearGradient id="blue" x2="0" y2="1"><stop stop-color="#35edf1"/><stop offset="1" stop-color="#0087ad"/></linearGradient></defs>
+<path fill="#0096b8" stroke="#034964" d="M1 25V10Q1 8 3 8H8L11 11H29Q31 11 31 13V25Z"/>
+<path fill="#fff3d4" d="M2 14L30 13V19H2Z"/>
+<rect fill="url(#blue)" stroke="#04445b" x=".7" y="16" width="30.6" height="14.4" rx="3"/>
+<path fill="#432526" d="M11 12L9 8L10 6L8 6L12 3L11 1L16 3L18 5H21L24 1L25 3L29 2L28 4L31 6L29 7L28 12Z"/>
+<path fill="#f3cda9" d="M10 12L12 6L26 5L28 12Z"/>
+<path fill="#402121" d="M9 16Q11 11 16 11L23 10Q28 11 29 18L26 17L25 21L23 19L21 22L20 20L16 22L16 20L12 21L12 18L9 19Z"/>
+<g fill="white" stroke="#39212a"><ellipse cx="15" cy="8.7" rx="3" ry="3.5"/><ellipse cx="23" cy="8" rx="3" ry="3.4"/></g>
+<path fill="#ffb193" d="M16.5 10Q19 9 21.5 10L19 17Z"/>
+<circle cx="14" cy="9" r="1"/><circle cx="24" cy="8" r="1"/>
+<path stroke="#ffe0bf" stroke-linecap="round" stroke-width="2.5" d="M10 15L9 18M27 15L28 18"/>
+</svg>

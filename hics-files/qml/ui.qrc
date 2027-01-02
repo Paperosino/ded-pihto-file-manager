@@ -1,4 +1,6 @@
 <RCC><qresource prefix="/hics/files">
+<file alias="icon-small.png">../data/icons/hicolor/32x32/apps/org.hics.Files.png</file>
+<file alias="icon.png">../data/icons/hicolor/256x256/apps/org.hics.Files.png</file>
 <file alias="HicsFileManager.qml">Hics/Files/HicsFileManager.qml</file>
 <file alias="TerminalKeys.js">Hics/Files/TerminalKeys.js</file>
 <file alias="TokenValues.js">Hics/Files/TokenValues.js</file>
