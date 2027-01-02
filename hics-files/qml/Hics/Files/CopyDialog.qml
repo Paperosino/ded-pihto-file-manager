@@ -1621,6 +1621,7 @@ Dialog {
             anchors.verticalCenter: parent.verticalCenter
             ToolbarButton {
                 objectName: "copyRevealPublished"
+                Layout.minimumHeight: Theme.touchTargetSize
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
                 Layout.columnSpan: copyActions.columns
@@ -1637,6 +1638,7 @@ Dialog {
             ToolbarButton {
                 onClicked: dialog.reportRequested()
                 objectName: "copyCompletedReport"
+                Layout.minimumHeight: Theme.touchTargetSize
                 Layout.fillWidth: true
                 visible: !job.busy && (dialog.updateFinished || (job.hasReport && !dialog.updateSummaryText))
                 text: qsTr("Show report")

@@ -818,6 +818,14 @@ Méŕĝé ĉómƀíńéš áĺĺ ƒóĺđéŕ ṕáíŕš áńđ áđđš óńĺ
             <translation>Ĥíĉš Fíĺéš: Ĉĺéáŕ·</translation>
         </message>
         <message>
+            <source>Check the original and the destination. Open Details for the operation ID.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĥéĉķ ţĥé óŕíĝíńáĺ áńđ ţĥé đéšţíńáţíóń. Óṕéń Đéţáíĺš ƒóŕ ţĥé óṕéŕáţíóń ÍĐ.·························</translation>
+        </message>
+        <message>
+            <source>Some file properties could not be saved. Open Details to see which ones.</source>
+            <translation>Ĥíĉš Fíĺéš: Šómé ƒíĺé ṕŕóṕéŕţíéš ĉóúĺđ ńóţ ƀé šáṽéđ. Óṕéń Đéţáíĺš ţó šéé ŵĥíĉĥ óńéš.·························</translation>
+        </message>
+        <message>
             <source>No results</source>
             <translation>Ĥíĉš Fíĺéš: Ńó ŕéšúĺţš···</translation>
         </message>
@@ -12670,6 +12678,38 @@ Existing   %2</source>
         <message>
             <source>Apply</source>
             <translation>Ĥíĉš Fíĺéš: Áṕṕĺý·</translation>
+        </message>
+    </context>
+    <context>
+        <name>OperationCenter</name>
+        <message>
+            <source>Result unconfirmed. Check the destination before trying again.</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéšúĺţ úńĉóńƒíŕméđ. Ĉĥéĉķ ţĥé đéšţíńáţíóń ƀéƒóŕé ţŕýíńĝ áĝáíń.·····················</translation>
+        </message>
+        <message>
+            <source>Finalizing changes…</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒíńáĺížíńĝ ĉĥáńĝéš…······</translation>
+        </message>
+        <message>
+            <source>In progress</source>
+            <translation>Ĥíĉš Fíĺéš: Íń ṕŕóĝŕéšš···</translation>
+        </message>
+        <message>
+            <source>Waiting</source>
+            <translation>Ĥíĉš Fíĺéš: Ŵáíţíńĝ··</translation>
+        </message>
+        <message>
+            <source>Partial result. Check the report.</source>
+            <translation>Ĥíĉš Fíĺéš: Ṕáŕţíáĺ ŕéšúĺţ. Ĉĥéĉķ ţĥé ŕéṕóŕţ.···········</translation>
+        </message>
+        <message>
+            <source>No items copied</source>
+            <translation>Ĥíĉš Fíĺéš: Ńó íţémš ĉóṕíéđ·····</translation>
+        </message>
+        <message>
+            <source>Task %1 · %2</source>
+            <extracomment>%1 is the attempt number and %2 is the current state of this operation.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Ţášķ %1 · %2····</translation>
         </message>
     </context>
 </TS>

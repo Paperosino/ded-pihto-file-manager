@@ -170,7 +170,10 @@ Dialog {
             font.pixelSize: Theme.fontLarge
             font.weight: Font.DemiBold
             Layout.fillWidth: true
-            text: dialog.summary.phase === 4 && dialog.linkReport ? qsTr(
+            objectName: "copyOutcome"
+            text: dialog.summary.unconfirmed || dialog.summary.uncertainDirect ?
+                      qsTranslate("OperationCenter", "Result unconfirmed. Check the destination before trying again.") :
+                  dialog.summary.phase === 4 && dialog.linkReport ? qsTr(
                                                                         "Cancelled. Created links are kept.") :
                                                                     dialog.summary.phase === 4
                                                                     ? qsTr("Job cancelled. Completed copies are kept.") :
@@ -180,7 +183,7 @@ Dialog {
                                             dialog.skippedCount > 0 ? qsTr("Finished with skipped items.") :
                                             dialog.linkReport ? qsTr("Link creation finished.") :
                                                                 qsTr("Copy finished.")
-            color: dialog.errorCount > 0 || dialog.summary.phase === 5 ? Theme.error :
+            color: dialog.summary.unconfirmed || dialog.errorCount > 0 || dialog.summary.phase === 5 ? Theme.error :
                                                                         Theme.mOnSurface
             wrapMode: Text.Wrap
         }
@@ -235,6 +238,7 @@ Dialog {
                     ToolbarButton {
                         onClicked: dialog.copyErrorList()
                         objectName: "copyReportErrors"
+                        Layout.minimumHeight: Theme.touchTargetSize
                         visible: dialog.copyJob.reportErrors.length > 0
                         text: dialog.skippedCount ? qsTr("Copy issues") : qsTr("Copy error list")
                         wrapText: true
@@ -259,6 +263,7 @@ Dialog {
                     ToolbarButton {
                         id: summaryDetails
                         objectName: "copyReportExplanation"
+                        Layout.minimumHeight: Theme.touchTargetSize
                         checkable: true
                         text: checked ? qsTr("Hide details") : qsTr("Details")
                         symbol: checked ? "expand_less" : "expand_more"
@@ -431,7 +436,11 @@ Dialog {
                     }
                     Label {
                         Layout.fillWidth: true
-                        text: resultRow.modelData.detail || ""
+                        text: resultRow.modelData.uncertain ?
+                              qsTr("Check the original and the destination. Open Details for the operation ID.") :
+                              resultRow.modelData.status === "warning" && Object.values(resultRow.modelData.metadataWarnings || {}).some(flag => flag === true) ?
+                              qsTr("Some file properties could not be saved. Open Details to see which ones.") :
+                              resultRow.modelData.detail || ""
                         textFormat: Text.PlainText
                         color: Theme.mOnSurfaceVariant
                         wrapMode: Text.Wrap

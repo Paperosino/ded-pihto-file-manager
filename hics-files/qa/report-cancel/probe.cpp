@@ -64,6 +64,15 @@ static bool oldReaderOpen() {
     return false;
 }
 
+#include "../keyboard/journal-command.h"
+
+static void openJournal(QQuickWindow *w, auto click, auto beforeActivation) {
+    const bool overflow = prepareJournalCommand(w, click);
+    beforeActivation();
+    if (overflow) QTest::keyClick(w, Qt::Key_Return);
+    else click(w->findChild<QQuickItem *>("recoveryButton"));
+}
+
 #include "operations.h"
 
 static void start() {
@@ -99,7 +108,7 @@ static void start() {
                 }
                 if (model->property("busy").toBool() || !w->isExposed()) return;
             }
-            if (action == "search" || action == "page" || action == "export") {
+            if (action == "metadata" || action == "search" || action == "page" || action == "export") {
                 timer->stop();
                 reportOperation(w, dialog, job, action, click);
                 return;
@@ -114,18 +123,19 @@ static void start() {
                 case 0:
                     if (model->property("busy").toBool() || busy) return;
                     require(entries.isEmpty(), "expected an unopened review");
-                    gate = -1;
-                    progress.start(w, [w](const char *name) -> QQuickItem * {
-                        auto *item = w->findChild<QQuickItem *>(name);
-                        if (!item || (!std::strcmp(name, "reviewJournalClose")
-                            && (!item->hasActiveFocus() || item->property("text").toString() != "Close")))
-                            return nullptr;
-                        for (auto *node = item; node; node = node->parentItem())
-                            if (node->opacity() <= 0) return nullptr;
-                        return item;
-                    }, "reviewJournalProgress", "reviewJournalClose",
-                       QStringLiteral("Reading and writing the journal…"));
-                    click(w->findChild<QQuickItem *>("recoveryButton"));
+                    openJournal(w, click, [&] {
+                        gate = -1;
+                        progress.start(w, [w](const char *name) -> QQuickItem * {
+                            auto *item = w->findChild<QQuickItem *>(name);
+                            if (!item || (!std::strcmp(name, "reviewJournalClose")
+                                && (!item->hasActiveFocus() || item->property("text").toString() != "Close")))
+                                return nullptr;
+                            for (auto *node = item; node; node = node->parentItem())
+                                if (node->opacity() <= 0) return nullptr;
+                            return item;
+                        }, "reviewJournalProgress", "reviewJournalClose",
+                           QStringLiteral("Reading and writing the journal…"));
+                    });
                     break;
                 case 1:
                     if (gate != 1 || !dialog->property("opened").toBool()) return;
@@ -155,7 +165,7 @@ static void start() {
                 case 4:
                     if (busy || oldReaderOpen()) return;
                     require(entries.isEmpty(), "closed review published late journal rows");
-                    click(w->findChild<QQuickItem *>("recoveryButton"));
+                    openJournal(w, click, [] {});
                     break;
                 case 5:
                     if (!dialog->property("opened").toBool() || busy) return;
@@ -174,7 +184,7 @@ static void start() {
             const auto sentinel = QStringLiteral("unrelated clipboard after cancellation");
             switch (stage) {
             case 0: {
-                click(w->findChild<QQuickItem *>("recoveryButton"));
+                openJournal(w, click, [] {});
                 break;
             }
             case 1:
@@ -207,7 +217,7 @@ static void start() {
                 if (action == "escape" && dialog->property("visible").toBool()) return;
                 require(!pending() && !has() && !job->property("reportError").toBool(),
                         "stop did not detach the pending read");
-                if (action == "escape") click(w->findChild<QQuickItem *>("recoveryButton"));
+                if (action == "escape") openJournal(w, click, [] {});
                 break;
             case 4: {
                 if (!dialog->property("opened").toBool()) return;
@@ -250,6 +260,18 @@ static void start() {
                         QStringLiteral("[…]\nfile:///first: […]\nfile:///second: […]"),
                         "retry lost or exposed diagnostics");
                 require(QGuiApplication::clipboard()->text() == sentinel, "clipboard replaced");
+                click(w->findChild<QQuickItem *>("lastCopyReportButton"));
+                break;
+            case 8: {
+                auto *report = w->findChild<QObject *>("copyReportDialog");
+                if (!report || !report->property("opened").toBool()) return;
+                auto *outcome = report->findChild<QQuickItem *>("copyOutcome");
+                const auto expected = action == "escape"
+                    ? QStringLiteral("Result unconfirmed. Check the destination before trying again.")
+                    : QStringLiteral("Job cancelled. Completed copies are kept.");
+                require(outcome && outcome->isVisible() && outcome->property("text").toString() == expected,
+                        "restored outcome must distinguish uncertain publication from cancellation");
+                require(w->grabWindow().save("../outcome.png"), "capture restored outcome");
                 QObject::disconnect(clipboardGuard);
                 timer->stop();
                 fprintf(stderr, "PASS report cancellation %s ready_ns=%lld frame_ns=%lld\n",
@@ -257,6 +279,7 @@ static void start() {
                         static_cast<long long>(frameAt.load()));
                 qApp->quit();
                 return;
+            }
             }
             ++stage;
             return;

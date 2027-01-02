@@ -86,6 +86,35 @@ Dialog {
     }
     signal published(string directory)
     // A ticket names one attempt, not a row, URL or reusable controller.
+    function stateText(report: var, running: bool, cancelling: bool, paused: bool, conflicts: int): string {
+        if (report.unconfirmed || report.uncertainDirect)
+            return qsTr("Result unconfirmed. Check the destination before trying again.")
+        if (running && cancelling)
+            return qsTranslate("CopyDialog", "Cancelling…")
+        if (running && paused)
+            return report.pauseStatus === "paused" ? qsTranslate("CopyDialog", "Paused")
+                : qsTranslate("CopyDialog", "Pausing… The current step is finishing.")
+        if (conflicts > 0)
+            return qsTranslate("CopyDialog", "Name conflicts if copied now: %n", "", conflicts)
+        if (report.phase === 6)
+            return qsTranslate("CopyDialog", "Waiting for confirmation")
+        if (running) {
+            if (report.phase === 1)
+                return qsTranslate("CopyDialog", "Checking sources and destination…")
+            if (report.currentStage === "finalizing")
+                return qsTr("Finalizing changes…")
+            if (report.phase === 2)
+                return qsTr("In progress")
+            return qsTr("Waiting")
+        }
+        if (report.phase === 4)
+            return qsTranslate("CopyReportDialog", "Cancelled")
+        if (report.phase === 5 || report.failed || report.warnings || report.skipped)
+            return report.copied ? qsTr("Partial result. Check the report.") :
+                report.phase === 5 ? qsTranslate("CopyDialog", "Operations stopped") :
+                report.errors ? qsTranslate("CopyDialog", "Finished with errors") : qsTr("No items copied")
+        return report.phase === 3 ? qsTranslate("CopyDialog", "Finished") : qsTr("Waiting")
+    }
     function registerJob(dialog) {
         const previous = records.find(row => row.dialog === dialog);
         const ticket = {
@@ -215,8 +244,9 @@ Dialog {
                 readonly property int ticket: modelData.key
                 readonly property var owner: modelData.dialog
                 readonly property bool running: !!owner?.reportJob.busy
-                readonly property bool retry: !!owner && !running && (owner.report.failed > 0
-                                                                      || owner.report.phase === 5)
+                readonly property var summary: owner?.report ?? ({})
+                readonly property bool attention: !!summary.unconfirmed || !!summary.uncertainDirect ||
+                    summary.phase === 5 || !!summary.errors
                 objectName: "operationCard" + ticket
                 width: ListView.view.width
                 height: body.implicitHeight + 2 * Theme.spaceS
@@ -229,24 +259,21 @@ Dialog {
                     Label {
                         Layout.fillWidth: true
                         textFormat: Text.PlainText
-                        color: Theme.onSurface
+                        objectName: "operationStatus" + card.ticket
+                        color: card.attention ? Theme.error : Theme.onSurface
+                        font.bold: true
                         wrapMode: Text.Wrap
-                        text: "#" + card.ticket + " · " + (card.owner?.conflictsAtClose ? qsTranslate(
-                                                                                              "CopyDialog",
-                                                                                              "Name conflicts if copied now: %n",
-                                                                                              "", card.owner.conflictsAtClose) :
-                                                                                          card.owner
-                                                                                          ?.phaseText
-                                                                                          || qsTranslate(
-                                                                                              "HicsFileManager",
-                                                                                              "Copy"))
+                        //: %1 is the attempt number and %2 is the current state of this operation.
+                        text: qsTr("Task %1 · %2").arg(card.ticket).arg(center.stateText(card.summary,
+                            card.running, !!card.owner?.cancelling, !!card.owner?.reportJob.pauseRequested,
+                            card.owner?.conflictsAtClose ?? 0))
                     }
                     Label {
                         Layout.fillWidth: true
                         textFormat: Text.PlainText
                         color: Theme.onSurfaceVariant
                         elide: Text.ElideMiddle
-                        text: card.owner?.report.current || card.owner?.report.error || ""
+                        text: card.summary.current ? Format.displayPath(card.summary.current) : ""
                         visible: text.length > 0
                     }
                     Flow {
@@ -255,9 +282,8 @@ Dialog {
                         ToolbarButton {
                             onClicked: center.dispatch(card.ticket, "details")
                             objectName: "operationDetails" + card.ticket
-                            text: card.retry ? qsTranslate("HicsFileManager", "Retry") : qsTranslate(
-                                                   "HicsFileManager", "Show details")
-                            symbol: card.retry ? "refresh" : "info"
+                            text: qsTranslate("HicsFileManager", "Show details")
+                            symbol: "info"
                         }
                         ToolbarButton {
                             readonly property bool requested: !!card.owner?.reportJob.pauseRequested

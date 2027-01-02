@@ -818,6 +818,14 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
             <translation>Очистить</translation>
         </message>
         <message>
+            <source>Check the original and the destination. Open Details for the operation ID.</source>
+            <translation>Проверьте исходный объект и папку назначения. Номер операции указан в подробностях.</translation>
+        </message>
+        <message>
+            <source>Some file properties could not be saved. Open Details to see which ones.</source>
+            <translation>Не удалось сохранить некоторые свойства файла. Список доступен в подробностях.</translation>
+        </message>
+        <message>
             <source>No results</source>
             <translation>Результатов нет</translation>
         </message>
@@ -12670,6 +12678,38 @@ Existing   %2</source>
         <message>
             <source>Apply</source>
             <translation>Применить</translation>
+        </message>
+    </context>
+    <context>
+        <name>OperationCenter</name>
+        <message>
+            <source>Result unconfirmed. Check the destination before trying again.</source>
+            <translation>Не удалось проверить результат операции. Перед повтором проверьте папку назначения.</translation>
+        </message>
+        <message>
+            <source>Finalizing changes…</source>
+            <translation>Завершение записи…</translation>
+        </message>
+        <message>
+            <source>In progress</source>
+            <translation>Выполняется</translation>
+        </message>
+        <message>
+            <source>Waiting</source>
+            <translation>Ожидание</translation>
+        </message>
+        <message>
+            <source>Partial result. Check the report.</source>
+            <translation>Выполнено частично. Проверьте отчёт.</translation>
+        </message>
+        <message>
+            <source>No items copied</source>
+            <translation>Ничего не скопировано</translation>
+        </message>
+        <message>
+            <source>Task %1 · %2</source>
+            <extracomment>%1 is the attempt number and %2 is the current state of this operation.</extracomment>
+            <translation>Задача %1 · %2</translation>
         </message>
     </context>
 </TS>

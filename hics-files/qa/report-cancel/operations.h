@@ -75,7 +75,7 @@ static void reportOperation(QQuickWindow *w, QObject *recovery, QObject *job,
                 return false;
         return w->contentItem()->contains(center);
     };
-    click(item("recoveryButton"));
+    openJournal(w, click, [] {});
     wait("recovery open", [&] { return recovery->property("opened").toBool(); });
     click(item("loadSavedCopyReportButton"));
     wait("load fixture", [&] { return job->property("hasReport").toBool(); });
@@ -87,6 +87,34 @@ static void reportOperation(QQuickWindow *w, QObject *recovery, QObject *job,
     });
     auto *toggle = item("viewCopyReportResults");
     auto *list = item("copyReportResults");
+    if (action == "metadata") {
+        click(toggle);
+        auto find = [&](auto &self, QQuickItem *node, const char *name, const char *text) -> QQuickItem * {
+            if (!node) return nullptr;
+            if (shown(node) && (!*name || node->objectName() == name)
+                && node->property("text").toString().contains(text)) return node;
+            for (auto *child : node->childItems())
+                if (auto *match = self(self, child, name, text)) return match;
+            return nullptr;
+        };
+        wait("readable metadata summary", [&] {
+            return find(find, list, "", "Some file properties could not be saved.")
+                && find(find, list, "copyReportDetails", "Details");
+        });
+        require(!find(find, list, "", "diagnostic-17"), "raw diagnostic in summary");
+        click(find(find, list, "copyReportDetails", "Details"));
+        wait("specific metadata failures", [&] {
+            auto *detail = find(find, list, "copyReportFullDetail", "diagnostic-17");
+            if (!detail) return false;
+            const auto text = detail->property("text").toString();
+            return text.contains("operation-17") && text.contains("Extended attributes")
+                && text.contains("owner could not be preserved") && !text.contains("SELinux");
+        });
+        require(w->grabWindow().save("../details.png"), "details capture");
+        fprintf(stderr, "PASS saved metadata summary and details\n");
+        qApp->quit();
+        return;
+    }
     auto page = [&] {
         return QJsonDocument::fromJson(job->property("reportPage").toByteArray()).object();
     };

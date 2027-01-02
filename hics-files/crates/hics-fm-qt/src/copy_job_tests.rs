@@ -933,3 +933,14 @@ fn aggregate_eta_counts_partial_sparse_files_without_claiming_commit() {
 
 #[path = "copy_remaining_tests.rs"]
 mod remaining;
+
+#[test]
+fn unconfirmed_outcome_beyond_preview_is_visible_in_summary() {
+    let mut report = Report { phase: 5, processed: 201, total: 201, ..Report::default() };
+    report.rows = vec![json!({"name":"file","status":"ok"}); 200];
+    report.rows.push(json!({"name":"last","status":"error","uncertain":true}));
+    let preview = report.snapshot_value(true);
+    assert_eq!(preview["rows"].as_array().map(Vec::len), Some(200), "bounded preview");
+    assert_eq!(preview["unconfirmed"], true, "unconfirmed final row in preview status");
+    assert_eq!(report.snapshot_value(false)["unconfirmed"], true, "summary without rows");
+}

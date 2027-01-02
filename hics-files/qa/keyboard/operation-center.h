@@ -27,6 +27,19 @@ static void exerciseCenter(QQuickWindow *w, auto wait, auto require, auto key,
       require(false, expr);
     }
   };
+  auto status = [&](const char *name, const char *expected) {
+    wait([&] {
+      auto find = [&](auto &self, QQuickItem *root) -> bool {
+        if (!root || !root->isVisible()) return false;
+        if (root->objectName() == name)
+          return root->property("text").toString().contains(expected);
+        for (auto *child : root->childItems())
+          if (self(self, child)) return true;
+        return false;
+      };
+      return find(find, w->contentItem());
+    }, name);
+  };
   auto click = [&](QString name) {
     QQuickItem *button = nullptr;
     wait(
@@ -53,6 +66,11 @@ static void exerciseCenter(QQuickWindow *w, auto wait, auto require, auto key,
     key(Qt::Key_Escape, Qt::NoModifier);
     check("!extraModal && !primary.visible && !visible");
   };
+  check("stateText({phase:5,unconfirmed:true},false,false,false,0).includes('Check the destination')");
+  check("stateText({phase:3,copied:2,failed:1},false,false,false,0).includes('Partial result')");
+  check("stateText({phase:1},true,false,false,0).includes('Checking')");
+  check("stateText({phase:6},false,false,false,0).includes('confirmation')");
+  check("stateText({phase:2,currentStage:'finalizing'},true,false,false,0).includes('Finalizing')");
   click("copyMinimize");
   check("!primary.visible && primary.reportJob.busy && records.length===1");
   open(left, "/work/c", total);
@@ -82,6 +100,8 @@ static void exerciseCenter(QQuickWindow *w, auto wait, auto require, auto key,
   check("opened && selected===4");
   check("entrance.value===1");
   require(w->grabWindow().save("/work/failed.png"), "failure card");
+  status("operationStatus4", "Task 4");
+  status("operationDetails4", "Show details");
   click("operationDetails4");
   check("lookup(4).opened");
   require(chmod("/work/denied", 0755) == 0, "repair target");
@@ -129,6 +149,8 @@ static void exerciseCenter(QQuickWindow *w, auto wait, auto require, auto key,
   check("opened && selected===11");
   click("operationExpand");
   check("expansion.value===1 && primary.report.pauseStatus==='paused'");
+  status("operationStatus1", "Paused");
+  status("operationStatus2", "Name conflicts");
   click("operationDetails1");
   check("primary.opened");
   fprintf(stderr, "PASS operation center isolated tickets conflict failure "

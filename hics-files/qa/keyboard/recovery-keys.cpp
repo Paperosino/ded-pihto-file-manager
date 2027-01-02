@@ -8,6 +8,7 @@
 #include <QTest>
 #include <QTimer>
 #include <cstdio>
+#include "journal-command.h"
 
 static void exercise(QQuickWindow *w, QQuickItem *view) {
     auto *dialog = w->findChild<QObject *>("recoveryDialog");
@@ -25,9 +26,19 @@ static void exercise(QQuickWindow *w, QQuickItem *view) {
         auto *item = w->activeFocusItem();
         return item && item->isVisible() && item->isEnabled() && item->objectName() == name;
     };
-    for (int i = 0; i < 100 && !focused("recoveryButton"); ++i) key(Qt::Key_Tab);
-    if (!focused("recoveryButton")) qFatal("Journal unreachable by Tab");
-    key(Qt::Key_Space);
+    auto tabTo = [&](const char *name) {
+        for (int i = 0; i < 100 && !focused(name); ++i) key(Qt::Key_Tab);
+        if (!focused(name)) qFatal("Journal command unreachable by Tab: %s", name);
+    };
+    if (prepareJournalCommand(w, [&](QQuickItem *) {
+        tabTo("toolbarMore");
+        key(Qt::Key_Space);
+    })) {
+        key(Qt::Key_Return);
+    } else {
+        tabTo("recoveryButton");
+        key(Qt::Key_Space);
+    }
     wait([&] {
         if (!dialog->property("opened").toBool() || model->property("busy").toBool() ||
             !model->property("error").toString().isEmpty()) return false;

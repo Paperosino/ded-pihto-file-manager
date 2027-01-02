@@ -128,7 +128,7 @@ static void exercise(QQuickWindow *w, QQuickItem *view, QObject *places, QAbstra
             }
             wait(selected, "focused saved SFTP row");
         };
-        auto menuAction = [&](int index) {
+        auto menuAction = [&](const char *label) {
             key(Qt::Key_F10, Qt::ShiftModifier);
             QObject *menu = nullptr;
             wait(
@@ -141,15 +141,21 @@ static void exercise(QQuickWindow *w, QQuickItem *view, QObject *places, QAbstra
                     return false;
                 },
                 "place menu");
-            for (int i = 0; i < 8 && menu->property("currentIndex").toInt() != index; ++i)
+            auto onCommand = [&] {
+                auto *list = menu->property("contentItem").value<QQuickItem *>();
+                auto *row = list ? list->property("currentItem").value<QQuickItem *>() : nullptr;
+                return row && row->isVisible() && row->isEnabled() && row->hasActiveFocus()
+                       && row->property("text").toString() == label;
+            };
+            for (int i = 0; i <= menu->property("count").toInt() && !onCommand(); ++i)
                 key(Qt::Key_Down);
-            wait([&] { return menu->property("currentIndex").toInt() == index; }, "menu selection");
+            wait(onCommand, label);
             key(Qt::Key_Return);
             wait([&] { return !menu->property("visible").toBool(); }, "menu dismissed");
         };
         locate();
         if (phase == "offline") {
-            menuAction(0); // Open
+            menuAction("Open");
             auto *service = w->findChild<QObject *>("storageModel");
             auto error = [&] {
                 auto *label = item("storageError");
@@ -191,7 +197,7 @@ static void exercise(QQuickWindow *w, QQuickItem *view, QObject *places, QAbstra
             fprintf(stderr, "SFTP failure %s\n", qPrintable(service->property("failure").toString()));
             close();
             locate();
-            menuAction(3); // Rename bookmark
+            menuAction("Rename bookmark");
             wait(
                 [&] {
                     return item("bookmarkName") && item("bookmarkName")->hasActiveFocus() &&
@@ -202,15 +208,15 @@ static void exercise(QQuickWindow *w, QQuickItem *view, QObject *places, QAbstra
             key(Qt::Key_Return);
             wait([&] { return stable() && selected() && favorite()["label"].toString() == "renamed"; },
                  "rename and return to same row");
-            menuAction(4); // Move up
+            menuAction("Move up");
             wait([&] { return stable() && selected() && favorite()["bookmarkIndex"].toInt(-1) == 0; },
                  "move above local favorite");
         } else if (phase == "remove") {
             wait([&] { return favorite()["bookmarkIndex"].toInt(-1) == 0; }, "saved order");
-            menuAction(5); // Move down
+            menuAction("Move down");
             wait([&] { return stable() && selected() && favorite()["bookmarkIndex"].toInt(-1) == 1; },
                  "move below local favorite");
-            menuAction(6); // Remove bookmark
+            menuAction("Remove bookmark");
             wait([&] { return stable() && favorite().isEmpty() && list() && list()->hasActiveFocus(); },
                  "remove remote only and retain list focus");
             const int last = list()->property("count").toInt() - 1;

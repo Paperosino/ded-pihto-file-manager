@@ -228,6 +228,7 @@ fn validate_until(report: &Value, cancelled: &dyn Fn() -> bool) -> io::Result<St
     let mut processed = HashSet::new();
     let (mut copied, mut failed, mut warnings) = (0_u64, 0_u64, 0_u64);
     let mut skipped = 0_u64;
+    let mut unconfirmed = false;
     let mut step_count = 0_usize;
     for row in rows {
         checkpoint(cancelled)?;
@@ -277,6 +278,7 @@ fn validate_until(report: &Value, cancelled: &dyn Fn() -> bool) -> io::Result<St
         if row.get("nfsInDetail").is_some_and(|v| !v.is_boolean()) {
             return Err(invalid(&crate::model::message("report_warnings", &[]).to_string()));
         }
+        unconfirmed |= row.get("uncertain").and_then(Value::as_bool) == Some(true);
         if row.get("uncertain").is_some_and(|v| !v.is_boolean()) {
             return Err(invalid(&crate::model::message("report_uncertain", &[]).to_string()));
         }
@@ -357,7 +359,7 @@ fn validate_until(report: &Value, cancelled: &dyn Fn() -> bool) -> io::Result<St
     if truncated {
         visible_error = crate::model::message("report_truncated", &[&visible_error]).to_string();
     }
-    Ok(serde_json::json!({"phase":summary["phase"],"total":requested.len(),"processed":rows.len(),
+    Ok(serde_json::json!({"unconfirmed":unconfirmed,"phase":summary["phase"],"total":requested.len(),"processed":rows.len(),
         "copied":copied,"failed":failed,"skipped":skipped,"errors":failed-skipped,"warnings":warnings,"error":visible_error,"errorTruncated":truncated})
     .to_string())
 }
@@ -373,6 +375,19 @@ mod tests {
                 "metadataWarnings":{"xattrsUnsupported":true,"selinuxDenied":false,"capabilitiesDenied":false,"ownerDenied":false,"specialBitsCleared":false}},
                 {"uri":"file:///source/cancelled","name":"cancelled","detail":"cancelled","status":"cancelled"}],
             "summary":{"phase":4,"total":3,"processed":2,"copied":1,"failed":0,"warnings":1,"unprocessed":1,"error":"cancelled"}})
+    }
+    #[test]
+    fn report_reconstructs_unconfirmed_outcome_from_rows() -> io::Result<()> {
+        let mut report = valid_report();
+        report["results"][1]["status"] = json!("error");
+        report["summary"]["failed"] = json!(1);
+        report["results"][1]["uncertain"] = json!(true);
+        let summary: Value = serde_json::from_str(&validate(&report)?)?;
+        assert_eq!(summary["unconfirmed"], true, "retain unconfirmed outcome after reload");
+        report["results"][1]["uncertain"] = json!(false);
+        let summary: Value = serde_json::from_str(&validate(&report)?)?;
+        assert_eq!(summary["unconfirmed"], false, "an ordinary error has a known result");
+        Ok(())
     }
     #[test]
     fn report_distinguishes_skips_from_errors() -> io::Result<()> {

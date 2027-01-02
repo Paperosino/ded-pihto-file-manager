@@ -13,6 +13,7 @@ g++ -std=c++20 -shared -fPIC -Wall -Wextra -Werror -o "$out/probe.so" \
 actions=(button escape)
 if [[ ${3:-} == review ]]; then actions=(review); fi
 if [[ ${3:-} == operations ]]; then actions=(search page export); fi
+if [[ ${3:-} == metadata ]]; then actions=(metadata); fi
 for action in "${actions[@]}"; do
     work="$out/$action"
     mkdir -p "$work"/{home,run,config,data,cache,state/hics-fm/reports}
@@ -32,6 +33,16 @@ report = dict(format="hics-copy-report", version=1, resultsComplete=True,
               summary=dict(phase=4, total=3, processed=2, copied=0, failed=2,
                            warnings=0, unprocessed=1, error="cancelled"))
 path = Path(sys.argv[1])
+if sys.argv[2] == "metadata":
+    report.update(requestedSources=["file:///first"],
+                  results=[dict(uri="file:///first", name="first", status="warning",
+                                detail="diagnostic-17", operationId="operation-17",
+                                metadataWarnings=dict(ownerDenied=True, xattrsUnsupported=True,
+                                                      selinuxDenied=False, capabilitiesDenied=False))],
+                  summary=dict(phase=3, total=1, processed=1, copied=1, failed=0,
+                               warnings=1, unprocessed=0, error=""))
+if sys.argv[2] == "escape":
+    report["results"][1]["uncertain"] = True
 if sys.argv[2] in ("search", "page", "export"):
     names = [f"row-{i:02}.txt" for i in range(25)] + ["zulu.txt"]
     report.update(requestedSources=["file:///" + name for name in names],
@@ -55,6 +66,12 @@ PY
             PATH=/usr/bin LANG=en_US.UTF-8 QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
             dbus-run-session -- env LD_PRELOAD="$out/probe.so" REPORT_ACTION="$action" REPORT_FIXTURE="$report" "$app"
     ) >"$work/probe.log" 2>&1 || { tail -40 "$work/probe.log" >&2; exit 1; }
+    if [[ $action == metadata ]]; then
+        grep -Fx 'PASS saved metadata summary and details' "$work/probe.log"
+        test -s "$work/details.png"
+        cmp "$report" "$work/before"
+        continue
+    fi
     if [[ $action == review || ${3:-} == operations ]]; then
         if grep -E 'hics-fm-qml:|QQmlApplicationEngine failed|ReferenceError:|TypeError:|Binding loop' "$work/probe.log" >&2; then exit 1; fi
         python3 -B qa/report-cancel/check.py "$action" "$work/probe.log"
