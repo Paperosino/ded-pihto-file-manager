@@ -57,35 +57,59 @@ def report(path):
     groups = defaultdict(list)
     seen = set()
     with path.open(encoding="utf-8", newline="") as stream:
-        for record in csv.DictReader(stream):
-            if not any(record[k] for k in ("seconds", *METRICS)):
-                continue
-            key = record["participant"], record["app"], record["task"]
-            if key in seen or not key[0] or key[1] not in APPS or key[2] not in TASKS:
+        reader = csv.DictReader(stream)
+        if reader.fieldnames != list(COLUMNS):
+            raise ValueError("unexpected CSV columns")
+        records = list(reader)
+    # A moderator may stop immediately and record only the loss flag.
+    if any((row["loss"] or "").strip() == "1" for row in records):
+        raise SystemExit("STOP: unintended data loss")
+    cohorts = {}
+    orders = defaultdict(dict)
+    for record in records:
+        if None in record or None in record.values():
+            raise ValueError("malformed observation")
+        key = record["participant"], record["app"], record["task"]
+        if key in seen or not key[0] or key[1] not in APPS or key[2] not in TASKS:
+            raise ValueError(key)
+        seen.add(key)
+        group = record["group"]
+        if group not in ("novice", "daily") or cohorts.setdefault(key[0], group) != group:
+            raise ValueError(key)
+        position = int(record["position"])
+        if position not in (1, 2, 3):
+            raise ValueError(key)
+        order = orders[key[0]]
+        if order.setdefault(position, key[1]) != key[1] or len(set(order.values())) != len(order):
+            raise ValueError(key)
+        if not any(record[k] for k in ("seconds", *METRICS)):
+            if record["workaround"]:
                 raise ValueError(key)
-            seen.add(key)
-            group = record["group"]
-            if group not in ("novice", "daily"):
-                raise ValueError(group)
-            metrics = {k: int(record[k]) for k in METRICS}
-            seconds = float(record["seconds"])
-            if not 0 < seconds < float("inf") or min(metrics.values()) < 0:
-                raise ValueError(key)
-            if any(metrics[k] > 1 for k in ("success", "help", "loss")):
-                raise ValueError(key)
-            groups[group, key[1], key[2]].append(dict(metrics, seconds=seconds))
+            continue
+        metrics = {k: int(record[k]) for k in METRICS}
+        seconds = float(record["seconds"])
+        if not 0 < seconds < float("inf") or min(metrics.values()) < 0:
+            raise ValueError(key)
+        if metrics["loss"]:
+            raise SystemExit("STOP: unintended data loss")
+        if any(metrics[k] > 1 for k in ("success", "help", "loss")):
+            raise ValueError(key)
+        groups[group, key[1], key[2]].append(dict(metrics, seconds=seconds))
     if not groups:
         raise ValueError("no participant observations")
-    loss = False
+    planned = len(cohorts) * len(APPS) * len(TASKS)
+    observed = sum(map(len, groups.values()))
+    print("observed", observed, "planned", planned, "missing_rows", planned - len(seen),
+          "unstarted", len(seen) - observed)
+    for group in ("novice", "daily"):
+        print(group, "observed_cells", sum(key[0] == group for key in groups),
+              "expected_cells", len(APPS) * len(TASKS))
     for key, rows in sorted(groups.items()):
         durations = [r["seconds"] for r in rows if r["success"]]
         totals = {k: sum(r[k] for r in rows) for k in METRICS}
-        loss |= bool(totals["loss"])
         print(*key, "attempts", len(rows), "unassisted",
               sum(r["success"] and not r["help"] for r in rows),
               "successful_median_s", statistics.median(durations) if durations else None, totals)
-    if loss:
-        raise SystemExit("STOP: unintended data loss")
 
 
 if __name__ == "__main__":

@@ -47,15 +47,58 @@ class StudyTest(unittest.TestCase):
             writer.writeheader()
             for n, elapsed in enumerate((5, 15, 99)):
                 row = dict.fromkeys(study.METRICS, 0)
-                row.update(participant=f"test{n}", group="daily", app="DPFM", task="photos",
+                row.update(participant=f"test{n}", group="daily", position=1, app="DPFM", task="photos",
                            seconds=elapsed, success=int(n < 2), help=int(n == 1), loss=loss)
                 writer.writerow(row)
         with redirect_stdout(io.StringIO()) as output:
             study.report(self.path)
         return output.getvalue()
 
+    def test_partial_and_full_coverage(self):
+        with self.path.open(encoding="utf-8") as stream:
+            rows = list(csv.DictReader(stream))
+        for count in (1, 180):
+            for row in rows[:count]:
+                row.update(dict.fromkeys(study.METRICS, 0), seconds=5, success=1)
+            with self.path.open("w", encoding="utf-8", newline="") as stream:
+                writer = csv.DictWriter(stream, fieldnames=study.COLUMNS)
+                writer.writeheader()
+                writer.writerows(rows)
+            with redirect_stdout(io.StringIO()) as output:
+                study.report(self.path)
+            self.assertIn(f"observed {count} planned 180 missing_rows 0 unstarted {180-count}",
+                          output.getvalue())
+        self.assertEqual(output.getvalue().count("observed_cells 15 expected_cells 15"), 2)
+
+    def test_stopped_before_timing(self):
+        with self.path.open(encoding="utf-8") as stream:
+            rows = list(csv.DictReader(stream))
+        rows[0]["seconds"] = "incomplete"
+        rows[-1]["loss"] = "1"
+        with self.path.open("w", encoding="utf-8", newline="") as stream:
+            writer = csv.DictWriter(stream, fieldnames=study.COLUMNS)
+            writer.writeheader()
+            writer.writerows(rows)
+        with self.assertRaisesRegex(SystemExit, "STOP"):
+            study.report(self.path)
+
+    def test_mixed_participant_and_order(self):
+        with self.path.open(encoding="utf-8") as stream:
+            rows = list(csv.DictReader(stream))
+        for change in (dict(group="daily"), dict(position=2), dict(app="Dolphin"),
+                       dict(workaround="unfinished")):
+            with self.path.open("w", encoding="utf-8", newline="") as stream:
+                writer = csv.DictWriter(stream, fieldnames=study.COLUMNS)
+                writer.writeheader()
+                writer.writerows([rows[0], dict(rows[1], **change)])
+            with self.assertRaisesRegex(ValueError, "novice-001"):
+                study.report(self.path)
+
     def test_report_and_loss(self):
-        self.assertIn("unassisted 1 successful_median_s 10.0", self.simulate(0))
+        report = self.simulate(0)
+        self.assertIn("unassisted 1 successful_median_s 10.0", report)
+        self.assertIn("observed 3 planned 45 missing_rows 42 unstarted 0", report)
+        self.assertIn("novice observed_cells 0 expected_cells 15", report)
         with self.assertRaisesRegex(SystemExit, "STOP"):
             self.simulate(1)
 
