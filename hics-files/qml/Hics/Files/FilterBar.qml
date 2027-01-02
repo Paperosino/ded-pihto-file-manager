@@ -15,6 +15,8 @@ Item {
     id: bar
     required property var directoryModel
     property bool visibleBar: false
+    property string searchHint: ""
+    signal searchRequested()
     /// The list focus returns to when the bar closes.
     property Item returnFocusItem
     readonly property TextInput navigationItem: needle
@@ -142,7 +144,17 @@ Item {
         anchors.topMargin: Theme.spaceM
         anchors.bottomMargin: Theme.spaceM
         spacing: Theme.spaceS
+        ToolbarButton {
+            objectName: "filterFindBelow"
+            visible: bar.searchHint.length > 0 && bar.width >= Theme.scaled(640)
+            text: bar.searchHint
+            compact: bar.width < Theme.scaled(1200)
+            symbol: "search"
+            enabled: !needle.inputMethodComposing && !filterPaste.confirmationBlocked
+            onClicked: bar.searchRequested()
+        }
         MaterialIcon {
+            visible: !bar.searchHint.length || bar.width < Theme.scaled(640)
             symbol: "filter_list"
             color: Theme.primary
             font.pixelSize: Theme.fontLarge

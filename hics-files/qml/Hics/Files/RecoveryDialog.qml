@@ -571,7 +571,7 @@ Dialog {
                             }
                             Label {
                                 Layout.fillWidth: true
-                                text: warningRow.modelData.target + "\n"
+                                text: Format.displayLocation(warningRow.modelData.target) + "\n"
                                       + warningRow.modelData.completed
                                 textFormat: Text.PlainText
                                 wrapMode: Text.WrapAnywhere

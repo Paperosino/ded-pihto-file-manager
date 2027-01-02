@@ -270,6 +270,7 @@ Dialog {
     }
         TextField {
         id: query
+        QueryTools { editor: query; scopeFocused: popup.activeFocus; pastePolicy: queryPaste }
         onTextChanged: list.currentIndex = popup.matches.length ? 0 : -1
         Keys.onPressed: event => {
         if (inputMethodComposing)

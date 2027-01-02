@@ -786,6 +786,7 @@ Dialog {
         }
         TextField {
             id: input
+            QueryTools { editor: input; scopeFocused: dialog.activeFocus; pastePolicy: searchPaste }
             Keys.onPressed: event => {
                 if (dialog.recentMode && !input.inputMethodComposing && !event.modifiers
                         && (event.key === Qt.Key_Down || event.key === Qt.Key_Up)) {

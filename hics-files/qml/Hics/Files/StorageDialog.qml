@@ -1818,6 +1818,16 @@ Dialog {
             text: qsTr("Choose download folder")
             symbol: "folder_open"
         }
+        Shortcut {
+            sequence: "Ctrl+F"
+            enabled: dialog.activeFocus && filterButton.visible && filterButton.enabled &&
+                     !!dialog.listing && !filterText.inputMethodComposing && !filterTextPaste.confirmationBlocked
+            onActivated: {
+                filterButton.checked = true;
+                filterText.forceActiveFocus();
+                filterText.selectAll();
+            }
+        }
         LoginField {
             id: filterText
             onVisibleChanged: if (!visible && filterTextPaste)

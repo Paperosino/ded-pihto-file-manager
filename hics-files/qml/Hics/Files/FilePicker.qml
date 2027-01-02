@@ -517,6 +517,22 @@ Dialog {
                 Accessible.name: toolTipText
             }
         }
+        // A standalone picker can be embedded in a host with its own Find shortcut.
+        Keys.onShortcutOverride: event => {
+            if (!dialog.network && !findBar.navigationItem.inputMethodComposing &&
+                    event.key === Qt.Key_F && event.modifiers === Qt.ControlModifier)
+                event.accepted = true;
+        }
+        Keys.onPressed: event => {
+            if (!dialog.network && !findBar.navigationItem.inputMethodComposing &&
+                    event.key === Qt.Key_F && event.modifiers === Qt.ControlModifier) {
+                event.accepted = true;
+                if (dialog.placesOnly)
+                    dialog.showPlaces = false;
+                findBar.open();
+                findBar.navigationItem.selectAll();
+            }
+        }
         FilterBar {
             id: findBar
             objectName: dialog.controlPrefix + "Filter"

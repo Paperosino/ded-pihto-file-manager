@@ -98,6 +98,10 @@ Item {
   QCoreApplication::sendEvent(needle, &query);
   if (!QTest::qWaitFor([&] { return list->property("count").toInt() == 1; }))
     qFatal("Filter did not narrow the list");
+  list->forceActiveFocus();
+  QTest::keyClick(window, Qt::Key_F, Qt::ControlModifier);
+  if (!needle->hasActiveFocus() || needle->property("selectedText") != "sub57")
+    qFatal("Picker must select the existing filter on Ctrl+F");
   if (!QTest::qWaitFor([&] {
         auto *current = list->property("currentItem").value<QQuickItem *>();
         if (!current)

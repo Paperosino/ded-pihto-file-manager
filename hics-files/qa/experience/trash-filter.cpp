@@ -93,6 +93,10 @@ static void probe(QQuickWindow *w, QQuickItem *view) {
   };
   type("REPORT");
   wait([&] { return count() == 2; }, "name");
+  list->forceActiveFocus();
+  QTest::keyClick(w, Qt::Key_F, Qt::ControlModifier);
+  wait([&] { return filter->hasActiveFocus() &&
+                    filter->property("selectedText") == "REPORT"; }, "refocus filter");
   type("Projects");
   wait([&] { return count() == 1 && text("trashVolume-0").contains("/diskB"); },
        "folder");

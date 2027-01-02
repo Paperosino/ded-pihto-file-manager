@@ -301,6 +301,16 @@ Dialog {
         }
     }
     Shortcut {
+        sequence: "Ctrl+F"
+        enabled: panel.activeFocus && trashFilter.visible && trashFilter.enabled &&
+                 !panel.confirming && !panel.batchRunning && !trashModel.restoreActive &&
+                 !trashFilter.inputMethodComposing && !filterPaste.confirmationBlocked
+        onActivated: {
+            trashFilter.forceActiveFocus();
+            trashFilter.selectAll();
+        }
+    }
+    Shortcut {
         sequence: "Escape"
         enabled: panel.opened && trashModel.restoreActive && !panel.confirming
         onActivated: trashModel.cancelRestore()
@@ -574,6 +584,7 @@ Dialog {
             }
             ToolbarButton {
                 onClicked: {
+                    filterPaste.invalidateScope();
                     trashFilter.clear();
                     trashFilter.forceActiveFocus();
                 }

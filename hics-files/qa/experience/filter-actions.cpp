@@ -60,6 +60,8 @@ static void probe(QQuickWindow *w, QQuickItem *view) {
   QTest::keyClick(w, Qt::Key_Escape);
   wait([&] { return !needle->isVisible() && count() == 2 &&
                     primary->property("selectionCount").toInt() == 2; }, "selection restored");
+  // Expose the split and filter buttons before exercising pointer activation.
+  w->resize(2560, w->height());
   click(item("splitPanelButton"));
   wait(
       [&] {
@@ -109,6 +111,15 @@ static void probe(QQuickWindow *w, QQuickItem *view) {
        "escape");
   QTest::keyClick(w, Qt::Key_F, Qt::ControlModifier);
   wait([&] { return needle->hasActiveFocus(); }, "shortcut");
+  QTest::keyClick(w, Qt::Key_Z);
+  click(filterControl("filterFindBelow"));
+  wait([&] {
+    auto *field = w->findChild<QQuickItem *>("searchQuery");
+    return field && field->hasActiveFocus();
+  }, "subfolder search");
+  QTest::keyClick(w, Qt::Key_Escape);
+  wait([&] { return needle->isVisible() && needle->property("text") == "z" &&
+                    !item("searchQuery")->isVisible(); }, "preserved filter");
   fprintf(stderr,
           "PASS filter actions split refocus count reset escape shortcut\n");
   qApp->quit();

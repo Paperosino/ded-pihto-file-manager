@@ -85,6 +85,8 @@ static void exercise(QQuickWindow *w) {
   wait([&] { return ready(left, "/work/home") && view->hasActiveFocus(); }, "home");
   if (child) {
     go("/work/remote/common", left);
+    // At default width this command lives in the overflow menu.
+    w->resize(2560, w->height());
     hit("splitPanelButton");
     wait([&] { return right() && w->property("secondaryActive").toBool() &&
                      !right()->property("busy").toBool(); }, "split");

@@ -6534,6 +6534,8 @@ ApplicationWindow {
         }
         FilterBar {
             id: filterBar
+            searchHint: [qsTr("Find in subfolders"), ...window.keysFor("search", ["Ctrl+Shift+F"])].join("  ")
+            onSearchRequested: registry.dispatch("search")
             Layout.fillWidth: true
             directoryModel: window.activeFolder
             returnFocusItem: window.activeFileView
@@ -8461,6 +8463,7 @@ ApplicationWindow {
             }
             TextField {
                 id: visitQuery
+                QueryTools { editor: visitQuery; scopeFocused: visitFinder.activeFocus; pastePolicy: visitPaste }
                 onAccepted: {
                     if (visitResults.currentItem)
                         visitFinder.run(visitResults.currentItem.modelData.index, false);
@@ -10684,6 +10687,7 @@ ApplicationWindow {
             RowLayout {
                 TextField {
                     id: query
+                    QueryTools { editor: query; scopeFocused: tabFinder.activeFocus; pastePolicy: finderPaste }
                     onAccepted: tabFinder.selectRow(matches.model[matches.currentIndex])
                     Keys.onDownPressed: matches.incrementCurrentIndex()
                     Keys.onUpPressed: matches.decrementCurrentIndex()

@@ -47,6 +47,7 @@ GitInspector 1.0 GitInspector.qml
 PortalPicker 1.0 PortalPicker.qml
 MoveDialog 1.0 MoveDialog.qml
 FilterBar 1.0 FilterBar.qml
+QueryTools 1.0 QueryTools.qml
 QuickView 1.0 QuickView.qml
 ListHeader 1.0 ListHeader.qml
 ArrowRepeat 1.0 ArrowRepeat.qml

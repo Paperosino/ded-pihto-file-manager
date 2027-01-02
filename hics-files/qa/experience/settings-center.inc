@@ -64,6 +64,15 @@ if (qgetenv("FOOTER_MODE").startsWith("center")) {
   click(item("settingsMenuEntry"));
   opened("settingsCenter");
   require(w->grabWindow().save("/work/center.png"), "capture");
+  searchFor("density");
+  auto *field = item("settingsSearch");
+  item("settingsChangedOnly")->forceActiveFocus();
+  QTest::keyClick(w, Qt::Key_F, Qt::ControlModifier);
+  require(field->hasActiveFocus() && field->property("selectedText") == "density",
+          "refocus and select settings query");
+  click(item("settingsSearchReset"));
+  require(field->hasActiveFocus() && field->property("text").toString().isEmpty()
+              && !item("settingsSearchReset")->isVisible(), "clear and keep focus");
   if (!restart) {
     w->resize(640, 620);
     frame();

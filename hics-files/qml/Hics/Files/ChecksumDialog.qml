@@ -67,7 +67,7 @@ Dialog {
             Layout.fillWidth: true
             color: Theme.onSurfaceVariant
             textFormat: Text.PlainText
-            text: dialog.folder
+            text: Format.displayLocation(dialog.folder)
             elide: Text.ElideMiddle
         }
         TextField {

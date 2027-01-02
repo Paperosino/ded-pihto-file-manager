@@ -149,7 +149,7 @@ Dialog {
         list.positionViewAtBeginning();
     }
     onOpened: search.forceActiveFocus()
-    onAboutToHide: paste.invalidateScope()
+    onAboutToHide: settingsPaste.invalidateScope()
     onClosed: {
         const code = pending;
         pending = "";
@@ -163,7 +163,7 @@ Dialog {
         border.color: Theme.outline
     }
     FilenamePastePolicy {
-        id: paste
+        id: settingsPaste
         target: search
         plainText: true
     }
@@ -188,6 +188,7 @@ Dialog {
         }
         TextField {
             id: search
+            QueryTools { editor: search; scopeFocused: center.activeFocus; pastePolicy: settingsPaste }
             objectName: "settingsSearch"
             Layout.fillWidth: true
             Layout.preferredHeight: Math.max(Theme.fieldHeight, contentHeight + Theme.spaceXS)
@@ -207,7 +208,7 @@ Dialog {
             }
             ContextMenu.menu: TextPasteMenu {
                 editor: search
-                policy: paste
+                policy: settingsPaste
             }
             onTextChanged: {
                 if (text.trim())
@@ -216,12 +217,12 @@ Dialog {
                 list.positionViewAtBeginning();
             }
             onAccepted: {
-                if (!paste.confirmationBlocked && list.currentItem)
+                if (!settingsPaste.confirmationBlocked && list.currentItem)
                     list.currentItem.focusControl();
             }
         }
         TextPasteStatus {
-            policy: paste
+            policy: settingsPaste
         }
         RowLayout {
             Layout.fillWidth: true
