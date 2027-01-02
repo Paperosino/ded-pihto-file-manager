@@ -333,12 +333,13 @@ FocusScope {
         if (mode !== "list") return 0;
         const size = (hicsPreferences.explicitViewPolicy & 2) ? hicsPreferences.listThumbnailSize
                                                              : [0, 64, 32, 0, 48][viewPurpose];
-        return size > 0 ? Theme.scaled(size) : 0;
+        return size > 0 ? Theme.scaled(Math.round(size * iconSize / 32)) : 0;
     }
     readonly property int rowHeight: Math.max(Theme.inputMinimum, listThumbnailSize + Theme.rowIconInset,
                                                Theme.fontNormal + Theme.spaceS,
                                                compactProfile ? Theme.scaled(28) : Theme.fileHeight,
                                                zoomLevel > Theme.defaultZoom ? Theme.scaled(iconSize) : 0)
+    readonly property int listGlyphSize: Math.min(Theme.scaled(Math.round(iconSize * 0.75)), rowHeight - Theme.rowIconInset)
     readonly property int rowIconWidth: Math.max(listThumbnailSize, Math.ceil(rowIconMetrics.advanceWidth))
     // Preserve every requested column on narrow panes; only the viewport shrinks.
     property string propertyId: ""
@@ -668,6 +669,7 @@ FocusScope {
         pendingOpenModel = null;
         pendingOpenSource = "";
         openTimer.stop();
+        renameClick.stop();
     }
     /// The single-click model for one row: select now, open after the interval.
     function clickOpen(row) {
@@ -722,7 +724,12 @@ FocusScope {
                               root.cancelPendingOpen(false)
     }
     WheelHandler {
-        onWheel: root.cancelPendingOpen()
+        target: null
+        blocking: false
+        onWheel: event => {
+            root.cancelPendingOpen();
+            event.accepted = false;
+        }
     }
     property int currentIndex: -1
     readonly property var selectionController: activeDirectoryModel
@@ -856,9 +863,11 @@ FocusScope {
             return true;
         // GridView.indexAt covers the entire cell, including the gutter.
         const item = viewport.itemAtIndex(index);
-        if (!icons || !item)
+        if (!item)
             return false;
         const point = item.mapFromItem(viewport, x, y);
+        if (!icons)
+            return item.bandSpace(point);
         return point.x < 0 || point.y < 0 || point.x >= item.width || point.y >= item.height;
     }
     /// Let go of a press the band declined to own.
@@ -2308,7 +2317,22 @@ FocusScope {
         }
     }
     onWidthChanged: invalidateFolderFlight()
-    onHeightChanged: invalidateFolderFlight()
+    // Clearing the selection can collapse the footer during navigation.
+    // Follow the laid-out viewport before sampling instead of snapping.
+    onHeightChanged: if (height <= 0) invalidateFolderFlight()
+    Connections {
+        target: flight.running ? root.motionStage : null
+        function onBeforeMotionSample(): void {
+            const pane = root.returnViewport();
+            if (!pane || pane.height <= 0) {
+                root.invalidateFolderFlight();
+                return;
+            }
+            const bounds = pane.mapToItem(null, Qt.rect(0, 0, pane.width, pane.height));
+            if (bounds !== flight.targetRect)
+                flight.targetRect = bounds;
+        }
+    }
     onXChanged: invalidateFolderFlight()
     onYChanged: invalidateFolderFlight()
     onVisibleChanged: if (!visible) invalidateFolderFlight()
@@ -2317,16 +2341,53 @@ FocusScope {
         id: flight
         host: root.motionStage
         motionKey: ""
-        surfaceColor: Theme.surfaceContainerHigh
-        placeholderTextColor: Theme.onSurface
-        placeholderType: label
-        placeholderIcon: MaterialIcon {
-            symbol: "folder"
-            color: Theme.onSurface
-            horizontalAlignment: Text.AlignHCenter
-            verticalAlignment: Text.AlignVCenter
+        cornerProfile: Qt.point(Theme.small, 0)
+        surfaceColor: Theme.surface
+        contentMode: HM.MotionMorph.Contain
+        // The list recycles its delegates on navigation. Sample only the
+        // destination viewport on entry and the restored row on return.
+        property string enteringName: ""
+        property Item restoredRow: null
+        onRunningChanged: if (!running) restoredRow = null
+        content: Item {
+            width: flight.windowRect.width
+            height: flight.windowRect.height
+            ShaderEffectSource {
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: parent.width
+                height: sourceItem && sourceItem.width > 0 ? width * sourceItem.height / sourceItem.width : 0
+                y: flight.expanded ? 0 : (parent.height - height) / 2
+                sourceItem: flight.expanded ? root.returnViewport() : flight.restoredRow
+                hideSource: true
+                smooth: true
+                opacity: flight.expanded ? flight.blend : 1 - flight.blend
+            }
+            // Keep the source caption at its normal size while the first
+            // rows arrive, even when the new viewport is still empty.
+            Row {
+                visible: flight.expanded
+                opacity: 1 - flight.blend
+                anchors.verticalCenter: parent.verticalCenter
+                x: Theme.rowInset
+                spacing: root.columnGap
+                MaterialIcon {
+                    id: enteringGlyph
+                    symbol: "folder"
+                    filled: true
+                    color: Theme.primary
+                    font.pixelSize: root.listGlyphSize
+                    anchors.verticalCenter: parent.verticalCenter
+                }
+                Label {
+                    text: flight.enteringName
+                    textFormat: Text.PlainText
+                    width: Math.min(implicitWidth, Math.max(0, flight.windowRect.width - enteringGlyph.width - root.columnGap - 2 * Theme.rowInset))
+                    color: Theme.onSurface
+                    elide: Text.ElideMiddle
+                    anchors.verticalCenter: parent.verticalCenter
+                }
+            }
         }
-        property string label: ""
         property string locationKey: ""
         property var departure: null
 
@@ -2351,7 +2412,7 @@ FocusScope {
             if (!(w > 0 && h > 0))
                 return null;
             return {key: treeRow ? treeRow.uri : model.rowUri(row),
-                    name: treeRow ? treeRow.name : model.rowName(row),
+                    name: treeRow ? treeRow.name : model.rowName(row), item: item,
                     box: Qt.rect(x, y, w, h), area: bounds};
         }
         function travel(card, entering) {
@@ -2361,8 +2422,9 @@ FocusScope {
             expanded = !entering;
             sourceRect = card.box;
             targetRect = card.area;
-            label = card.name;
+            enteringName = entering ? card.name : "";
             motionKey = card.key;
+            restoredRow = entering ? null : card.item;
             expanded = entering;
         }
         function navigate(key) {
@@ -3547,6 +3609,7 @@ FocusScope {
                 }
                 delegate: listRowComponent
                 WheelHandler {
+                    acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
                     onWheel: event => root.handleZoomWheel(event)
                     target: null
                     acceptedModifiers: Qt.ControlModifier
@@ -3626,6 +3689,7 @@ FocusScope {
                 }
                 delegate: gridRowComponent
                 WheelHandler {
+                    acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
                     onWheel: event => root.handleZoomWheel(event, point.scenePosition)
                     target: null
                     acceptedModifiers: Qt.ControlModifier
@@ -4415,9 +4479,21 @@ FocusScope {
                 || activeDirectoryModel.busy)
             return false;
         lastPlainClick = "";
-        currentIndex = row;
-        beginRename();
+        renameClick.identity = target;
+        renameClick.restart();
         return true;
+    }
+    Timer {
+        id: renameClick
+        property string identity: ""
+        interval: root.doubleClickInterval
+        onTriggered: {
+            if (root.activeFocus && !root.externalModalOpen && !root.contextMenuShowing
+                    && root.selectionCount === 1 && !root.activeDirectoryModel.busy
+                    && root.currentIndex >= 0 && identity.length
+                    && root.activeDirectoryModel.rowIdentity(root.currentIndex) === identity)
+                root.beginRename();
+        }
     }
     function queueImage() {
         imagesPending = true;
@@ -5755,7 +5831,7 @@ FocusScope {
         id: rowIconMetrics
         text: "folder"
         font.family: Theme.symbolFamily
-        font.pixelSize: Math.min(Theme.iconStandard, rowHeight - Theme.rowIconInset)
+        font.pixelSize: root.listGlyphSize
     }
     Timer {
         id: zoomNotice

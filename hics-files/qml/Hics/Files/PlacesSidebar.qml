@@ -1579,6 +1579,11 @@ Rectangle {
             Keys.onReturnPressed: event => destinations.activateCurrent(event)
             Keys.onEnterPressed: event => destinations.activateCurrent(event)
             Keys.onPressed: event => {
+                if (event.key === Qt.Key_Space && !event.modifiers && sidebar.currentRow()?.kind !== "section") {
+                    event.accepted = true;
+                    destinations.activateCurrent(event);
+                    return;
+                }
                 if (event.key === Qt.Key_Escape && sidebar.draggedId.length) {
                     sidebar.cancelReorder();
                     event.accepted = true;
@@ -1915,6 +1920,14 @@ Rectangle {
                 }
                 ToolbarButton {
                     id: button
+                    Keys.onPressed: event => {
+                        if (event.key === Qt.Key_Space && event.isAutoRepeat)
+                            event.accepted = true;
+                    }
+                    Keys.onReleased: event => {
+                        if (event.key === Qt.Key_Space && event.isAutoRepeat)
+                            event.accepted = true;
+                    }
                     readonly property bool bookmarkPress: pressed && (destination.canExport
                                                                       || destination.model.bookmarkId.length
                                                                       > 0) && sidebar.visible

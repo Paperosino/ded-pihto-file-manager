@@ -79,6 +79,7 @@ DropArea {
         pending = false;
         rowIndex = -1;
     }
+    readonly property string folderHint: qsTr("Drop files on a folder.")
     function rejectTarget(message) {
         clearTarget();
         reason = message;
@@ -185,7 +186,7 @@ DropArea {
                 uri = tree ? node?.uri : folder.rowUri(index);
                 own = ordinary && host.draggingUris.has(uri);
                 if (!row || (!own && !(tree ? node?.directory : folder.isDirectoryRow(index)))) {
-                    rejectTarget(qsTr("Drop files on a folder."));
+                    rejectTarget(folderHint);
                     return;
                 }
                 const pos = row.mapToItem(target, 0, 0);
@@ -269,7 +270,7 @@ DropArea {
             if (!reason && capture && previous === destination && pinned === identity &&
                     /^[!-~]{1,256}$/.test(key) && host.importPortal(key, destination, capture))
                 drop.accept(Qt.CopyAction);
-            else
+            else if (reason !== folderHint)
                 ownerView.transferProblem(reason || qsTr("No safe transfer is available."));
             leaveTree();
             clearTarget();
@@ -323,7 +324,7 @@ DropArea {
         }
         leaveTree();
         lastReason = reason;
-        if (reason)
+        if (reason && reason !== folderHint)
             ownerView.transferProblem(reason);
         clearTarget();
     }

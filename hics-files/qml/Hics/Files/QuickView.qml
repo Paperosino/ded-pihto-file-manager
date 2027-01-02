@@ -29,9 +29,10 @@ Dialog {
     property string openingUri: ""
     function updateFlightSource() {
         const view = sourceView;
-        const row = view ? view.currentIndex : -1;
+        const row = view && !view.treeActive && previewIdentity
+                ? sourceModel.rowForIdentity(previewIdentity) : -1;
         const item = view && row >= 0 && !view.treeActive && sourceModel.rowUri(row) === entryUri
-                && sourceModel.rowIdentity(row) === previewIdentity ? view.currentItem : null;
+                && sourceModel.rowIdentity(row) === previewIdentity ? (view.returnViewport()?.itemAtIndex(row) ?? view.currentItem) : null;
         flightRow = item && item.visible && item.opacity > 0 && item.entryUri === entryUri ? item : null;
         flight.sourceRect = flightRow
                 ? item.mapToItem(null, Qt.rect(0, 0, item.width, item.height)) : Qt.rect(0, 0, 0, 0);
@@ -40,6 +41,8 @@ Dialog {
     Connections {
         target: quickView.flight.running ? quickView.motionStage : null
         function onBeforeMotionSample(): void {
+            if (!quickView.flightRow || quickView.flightRow.entryUri !== quickView.entryUri)
+                quickView.updateFlightSource();
             const row = quickView.flightRow;
             if (!quickView.flight.running || quickView.flight.fading) return;
             if (!row || !row.visible || row.entryUri !== quickView.entryUri) {
@@ -254,16 +257,16 @@ Dialog {
     /// it. The probe and the accessibility bridge use this instead of reading focus
     /// themselves (REQ-A11Y-016).
     signal a11yOpened(bool focusInside)
-    function showFromView(view, name, uri, directory) {
+    function showFromView(view, name, uri, directory, requestedRow = view.currentIndex) {
         sourceView = view;
         selectionView = view.selectionCount > 1 ? view : null;
         if (!selectionView) {
-            previewIdentity = view.treeActive ? "" : view.activeDirectoryModel.rowIdentity(view.currentIndex);
+            previewIdentity = view.treeActive ? "" : view.activeDirectoryModel.rowIdentity(requestedRow);
             showFor(name, uri, directory);
             return;
         }
         const index = view.treeActive ? selectedRows.findIndex(item => item.uri === uri) :
-                                       selectedRows.indexOf(view.currentIndex);
+                                       selectedRows.indexOf(requestedRow);
         if (!showSelected(Math.max(0, index)))
             selectionView = null;
     }

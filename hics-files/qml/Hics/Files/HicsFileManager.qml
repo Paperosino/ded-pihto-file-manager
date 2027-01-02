@@ -1760,12 +1760,14 @@ ApplicationWindow {
             // Reserve room for navigation, the chosen path fraction, pinned commands,
             // search and overflow. Selection changes must not change the row count.
             // Linked navigation and copy-across need two additional slots in split mode.
-            readonly property real singleRowMinimum: Theme.scaled((toolbarEditor.profile ? 870 : 815)
-                                                        + (window.splitOpen ? 112 : 0))
-                                                     / (1 - toolbarEditor.navigation.percent / 100)
+            readonly property real fixedWidth: Theme.scaled((toolbarEditor.profile ? 795 : 815)
+                                                   + (window.splitOpen ? 112 : 0))
             readonly property real availableWidth: window.width - 2 * Theme.medium
-            columns: toolbarEditor.navigation.rows === 2 || availableWidth < (toolbarEditor.navigation.rows === 1
-                     ? Theme.scaled(1176) : singleRowMinimum) ? 1 : 2
+            readonly property real pathMinimum: Theme.scaled(200)
+            readonly property real pathShare: Math.max(pathMinimum, Math.min(
+                Math.round(availableWidth * toolbarEditor.navigation.percent / 100),
+                availableWidth - fixedWidth))
+            columns: toolbarEditor.navigation.rows === 2 || availableWidth < fixedWidth + pathMinimum ? 1 : 2
             rowSpacing: Theme.small
             columnSpacing: Theme.small
             anchors.fill: parent
@@ -2183,7 +2185,7 @@ ApplicationWindow {
                     readonly property bool editing: address.activeFocus || address.text
                                                     !== folder.location
                     readonly property string location: activeFileView.activeLocation
-                    Layout.minimumWidth: headerGrid.columns === 2 ? Math.round(headerGrid.availableWidth * toolbarEditor.navigation.percent / 100) : Theme.scaled(140)
+                    Layout.minimumWidth: headerGrid.columns === 2 ? headerGrid.pathShare : Theme.scaled(140)
                     Layout.fillWidth: true
                     implicitHeight: Math.max(address.implicitHeight, editPath.implicitHeight)
                     LayoutMirroring.enabled: false
@@ -6969,7 +6971,7 @@ ApplicationWindow {
                     const uri = view.activeDirectoryModel.rowUri(row);
                     if (uri.length && !view.activeDirectoryModel.busy)
                         quickView.showFromView(view, view.activeDirectoryModel.rowName(row), uri,
-                                          view.activeDirectoryModel.isDirectoryRow(row));
+                                          view.activeDirectoryModel.isDirectoryRow(row), row);
                 }
                 onPermanentDeleteRequested: window.showPermanentDeleteFor(view)
                 onActivationRequested: row => window.activateRowWithGesture(row, false, view, true)
@@ -7126,8 +7128,7 @@ ApplicationWindow {
                             const uri = secondaryView.activeDirectoryModel.rowUri(row);
                             if (uri.length && !secondaryView.activeDirectoryModel.busy)
                                 quickView.showFromView(secondaryView, secondaryView.activeDirectoryModel.rowName(row),
-                                                  uri, secondaryView.activeDirectoryModel.isDirectoryRow(
-                                                      row));
+                                                  uri, secondaryView.activeDirectoryModel.isDirectoryRow(row), row);
                         }
                         // The software renderer can leave a restored second texture black even at 1x.
                         softwareDirectRendering: true

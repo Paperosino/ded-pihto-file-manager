@@ -208,8 +208,7 @@ Rectangle {
             width: row.controller.rowIconWidth
             objectName: "folderListGlyph"
             color: thumbnail.tint
-            font.pixelSize: Math.min(Theme.iconStandard, row.controller.rowHeight
-                                     - Theme.rowIconInset)
+            font.pixelSize: row.controller.listGlyphSize
         }
         Item {
             id: listIconSlot
@@ -1032,12 +1031,21 @@ Rectangle {
         row.controller.directoryModel.selectRow(row.index, row.controller.selectionModifiers(
                                                     Qt.ControlModifier));
     }
+    function bandSpace(pos) {
+        if (controller.icons || overTools || !nameLabel.visible)
+            return false;
+        const local = nameLabel.mapFromItem(row, pos.x, pos.y);
+        const edge = Math.min(nameLabel.width, nameLabel.paintedWidth + Theme.small);
+        return local.x >= 0 && local.x < nameLabel.width &&
+               (nameLabel.horizontalAlignment === Text.AlignRight
+                ? local.x < nameLabel.width - edge : local.x > edge);
+    }
     DragHandler {
         id: dragEntry
         property string pressedUri: ""
         onGrabChanged: (transition, point) => {
             if (transition === PointerDevice.GrabPassive)
-                pressedUri = row.entryUri;
+                pressedUri = row.bandSpace(point.position) ? "" : row.entryUri;
         }
         onActiveChanged: {
             if (active && pressedUri === row.entryUri)
@@ -1065,7 +1073,7 @@ Rectangle {
             }
             row.controller.clearTypeAhead();
             row.controller.forceActiveFocus();
-            if (row.controller.slowRename(row.index, row.isSelected, point.modifiers))
+            if (!row.bandSpace(point.position) && row.controller.slowRename(row.index, row.isSelected, point.modifiers))
                 return;
             row.controller.currentIndex = row.index;
             row.controller.directoryModel.selectRow(row.index, row.controller.selectionModifiers(

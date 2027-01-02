@@ -204,6 +204,16 @@ static void run(QQuickWindow *w, QAbstractItemModel *model) {
       if (!frames[i].save(QString("/work/frame-%1.png").arg(i, 3, 10, QChar('0'))))
         qFatal("Failed to save frame");
   }
+  // Exercise an idle host as well as the immediate reversal above.
+  QTest::qWait(1500);
+  key(Qt::Key_Space);
+  expect([&] { return moving() && flight->property("liveTransfer").toBool() &&
+                       rect().height() > source.height() + 40 &&
+                       rect().height() < target.height() - 40; }, "reopen after idle");
+  expect([&] { return !moving() && preview->property("opened").toBool(); }, "settled after idle");
+  key(Qt::Key_Escape);
+  expect([&] { return !moving() && !preview->property("visible").toBool()
+                       && view->hasActiveFocus(); }, "returned after idle");
   fprintf(stderr,
           "PASS preview motion Space x3 Right pending Left Escape focus\n");
   qApp->quit();
