@@ -90,8 +90,17 @@ static void probe() {
         }
         if (execCheck == "foreign") {
           auto alert = w->findChild<QObject *>("riskDialog");
-          if (!alert || !alert->property("visible").toBool())
+          if (!alert || !alert->property("visible").toBool()) {
+            static int waiting = 0;
+            if (++waiting == 10) {
+              auto *activation = w->findChild<QObject *>("fileActivation");
+              if (activation)
+                qWarning() << "foreign executable" << activation->property("preparationError")
+                           << activation->property("needsChoice") << activation->property("foreignOwner");
+              w->grabWindow().save("../foreign.png");
+            }
             return;
+          }
           if (!alert->property("launchOnly").toBool())
             qFatal("foreign executable confirmation lacks launch-only mode");
           puts("PASS foreign executable requires confirmation");

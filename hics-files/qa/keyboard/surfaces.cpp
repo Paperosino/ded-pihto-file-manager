@@ -44,6 +44,12 @@ static void probe() {
         else if (step <= 4) {
           if (!opened("propertiesDialog"))
             return;
+          // A fast popup can open before its metadata-dependent tab stops exist.
+          if (step == 1) {
+            auto *metadata = w->findChild<QObject *>("propertiesModel");
+            if (!metadata || metadata->property("busy").toBool())
+              return;
+          }
           static QPointer<QQuickItem> previous;
           auto *focus = w->activeFocusItem();
           if (!focus || !focus->isVisible() || !focus->isEnabled())

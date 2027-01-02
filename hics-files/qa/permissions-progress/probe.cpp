@@ -95,6 +95,7 @@ static void start() {
                 break;
             case 2:
                 require(!progress && !saving() && !stopping() && mode() == 0600, "initial state");
+                press(item("propertiesTab1"));
                 if (acl) press(item("editAclButton"));
                 break;
             case 3:

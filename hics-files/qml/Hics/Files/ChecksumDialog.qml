@@ -186,7 +186,7 @@ Dialog {
             }
         }
         RowLayout {
-            ToolbarButton {
+            DialogActionButton {
                 onClicked: {
                     output.selectAll();
                     output.copy();
@@ -194,7 +194,7 @@ Dialog {
                 visible: !!dialog.report?.manifest
                 text: qsTr("Copy list")
             }
-            ToolbarButton {
+            DialogActionButton {
                 onClicked: dialog.running ? worker.cancel() : dialog.close()
                 objectName: "closeChecksums"
                 text: dialog.running ? qsTr("Cancel") : qsTr("Close")

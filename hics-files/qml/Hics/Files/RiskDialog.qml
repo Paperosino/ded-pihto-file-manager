@@ -34,6 +34,10 @@ Dialog {
     parent: Overlay.overlay
     anchors.centerIn: parent
     width: Math.min(520, parent ? parent.width - 32 : 520)
+    // While detached, wrapped labels have no final width. Size the popup
+    // from its own three sections once it is attached to the overlay.
+    implicitHeight: visible ? implicitHeaderHeight + implicitContentHeight + implicitFooterHeight
+                              + topPadding + bottomPadding + 2 * spacing : 0
     padding: Theme.dialogInset
     modal: true
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
@@ -70,6 +74,7 @@ Dialog {
     }
     header: Label {
         text: dialog.executionChoice ? qsTr("Executable file") : qsTr("Choose an application")
+        wrapMode: Text.Wrap
         font.pixelSize: Theme.fontDialogTitle
         color: Theme.mOnSurface
         padding: Theme.dialogInset
@@ -82,23 +87,24 @@ Dialog {
         color: Theme.mOnSurface
     }
     footer: Item {
-        implicitHeight: Theme.scaled(64)
+        implicitHeight: Math.max(Theme.scaled(64), actions.implicitHeight + 2 * Theme.padM)
         RowLayout {
-            anchors.fill: parent
+            id: actions
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
             anchors.leftMargin: Theme.dialogInset
             anchors.rightMargin: Theme.dialogInset
-            anchors.topMargin: Theme.padM
-            anchors.bottomMargin: Theme.padM
             spacing: Theme.small
             Item {
                 Layout.fillWidth: true
             }
-            ToolbarButton {
+            DialogActionButton {
                 id: cancelButton
                 onClicked: dialog.close()
                 text: qsTr("Cancel")
             }
-            ToolbarButton {
+            DialogActionButton {
                 visible: dialog.execChoice
                 onClicked: {
                     dialog.acceptedChoice = true;
@@ -108,7 +114,7 @@ Dialog {
                 objectName: "riskOpenButton"
                 text: qsTr("Open")
             }
-            ToolbarButton {
+            DialogActionButton {
                 onClicked: {
                     dialog.acceptedChoice = true;
                     dialog.choose();

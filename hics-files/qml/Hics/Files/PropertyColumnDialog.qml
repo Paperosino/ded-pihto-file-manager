@@ -166,13 +166,13 @@ Dialog {
         Item {
             Layout.fillWidth: true
         }
-        ToolbarButton {
+        DialogActionButton {
             id: cancel
             onClicked: chooser.close()
             Layout.bottomMargin: Theme.spaceM
             text: qsTr("Cancel")
         }
-        ToolbarButton {
+        DialogActionButton {
             id: applyButton
             onClicked: chooser.apply()
             objectName: "propertyApply"

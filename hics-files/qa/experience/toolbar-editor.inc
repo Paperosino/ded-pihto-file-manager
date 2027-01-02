@@ -68,6 +68,9 @@ if (qgetenv("FOOTER_MODE").startsWith("toolbar-")) {
     frame();
   };
   auto verify = [&] {
+    // Measure the spring only after all ordered actions fit outside overflow.
+    w->resize(3840, 900);
+    frame();
     auto profile = saved();
     auto small = profile.value("small").toObject();
     auto full = profile.value("full").toObject();
@@ -81,6 +84,9 @@ if (qgetenv("FOOTER_MODE").startsWith("toolbar-")) {
             !small.value("labels").toBool() && full.value("labels").toBool() &&
             full.value("hidden").toArray().contains("#edit"),
         "two saved layouts");
+    fprintf(stderr, "strip=%.1f copy=%d/%.1f view=%d/%.1f select=%d/%.1f gap=%.1f\n",
+            strip->width(), copy->isVisible(), copy->x(), view->isVisible(), view->x(),
+            select->isVisible(), select->x(), select->x() - view->x() - view->width());
     require(copy->isVisible() && select->isVisible() && view->isVisible() &&
                 copy->x() < view->x() && view->x() < select->x() &&
                 select->x() - view->x() - view->width() > 50,

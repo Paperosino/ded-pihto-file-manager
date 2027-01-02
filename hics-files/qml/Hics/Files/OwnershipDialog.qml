@@ -302,7 +302,7 @@ Dialog {
             visible: !editor.pending
             Layout.fillWidth: true
         }
-        ToolbarButton {
+        DialogActionButton {
             id: cancelButton
             onClicked: editor.dismiss()
             objectName: "ownershipCancel"
@@ -311,7 +311,7 @@ Dialog {
             Layout.rightMargin: apply.visible ? 0 : Theme.spaceL
             wrapText: true
         }
-        ToolbarButton {
+        DialogActionButton {
             id: apply
             onClicked: editor.submit()
             objectName: "ownershipApply"

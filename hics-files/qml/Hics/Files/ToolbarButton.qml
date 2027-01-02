@@ -43,6 +43,7 @@ Button {
     contentItem: Loader {
         active: control.Window.window !== null
         sourceComponent: RowLayout {
+            readonly property bool clippedLabel: caption.visible && caption.truncated
             spacing: Theme.small
             MaterialIcon {
                 visible: control.symbol.length > 0
@@ -51,6 +52,8 @@ Button {
                 opacity: control.enabled ? 1 : 0.72
             }
             Text {
+                id: caption
+                elide: control.wrapText ? Text.ElideNone : Text.ElideRight
                 visible: !control.compact || !control.symbol.length
                 text: control.labelText || control.text
                 font: control.font
@@ -110,16 +113,15 @@ Button {
             }
         }
     }
-    // Full labels never show a tooltip. Create the popup synchronously when the
-    // button switches to a compact presentation, before the first hover.
+    // The full label remains available when horizontal space runs out.
     Loader {
-        active: control.compact && control.visible
+        active: control.visible && (control.compact || !!control.contentItem.item?.clippedLabel)
         sourceComponent: ToolTip {
             id: toolTip
             objectName: "toolbarToolTip"
             parent: control
             popupType: Popup.Item
-            visible: control.hovered && control.compact
+            visible: control.hovered && control.toolTipText.length > 0
             text: control.toolTipText
             delay: 700
             width: Math.min(implicitWidth, control.Window.window ? Math.max(0,

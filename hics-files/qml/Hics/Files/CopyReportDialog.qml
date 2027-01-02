@@ -659,14 +659,15 @@ Dialog {
         }
     }
     footer: Item {
-        implicitHeight: Theme.scaled(64)
+        implicitHeight: Math.max(Theme.scaled(64), actions.implicitHeight + 2 * Theme.padM)
         RowLayout {
+            id: actions
             anchors.right: parent.right
             anchors.rightMargin: Theme.space2XL
             width: Math.min(implicitWidth, parent.width - Theme.space2XL * 2)
             anchors.verticalCenter: parent.verticalCenter
             spacing: Theme.spaceS
-            ToolbarButton {
+            DialogActionButton {
                 onClicked: {
                     if (dialog.showResults) {
                         dialog.showResults = false;
@@ -684,7 +685,7 @@ Dialog {
                                              dialog.showResults ? qsTr("Summary") : qsTr("Results")
                 enabled: !dialog.copyJob.savingReport
             }
-            ToolbarButton {
+            DialogActionButton {
                 onClicked: dialog.showDirectory(dialog.copyJob.reportUri.slice(0,
                                                                                dialog.copyJob.reportUri.lastIndexOf(
                                                                                    "/")))
@@ -694,7 +695,7 @@ Dialog {
                 text: qsTr("Show report in folder")
                 wrapText: true
             }
-            ToolbarButton {
+            DialogActionButton {
                 id: closeReport
                 onClicked: dialog.close()
                 text: qsTr("Close")

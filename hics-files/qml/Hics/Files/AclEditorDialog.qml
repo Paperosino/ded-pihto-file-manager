@@ -713,7 +713,7 @@ Dialog {
             RowLayout {
             Layout.fillWidth: true
             spacing: Theme.spaceS
-            ToolbarButton {
+            DialogActionButton {
             id: closeButton
             onClicked: editor.metadata.aclSaving ? editor.metadata.cancelSave() : editor.close()
             enabled: !editor.metadata.stoppingSave
@@ -724,7 +724,7 @@ Dialog {
             Item {
             Layout.fillWidth: true
         }
-            ToolbarButton {
+            DialogActionButton {
             onClicked: editor.apply()
             objectName: "aclApplyButton"
             text: editor.applying ? qsTr("Applying…") : qsTr("Apply")

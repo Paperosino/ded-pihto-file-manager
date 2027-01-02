@@ -557,7 +557,7 @@ Dialog {
             wrapMode: Text.Wrap
         }
         RowLayout {
-            ToolbarButton {
+            DialogActionButton {
                 onClicked: editor.resetSelected()
                 visible: !editor.managing
                 objectName: "toolbarResetSelected"
@@ -565,7 +565,7 @@ Dialog {
                 symbol: "undo"
                 compact: editor.width < Theme.scaled(720)
             }
-            ToolbarButton {
+            DialogActionButton {
                 onClicked: {
                     editor.catalog = false
                     editor.draft = Object.assign(editor.initial(), {presets:editor.presets})
@@ -577,13 +577,13 @@ Dialog {
                 compact: editor.width < Theme.scaled(720)
             }
             Item { Layout.fillWidth: true }
-            ToolbarButton {
+            DialogActionButton {
                 onClicked: editor.reject()
                 text: qsTr("Cancel")
                 symbol: "close"
                 compact: editor.width < Theme.scaled(460)
             }
-            ToolbarButton {
+            DialogActionButton {
                 onClicked: editor.apply()
                 objectName: "toolbarApply"
                 text: qsTr("Apply")

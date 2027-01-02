@@ -165,11 +165,11 @@ Dialog {
         }
         RowLayout {
             Layout.fillWidth: true
-            ToolbarButton {
+            DialogActionButton {
                 onClicked: dialog.refresh()
                 text: qsTr("Refresh")
             }
-            ToolbarButton {
+            DialogActionButton {
                 onClicked: {
                     dialog.close();
                     dialog.filterRequested();
@@ -181,7 +181,7 @@ Dialog {
                 tonal: true
             }
             Item { Layout.fillWidth: true }
-            ToolbarButton {
+            DialogActionButton {
                 onClicked: dialog.close()
                 text: qsTr("Close")
             }

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+# The parent retains qa.lock. Isolated activation accepts only standard descriptors.
 binary=$(realpath "$1")
 base=$(realpath -m "$2")
 map=$(realpath qa/interaction/actions.json)
@@ -19,7 +20,7 @@ for channel in mouse keyboard registry; do
             XDG_STATE_HOME="$profile/state" XDG_DATA_HOME="$profile/data" XDG_CACHE_HOME="$profile/cache" \
             XDG_RUNTIME_DIR="$profile/run" TMPDIR="$profile/run" PATH=/usr/bin LANG=ru_RU.UTF-8 \
             CUDA_CACHE_PATH="$profile/cache" QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
-            LD_PRELOAD="$base/probe.so" "$binary"
+            LD_PRELOAD="$base/probe.so" "$binary" 9>&-
     )
 done
 
@@ -49,7 +50,7 @@ run_exec() {
             XDG_DATA_HOME="$profile/data" XDG_CACHE_HOME="$profile/cache" \
             XDG_RUNTIME_DIR="$profile/run" TMPDIR="$profile/run" PATH=/usr/bin LANG=ru_RU.UTF-8 \
             CUDA_CACHE_PATH="$profile/cache" QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
-            LD_PRELOAD="$base/probe.so" "$binary"
+            LD_PRELOAD="$base/probe.so" "$binary" 9>&-
     )
 }
 run_exec launch launch launch

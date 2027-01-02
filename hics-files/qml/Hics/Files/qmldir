@@ -6,6 +6,7 @@ ArchiveSecret 1.0 ArchiveSecret.qml
 ArchiveWork 1.0 ArchiveWork.qml
 ProviderColumns 1.0 ProviderColumns.qml
 ToolbarButton 1.0 ToolbarButton.qml
+DialogActionButton 1.0 DialogActionButton.qml
 MaterialIcon 1.0 MaterialIcon.qml
 MetadataTip 1.0 MetadataTip.qml
 PropertyField 1.0 PropertyField.qml

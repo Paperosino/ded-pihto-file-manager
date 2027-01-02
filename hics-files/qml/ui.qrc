@@ -11,6 +11,7 @@
 <file alias="ArchiveWork.qml">Hics/Files/ArchiveWork.qml</file>
 <file alias="ProviderColumns.qml">Hics/Files/ProviderColumns.qml</file>
 <file alias="ToolbarButton.qml">Hics/Files/ToolbarButton.qml</file>
+<file alias="DialogActionButton.qml">Hics/Files/DialogActionButton.qml</file>
 <file alias="qmldir">Hics/Files/qmldir</file>
 <file alias="fonts/GoogleSansFlex.ttf">../data/fonts/GoogleSansFlex.ttf</file>
 <file alias="fonts/MaterialSymbolsRounded.ttf">../data/fonts/MaterialSymbolsRounded.ttf</file>

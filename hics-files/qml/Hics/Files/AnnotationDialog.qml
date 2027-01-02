@@ -379,14 +379,14 @@ Dialog {
         Item {
             Layout.fillWidth: true
         }
-        ToolbarButton {
+        DialogActionButton {
             onClicked: editor.close()
             Layout.bottomMargin: Theme.spaceM
             objectName: "annotationCancel"
             text: qsTr("Cancel")
             enabled: !editor.pending
         }
-        ToolbarButton {
+        DialogActionButton {
             id: save
             onClicked: editor.submit()
             objectName: "annotationSave"

@@ -342,12 +342,12 @@ Dialog {
         RowLayout {
             Layout.fillWidth: true
             Item { Layout.fillWidth: true }
-            ToolbarButton {
+            DialogActionButton {
                 text: qsTr("Close")
                 tonal: true
                 onClicked: panel.close()
             }
-            ToolbarButton {
+            DialogActionButton {
                 objectName: "applyWindowProfile"
                 highlighted: true
                 enabled: panel.ready && !panel.editing && !!panel.changes.length && !panel.problem

@@ -271,7 +271,7 @@ Dialog {
             wrapMode: Text.Wrap
         }
         RowLayout {
-            ToolbarButton {
+            DialogActionButton {
                 onClicked: editor.replaceRows(Layouts.defaults(editor.kind))
                 objectName: "contextReset"
                 text: qsTr("Reset this context")
@@ -279,13 +279,13 @@ Dialog {
                 compact: editor.width < Theme.scaled(540)
             }
             Item { Layout.fillWidth: true }
-            ToolbarButton {
+            DialogActionButton {
                 onClicked: editor.reject()
                 text: qsTr("Cancel")
                 symbol: "close"
                 compact: editor.width < Theme.scaled(460)
             }
-            ToolbarButton {
+            DialogActionButton {
                 onClicked: editor.apply()
                 objectName: "contextApply"
                 text: qsTr("Apply")
