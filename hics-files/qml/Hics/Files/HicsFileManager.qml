@@ -4159,7 +4159,7 @@ ApplicationWindow {
         function focusPanel() {
             const panel = below ? previewBelow.item : previewRight.item;
             if (panel)
-                panel.forceActiveFocus(Qt.ShortcutFocusReason);
+                panel.focusPreview();
         }
         function toggle() {
             shown = !shown;
@@ -4170,6 +4170,10 @@ ApplicationWindow {
         id: sidePreviewComponent
         FocusScope {
             id: side
+            function focusPreview(): void {
+                const target = scroll.visible && sideText.length ? sideText : side;
+                target.forceActiveFocus(Qt.ShortcutFocusReason);
+            }
             readonly property bool shortPanel: height < Theme.scaled(148)
             readonly property var pane: window.activeFileView
             readonly property var model: window.activeFolder
@@ -4314,7 +4318,17 @@ ApplicationWindow {
                             visible: !side.scheduled && !decoder.busy && decoder.kind === "text"
                             contentWidth: availableWidth
                             clip: true
-                            Label {
+                            TextArea {
+                                id: sideText
+                                readOnly: true
+                                selectByMouse: true
+                                persistentSelection: true
+                                ContextMenu.menu: ReadOnlyTextMenu { editor: sideText }
+                                Accessible.name: side.name
+                                background: null
+                                padding: 0
+                                selectionColor: Theme.primaryContainer
+                                selectedTextColor: Theme.onPrimaryContainer
                                 objectName: "sidePreviewText"
                                 width: scroll.availableWidth
                                 text: scroll.visible ? decoder.text : ""

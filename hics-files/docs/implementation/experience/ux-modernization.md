@@ -1785,3 +1785,36 @@ metadata и operations. Снимки в polish7691/toolbar и polish7691/permiss
 на первом Tab. После ожидания загрузки метаданных прошли keyboard/surfaces
 12–22 в polish7692 на той же сборке. Проверены переводы, бюджет делегатов,
 Motion, поля, иерархия и контраст. Статусы реестра без изменений.
+
+### Видимость фокуса и текст боковой панели после 8acb9dba
+
+FormFocus прокручивает форму до активного поля при переходе фокуса,
+изменении высоты содержимого или доступной области. Вложенный список
+сам управляет прокруткой. Ручная смена contentY не возвращает форму назад.
+Подключено в AclEditorDialog, ActionBuilder, BatchRenameDialog, BookmarkEditor,
+SettingsTransfer, SmartFolders, ShareDialog, CopyReportDialog, ConflictTable
+и WindowProfileDialog. В боковом просмотре текст доступен для выделения,
+копирования и контекстного меню в режиме только чтения.
+
+Qt 6.12.1 offscreen, qmltestrunner -import "$PWD/qml" -input
+qa/experience/tst_formfocus.qml — обе пробы пройдены, включая Tab,
+Shift+Tab, сжатие формы, ручную прокрутку и вложенный Flickable.
+Изолированная dev-сборка eng7693, polish7694 — 13/15. Прошли обычный
+side-preview, builder-edit, transfer, window-profiles, share offline,
+bookmark, smart-folder/editor, rename-highlight ru, keyboard/rename,
+report-cancel operations и metadata, acl-bits и permissions-progress.
+Из панели инструментов Ctrl+4 оставлял фокус на контейнере. Для непустого
+текста теперь фокусируется сам редактор. Проба table-simple при ширине
+1160 искала скрытую команду. При переполнении теперь выбирает её через
+меню клавишами, сохраняя исходный размер окна.
+
+eng7695, polish7696 — оба режима side-preview прошли, включая Ctrl+A,
+Ctrl+C, сверку буфера, курсора и возврат по Escape. В polish7697 на
+экране плана 640×480 все решения получили один акцент Qt. В обычной
+палитре Qt фоны ошибок и успеха теперь тонируются соответствующими
+цветами темы. Монохромный высокий контраст сохраняет подписи и значки.
+
+eng7698 (e0fcdcf8), polish7699 — 15/15 на одной dev-сборке, включая
+experience/comparison table-simple, проверку данных и просмотр
+conflict/plan.png. Прошли проверки переводов, бюджета делегатов, Motion,
+полей, иерархии и контраста. Статусы требований не менялись.

@@ -294,6 +294,7 @@ Dialog {
             boundsBehavior: Flickable.StopAtBounds
             ScrollBar.vertical: ScrollBar {}
             ColumnLayout {
+                FormFocus { viewport: simpleViewport }
                 id: simpleBody
                 width: simpleViewport.width - Theme.spaceM
                 RowLayout {

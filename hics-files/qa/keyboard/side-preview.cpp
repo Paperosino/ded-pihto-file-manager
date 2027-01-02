@@ -1,5 +1,6 @@
 // §13 rows 70 and 103. Geometry is a fixture; all actions are key events.
 #include <QAbstractItemModel>
+#include <QClipboard>
 #include <QElapsedTimer>
 #include <QGuiApplication>
 #include <QImage>
@@ -75,6 +76,7 @@ static void exercise(QQuickWindow *w, QAbstractItemModel *model,
   auto cursor = [&] { return view->property("currentIndex").toInt(); };
   auto vim = [&] { return w->property("vimMode").toBool(); };
   auto fail = [&](const char *why) {
+    fprintf(stderr, "FAIL %s stage=%s\n", why, phase.constData());
     qCritical() << "FAIL" << why << w->size() << "focus" << w->activeFocusItem()
                 << "cursor" << cursor() << "vim" << vim() << "panel" << panel()
                 << text("sidePreviewName") << text("sidePreviewText");
@@ -236,6 +238,16 @@ static void exercise(QQuickWindow *w, QAbstractItemModel *model,
           },
           "Ctrl+4 did not focus the preview from an outside control");
       save(w->grabWindow(), "focused");
+      auto *body = item("sidePreviewText");
+      expect([&] { return body && body->hasActiveFocus() && body->property("readOnly").toBool(); },
+             "keyboard access to read-only text");
+      key(Qt::Key_A, Qt::ControlModifier);
+      expect([&] { return body->property("selectedText").toString() == texts.at(0); },
+             "select preview text");
+      QGuiApplication::clipboard()->clear();
+      key(Qt::Key_C, Qt::ControlModifier);
+      expect([&] { return QGuiApplication::clipboard()->text() == texts.at(0) && cursor() == 0; },
+             "copy text instead of file");
       key(Qt::Key_Escape);
       expect([&] { return at(0) && previewA() && !panel()->hasActiveFocus(); },
              "Escape did not return to the same row with preview open");

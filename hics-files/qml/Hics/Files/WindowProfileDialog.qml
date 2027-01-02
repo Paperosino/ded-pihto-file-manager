@@ -186,6 +186,7 @@ Dialog {
             boundsBehavior: Flickable.StopAtBounds
             ScrollBar.vertical: ScrollBar {}
             Column {
+                FormFocus { viewport: profileViewport }
                 id: body
                 width: parent.width - Theme.spaceM
                 spacing: Theme.spaceM

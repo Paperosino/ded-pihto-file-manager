@@ -111,6 +111,7 @@ Dialog {
         implicitHeight: Math.min(form.implicitHeight, Math.max(Theme.touchTargetSize * 2,
                                  (dialog.parent?.height ?? 600) - dialog.header.implicitHeight - 2 * dialog.padding - Theme.space3XL))
         ColumnLayout {
+            FormFocus { viewport: scroll.contentItem }
             id: form
             width: scroll.availableWidth
             spacing: Theme.spaceM

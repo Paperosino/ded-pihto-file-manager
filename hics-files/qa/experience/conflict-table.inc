@@ -13,7 +13,28 @@ if (qgetenv("CHECK_MODE").startsWith("table")) {
     button->forceActiveFocus();
     QTest::keyClick(w, Qt::Key_Space);
   };
-  press("copyToButton");
+  auto *command = w->findChild<QQuickItem *>("copyToButton");
+  require(command && QTest::qWaitFor([&] { return command->isEnabled(); }),
+        "copy command available");
+  if (command->isVisible()) {
+    press("copyToButton");
+  } else {
+    press("toolbarMore");
+    auto *menu = w->findChild<QObject *>("toolbarMoreMenu");
+    require(menu && QTest::qWaitFor(
+                      [&] { return menu->property("opened").toBool(); }),
+          "overflow opened");
+    auto selected = [&] {
+      auto *list = menu->property("contentItem").value<QQuickItem *>();
+      auto *row =
+          list ? list->property("currentItem").value<QQuickItem *>() : nullptr;
+      return row && row->property("text") == command->property("text");
+    };
+    for (int i = 0; i <= menu->property("count").toInt() && !selected(); ++i)
+      QTest::keyClick(w, Qt::Key_Down);
+    require(selected(), "copy command reachable in overflow");
+    QTest::keyClick(w, Qt::Key_Return);
+  }
   auto field = w->findChild<QQuickItem *>("copyDestinationPath");
   auto job = w->findChild<QObject *>("copyJob");
   auto table = w->findChild<QObject *>("conflictTable");

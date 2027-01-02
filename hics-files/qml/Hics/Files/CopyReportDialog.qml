@@ -242,6 +242,7 @@ Dialog {
             contentWidth: availableWidth
             clip: true
             ColumnLayout {
+                FormFocus { viewport: reportScroll.contentItem }
                 id: reportDetails
                 width: reportScroll.availableWidth
                 spacing: Theme.spaceS

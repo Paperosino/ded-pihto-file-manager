@@ -383,8 +383,10 @@ QtObject {
             case "inverseOnSurface": case "onSecondary": case "onTertiary":
                 return paper;
             case "primaryContainer": case "secondaryContainer": case "tertiaryContainer":
-            case "errorContainer": case "successContainer":
                 return Qt.tint(paper, Qt.alpha(accent, highContrast ? 0.18 : 0.22));
+            case "errorContainer": case "successContainer":
+                return Qt.tint(paper, Qt.alpha(name === "errorContainer" ? themeRoot.error : themeRoot.success,
+                                               highContrast ? 0.18 : 0.22));
             case "primary": case "surfaceTint": case "inversePrimary":
                 return accent;
             case "onPrimary":

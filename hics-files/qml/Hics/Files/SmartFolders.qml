@@ -82,6 +82,7 @@ Dialog {
                                  (editor.parent?.height ?? 600) - editor.header.implicitHeight
                                  - 2 * editor.padding - Theme.space3XL))
         ColumnLayout {
+            FormFocus { viewport: scroll.contentItem }
             id: form
             width: scroll.availableWidth
             spacing: Theme.spaceS

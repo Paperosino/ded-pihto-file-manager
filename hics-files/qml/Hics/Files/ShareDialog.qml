@@ -127,6 +127,7 @@ Dialog {
             clip: true
             contentWidth: availableWidth
             ColumnLayout {
+                FormFocus { viewport: shareScroll.contentItem }
                 width: dialog.availableWidth
                 ToolbarButton {
                     id: app

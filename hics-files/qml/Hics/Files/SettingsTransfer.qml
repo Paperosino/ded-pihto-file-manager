@@ -142,6 +142,7 @@ Dialog {
             clip: true
             contentWidth: availableWidth
             Column {
+                FormFocus { viewport: scroll.contentItem }
                 id: body
                 width: scroll.availableWidth
                 spacing: Theme.spaceS

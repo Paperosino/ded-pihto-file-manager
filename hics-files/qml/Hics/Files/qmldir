@@ -54,6 +54,7 @@ ReviewList 1.0 ReviewList.qml
 CopyableMessage 1.0 CopyableMessage.qml
 ReadOnlyTextMenu 1.0 ReadOnlyTextMenu.qml
 DocumentScroll 1.0 DocumentScroll.qml
+FormFocus 1.0 FormFocus.qml
 QuickView 1.0 QuickView.qml
 ListHeader 1.0 ListHeader.qml
 ArrowRepeat 1.0 ArrowRepeat.qml

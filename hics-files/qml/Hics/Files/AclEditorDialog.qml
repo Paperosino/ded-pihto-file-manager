@@ -486,12 +486,14 @@ Dialog {
         }
 
             ScrollView {
+            id: aclScroll
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
             ScrollBar.vertical.policy: ScrollBar.AsNeeded
             contentWidth: availableWidth
             ColumnLayout {
+                FormFocus { viewport: aclScroll.contentItem }
             width: parent.width
             spacing: Theme.spaceXS
             RowLayout {

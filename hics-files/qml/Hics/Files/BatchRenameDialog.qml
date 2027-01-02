@@ -344,6 +344,7 @@ Dialog {
             contentWidth: availableWidth
             clip: true
             ColumnLayout {
+                FormFocus { viewport: settingsScroll.contentItem }
                 id: settingsColumn
                 width: settingsScroll.availableWidth
                 spacing: Theme.spaceS
