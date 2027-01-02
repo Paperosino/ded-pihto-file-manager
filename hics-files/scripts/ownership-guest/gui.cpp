@@ -100,6 +100,11 @@ class Driver final : public QObject {
                 QCoreApplication::sendEvent(window, &up);
             };
             if (stage == 2 || stage == 3) {
+                auto *access = item("propertiesTab1");
+                if (access && !access->property("checked").toBool()) {
+                    click(access);
+                    return;
+                }
                 auto *trigger = item("changeOwner");
                 if (!trigger || !trigger->isEnabled()) return;
                 if (stage == 2) trigger->forceActiveFocus(Qt::TabFocusReason);

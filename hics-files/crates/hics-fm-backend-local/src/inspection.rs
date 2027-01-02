@@ -31,6 +31,8 @@ pub struct FileInspection {
     pub acl_access: Option<Vec<AclEntry>>,
     /// Default ACL entries of a directory, when ACLs are readable.
     pub acl_default: Option<Vec<AclEntry>>,
+    /// An ACL read failed rather than reporting a lack of filesystem support.
+    pub acl_read_failed: bool,
     /// Raw, unmodified names, including non-UTF-8 names.
     pub attributes: Option<Vec<Vec<u8>>>,
     /// Raw security label, without the trailing terminator.
@@ -182,12 +184,15 @@ pub(crate) fn inspect(
             })
             .filter(|s| !s.is_empty());
         let acl = crate::acl::access_acl(&file, cx).ok().flatten().filter(|a| a.extended);
-        let acl_access = crate::acl_edit::access_entries(&file, uri, cx).ok().flatten();
-        let acl_default = if before.kind == EntryKind::Directory {
-            crate::acl_edit::default_entries(&file, uri, cx).ok().flatten()
+        let access = crate::acl_edit::access_entries(&file, uri, cx);
+        let defaults = if before.kind == EntryKind::Directory {
+            crate::acl_edit::default_entries(&file, uri, cx)
         } else {
-            None
+            Ok(None)
         };
+        let acl_read_failed = access.is_err() || defaults.is_err();
+        let acl_access = access.ok().flatten();
+        let acl_default = defaults.ok().flatten();
         let mut flags = Vec::new();
         if let Ok(value) = ioctl_getflags(&file) {
             for (mask, key) in [
@@ -226,6 +231,7 @@ pub(crate) fn inspect(
                 acl,
                 acl_access,
                 acl_default,
+                acl_read_failed,
                 attributes,
                 capabilities,
                 selinux,

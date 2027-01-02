@@ -25,6 +25,13 @@ Dialog {
             return;
         const view = scroll.contentItem;
         const top = item.mapToItem(view.contentItem, 0, 0).y;
+        if (item === uid && !uid.browsing && !gid.browsing) {
+            const bottom = gid.mapToItem(view.contentItem, 0, gid.height).y;
+            if (bottom - top + Theme.spaceM <= view.height && bottom > view.contentY + view.height) {
+                view.contentY = Math.min(view.contentHeight - view.height, bottom + Theme.spaceS - view.height);
+                return;
+            }
+        }
         if (top < view.contentY)
             view.contentY = Math.max(0, top - Theme.spaceS);
         else if (top + item.height > view.contentY + view.height)
@@ -89,6 +96,8 @@ Dialog {
     onClosed: {
         uidPaste.invalidateScope();
         gidPaste.invalidateScope();
+        uid.browsing = false;
+        gid.browsing = false;
         uid.clear();
         gid.clear();
         prepared = false;
@@ -150,21 +159,39 @@ Dialog {
             }
             Note {
                 visible: editor.editing
-                text: qsTr("Enter existing numeric IDs from 1 to 4294967294.")
+                text: qsTr("Search local accounts by name or enter an existing ID from 1 to 4294967294.")
             }
             Note {
                 visible: editor.prepared
                 text: uid.Accessible.name
             }
-            AccountField {
-                id: uid
-                Keys.onReturnPressed: gid.forceActiveFocus()
-                objectName: "ownershipUid"
-                Accessible.name: qsTr("New owner (UID)")
-                ContextMenu.menu: TextPasteMenu {
-                    editor: uid
-                    policy: uidPaste
+            RowLayout {
+                Layout.fillWidth: true
+                AccountField {
+                    id: uid
+                    onAccepted: if (valid) gid.forceActiveFocus()
+                    picker: uidPicker
+                    entries: client.accounts.users || []
+                    objectName: "ownershipUid"
+                    Accessible.name: qsTr("New owner (UID)")
+                    ContextMenu.menu: TextPasteMenu {
+                        editor: uid
+                        policy: uidPaste
+                    }
                 }
+                ToolbarButton {
+                    onClicked: uid.toggleList()
+                    objectName: "chooseUID"
+                    compact: true
+                    symbol: "expand_more"
+                    visible: editor.editing
+                    text: qsTr("Choose user")
+                    checked: uid.browsing
+                }
+            }
+            AccountChoices {
+                id: uidPicker
+                field: uid
             }
             TextPasteStatus {
                 policy: uidPaste
@@ -173,14 +200,32 @@ Dialog {
                 visible: editor.prepared
                 text: gid.Accessible.name
             }
-            AccountField {
-                id: gid
-                objectName: "ownershipGid"
-                Accessible.name: qsTr("New group (GID)")
-                ContextMenu.menu: TextPasteMenu {
-                    editor: gid
-                    policy: gidPaste
+            RowLayout {
+                Layout.fillWidth: true
+                AccountField {
+                    id: gid
+                    picker: gidPicker
+                    entries: client.accounts.groups || []
+                    objectName: "ownershipGid"
+                    Accessible.name: qsTr("New group (GID)")
+                    ContextMenu.menu: TextPasteMenu {
+                        editor: gid
+                        policy: gidPaste
+                    }
                 }
+                ToolbarButton {
+                    onClicked: gid.toggleList()
+                    objectName: "chooseGID"
+                    compact: true
+                    symbol: "expand_more"
+                    visible: editor.editing
+                    text: qsTr("Choose group")
+                    checked: gid.browsing
+                }
+            }
+            AccountChoices {
+                id: gidPicker
+                field: gid
             }
             TextPasteStatus {
                 policy: gidPaste
@@ -241,9 +286,10 @@ Dialog {
             Accessible.ignored: true
         }
         Note {
+            id: progressNote
             onTextChanged: {
-                if (text && editor.opened)
-                    Accessible.announce(text);
+                if (progressNote.text && editor.opened)
+                    Accessible.announce(progressNote.text);
             }
             objectName: "ownershipProgress"
             visible: editor.pending
@@ -276,7 +322,8 @@ Dialog {
             destructive: true
             wrapText: true
             visible: editor.editing
-            enabled: editor.editing && uid.valid && gid.valid && !uidPaste.busy && !gidPaste.busy
+            enabled: editor.editing && uid.valid && gid.valid && !uid.browsing && !gid.browsing
+                     && !uidPaste.busy && !gidPaste.busy
                      && editor.uri === editor.metadata.requestedUri && editor.identity
                      === editor.metadata.ownershipIdentity
         }
@@ -322,15 +369,96 @@ Dialog {
         wrapMode: Text.Wrap
         Accessible.name: text
     }
+    component AccountChoices: ColumnLayout {
+        id: choices
+        required property AccountField field
+        function focusList() {
+            if (options.count) {
+                options.currentIndex = 0;
+                options.forceActiveFocus();
+            }
+        }
+        Layout.fillWidth: true
+        visible: field.visible && (field.browsing || field.accountName.length > 0)
+        Note {
+            objectName: choices.field.objectName + "Confirmation"
+            visible: !choices.field.browsing && choices.field.accountName.length > 0
+            textFormat: Text.PlainText
+            text: choices.field.accountName + " · " + choices.field.text
+        }
+        Note {
+            visible: choices.field.browsing && !choices.field.matches.length
+            text: qsTr("No local matches. You can enter a numeric ID.")
+        }
+        ListView {
+            id: options
+            Keys.onReturnPressed: if (currentItem) currentItem.click()
+            Keys.onEscapePressed: choices.field.toggleList()
+            onActiveFocusChanged: if (activeFocus) editor.reveal(options)
+            objectName: choices.field.objectName + "Options"
+            Layout.fillWidth: true
+            Layout.preferredHeight: Math.min(contentHeight, Theme.touchTargetSize * 3)
+            visible: choices.field.browsing && count > 0
+            model: choices.field.browsing ? choices.field.matches : []
+            clip: true
+            keyNavigationWraps: true
+            ScrollBar.vertical: ScrollBar {}
+            delegate: ToolbarButton {
+                required property var modelData
+                onClicked: {
+                    choices.field.text = modelData.id;
+                    choices.field.toggleList();
+                }
+                width: ListView.view.width
+                height: Theme.touchTargetSize
+                checked: ListView.isCurrentItem
+                text: modelData.name + " · " + modelData.id
+            }
+        }
+    }
     component AccountField: TextField {
         id: field
+        required property var entries
+        required property Item picker
+        property bool browsing: false
+        readonly property string accountName: valid ? entries.find(row => row.id === text)?.name ?? "" : ""
+        readonly property var matches: {
+            if (!browsing) return [];
+            const query = text.toLowerCase();
+            return valid ? entries : entries.filter(row => row.name.toLowerCase().includes(query)
+                                                    || row.id.startsWith(query));
+        }
         readonly property bool valid: /^[1-9][0-9]{0,9}$/.test(text) && Number(text) < 4294967295 &&
                                       !inputMethodComposing
+        function toggleList() {
+            if (!browsing) {
+                uid.browsing = false;
+                gid.browsing = false;
+            }
+            browsing = !browsing;
+            forceActiveFocus();
+            if (browsing) Qt.callLater(editor.reveal, picker);
+        }
+        onTextEdited: {
+            if (field !== uid) uid.browsing = false;
+            if (field !== gid) gid.browsing = false;
+            browsing = /[^0-9]/.test(text);
+            if (browsing) Qt.callLater(editor.reveal, picker);
+        }
+        Keys.onDownPressed: {
+            browsing = true;
+            Qt.callLater(picker.focusList);
+        }
+        Keys.onEscapePressed: event => {
+            event.accepted = true;
+            if (browsing) browsing = false;
+            else editor.dismiss();
+        }
         onActiveFocusChanged: if (activeFocus)
                                   Qt.callLater(editor.reveal, field)
         visible: editor.prepared
         enabled: editor.editing
-        inputMethodHints: Qt.ImhDigitsOnly
+        Layout.minimumWidth: 0
         Layout.fillWidth: true
         Layout.preferredHeight: Theme.scaled(Theme.touchTargetSize)
         font.pixelSize: Theme.fontLarger

@@ -141,6 +141,7 @@ fn encode(v: FileInspection) -> io::Result<Vec<u8>> {
     v.project.put(&mut out)?;
     v.regions.put(&mut out)?;
     v.shared_blocks.put(&mut out)?;
+    v.acl_read_failed.put(&mut out)?;
     if out.len() > LIMIT {
         return Err(invalid());
     }
@@ -165,6 +166,7 @@ fn decode(mut input: &[u8]) -> io::Result<FileInspection> {
     let project = Option::get(&mut input)?;
     let regions = Option::<Vec<FileRegion>>::get(&mut input)?;
     let shared_blocks = bool::get(&mut input)?;
+    let acl_read_failed = bool::get(&mut input)?;
     if !input.is_empty()
         || regions.as_ref().is_some_and(|r| Some(r.last().map_or(0, |x| x.end)) != stat.size)
     {
@@ -175,6 +177,7 @@ fn decode(mut input: &[u8]) -> io::Result<FileInspection> {
         acl,
         acl_access,
         acl_default,
+        acl_read_failed,
         attributes,
         selinux,
         capabilities,
@@ -407,6 +410,12 @@ mod tests {
             .ok_or("no identity")?;
         let mut v =
             crate::inspection::inspect(&uri, id, &OpContext::new(DirGeneration(1)), |_| {})?;
+        v.acl_access = None;
+        v.acl_read_failed = true;
+        let failure = decode(&encode(v)?)?;
+        assert!(failure.acl_read_failed && failure.acl_access.is_none(), "read failure lost");
+        let mut v = failure;
+        v.acl_read_failed = false;
         let acl = vec![
             AclEntry { tag: 1, id: None, permissions: 6 },
             AclEntry { tag: 2, id: Some(65534), permissions: 4 },
@@ -437,6 +446,7 @@ mod tests {
         let got = decode(&bytes)?;
         assert_eq!(got.stat.local_identity, Some(id));
         assert_eq!(got.acl.ok_or("missing ACL")?.group, Some(4));
+        assert!(!got.acl_read_failed, "valid ACL marked unreadable");
         assert_eq!(got.acl_access, Some(acl));
         assert_eq!(got.acl_default, Some(Vec::new()));
         assert_eq!(got.attributes, Some(vec![b"user.\xff".to_vec()]));

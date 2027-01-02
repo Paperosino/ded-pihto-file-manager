@@ -26,7 +26,8 @@ Dialog {
                                                                            - Theme.scaled(380)))
     property bool confirmRemove: false
     readonly property bool isDefault: kind === "default"
-    readonly property bool defaultSupported: metadata.kind === 1
+    readonly property bool defaultSupported: metadata.kind === 1 && metadata.inspection.length > 0
+                                             && JSON.parse(metadata.inspection).defaultAclReadable === true
     readonly property bool hasDefault: defaultDraft.length > 0
     readonly property bool hasNamed: entries.some(entry => entry.tag === 2 || entry.tag === 8)
     readonly property bool canApply: valid(entries) && !applying && !metadata.aclSaving
@@ -185,6 +186,11 @@ Dialog {
             if (mask && (entry.tag === 2 || entry.tag === 4 || entry.tag === 8))
             return entry.permissions & mask.permissions;
             return entry.permissions;
+        }
+            function permissionWords(bits) {
+            return [qsTr("No access"), qsTr("Execute"), qsTr("Write"), qsTr("Write and execute"),
+                    qsTr("Read"), qsTr("Read and execute"), qsTr("Read and write"),
+                    qsTr("Read, write and execute")][bits];
         }
             function permissionText(bits) {
             return [bits & 4 ? "r" : "-", bits & 2 ? "w" : "-", bits & 1 ? "x" : "-"].join("");
@@ -473,7 +479,7 @@ Dialog {
         }
             Label {
             Layout.fillWidth: true
-            text: qsTr("Permissions are applied through the mask. Named entries require a mask.")
+            text: qsTr("The mask limits named users and all group entries. It does not limit the owner or others. Named entries require a mask.")
             color: Theme.mOnSurfaceVariant
             font.pixelSize: Theme.fontNormal
             wrapMode: Text.Wrap
@@ -551,7 +557,7 @@ Dialog {
             readonly property bool named: modelData.tag === 2 || modelData.tag === 8
             readonly property bool removable: named || modelData.tag === 16
             Layout.fillWidth: true
-            implicitHeight: Math.max(Theme.scaled(Theme.rowHeights[3]), entryLabel.implicitHeight)
+            implicitHeight: Math.max(Theme.scaled(Theme.rowHeights[3]), entryLabel.implicitHeight, effectiveLabel.implicitHeight + Theme.spaceXS)
             color: modelData.tag === 16 ? Theme.surfaceContainer : "transparent"
             radius: Theme.radiusSmall
             RowLayout {
@@ -591,8 +597,12 @@ Dialog {
             checked: (modelData.permissions & 1) !== 0
         }
             Label {
+            id: effectiveLabel
             Layout.fillWidth: true
-            text: editor.permissionText(editor.effective(modelData))
+            Layout.minimumWidth: 0
+            wrapMode: Text.Wrap
+            text: editor.permissionText(editor.effective(modelData)) + " · " +
+                  editor.permissionWords(editor.effective(modelData))
             color: Theme.mOnSurfaceVariant
             font.pixelSize: Theme.fontNormal
             Accessible.role: Accessible.StaticText

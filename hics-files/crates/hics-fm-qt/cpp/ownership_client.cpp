@@ -3,6 +3,8 @@
 #include <QDBusConnectionInterface>
 #include <QDBusPendingCallWatcher>
 #include <QUuid>
+#include <QFile>
+#include <QSet>
 #include <QFutureWatcher>
 #include <QtConcurrentRun>
 #include <fcntl.h>
@@ -12,6 +14,56 @@
 #include <unistd.h>
 
 namespace hics {
+// Local suggestions only. Never copy password fields or membership lists to QML.
+// The privileged service still validates both numeric IDs on application.
+static QVariantList localEntries(const QString &path) {
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly)) return {};
+    constexpr int limit = 1024 * 1024;
+    const auto data = file.read(limit + 1);
+    if (data.size() > limit || file.error() != QFileDevice::NoError) return {};
+    QVariantList entries;
+    QSet<uint> seen;
+    for (const auto &record : data.split('\n')) {
+        const QByteArrayView line(record);
+        const auto first = line.indexOf(':');
+        if (first < 1 || first > 256) continue;
+        const auto second = line.indexOf(':', first + 1);
+        if (second < 0) continue;
+        const auto third = line.indexOf(':', second + 1);
+        if (third <= second + 1) continue;
+        const auto number = line.sliced(second + 1, third - second - 1);
+        const uint id = number.toUInt();
+        if (!id || id == UINT32_MAX || QByteArray::number(id) != number || seen.contains(id)) continue;
+        const auto raw = line.first(first);
+        if (!raw.isValidUtf8()) continue;
+        const auto name = QString::fromUtf8(raw);
+        if (name.contains(QChar::Null) || !name.isValidUtf16()) continue;
+        seen.insert(id);
+        entries.append(QVariantMap{{"name", name}, {"id", QString::number(id)}});
+        if (entries.size() == 4096) break;
+    }
+    return entries;
+}
+
+void OwnershipClient::refreshAccounts() {
+    if (readingAccounts) return;
+    readingAccounts = true;
+    localAccounts.clear();
+    emit accountsChanged();
+    auto *reader = new QFutureWatcher<QVariantMap>(this);
+    connect(reader, &QFutureWatcher<QVariantMap>::finished, this, [this, reader] {
+        readingAccounts = false;
+        localAccounts = reader->result();
+        reader->deleteLater();
+        emit accountsChanged();
+    });
+    reader->setFuture(QtConcurrent::run([] {
+        return QVariantMap{{"users", localEntries(QStringLiteral("/etc/passwd"))},
+                           {"groups", localEntries(QStringLiteral("/etc/group"))}};
+    }));
+}
+
 OwnershipClient::~OwnershipClient() {
     cancel();
     if (busy()) QDBusConnection::disconnectFromBus(connection);
@@ -58,6 +110,7 @@ bool OwnershipClient::prepare(const QString &uri, const QString &identity) {
     if (key != identity) return reject();
     selection = uri;
     target = fd;
+    refreshAccounts();
     return true;
 }
 void OwnershipClient::start(const QString &uri, const QString &user, const QString &group, bool recursive) {

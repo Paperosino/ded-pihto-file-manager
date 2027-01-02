@@ -8697,6 +8697,15 @@ void SmokeProbe::check() {
             QMetaObject::invokeMethod(metadata, "inspect", Q_ARG(QString, previousUri), Q_ARG(QString, previousName));
             auto* button = root->findChild<QQuickItem*>("propertiesButton");
             if (!button) { finishSmoke(42); return; }
+            if (!button->isVisible() && qEnvironmentVariableIsSet("HICS_FM_TEST_OWNERSHIP")) {
+                // In the compact toolbar the command is in overflow, with no hit target here.
+                if (!view->property("activeFocus").toBool()) { finishSmoke(45); return; }
+                QKeyEvent down(QEvent::KeyPress, Qt::Key_Return, Qt::AltModifier);
+                QKeyEvent up(QEvent::KeyRelease, Qt::Key_Return, Qt::AltModifier);
+                QCoreApplication::sendEvent(window, &down);
+                QCoreApplication::sendEvent(window, &up);
+                return;
+            }
             const auto position = button->mapToScene(QPointF(button->width()/2, button->height()/2));
             QMouseEvent press(QEvent::MouseButtonPress, position, position, Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
             QMouseEvent release(QEvent::MouseButtonRelease, position, position, Qt::LeftButton, Qt::NoButton, Qt::NoModifier);

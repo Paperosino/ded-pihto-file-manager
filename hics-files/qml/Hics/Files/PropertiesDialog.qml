@@ -1187,8 +1187,10 @@ Dialog {
                     Label {
                         Layout.fillWidth: true
                         Accessible.role: Accessible.StaticText
-                        visible: metadata.kind === 1 && metadata.aclDefaultText.length === 0
-                        text: qsTr("No default ACL is set for this folder.")
+                        visible: metadata.kind === 1 && metadata.aclAvailable && metadata.aclDefaultText.length === 0
+                        text: dialog.extra.defaultAclReadable ? qsTr("No default ACL is set for this folder.")
+                              : dialog.extra.aclReadFailed ? qsTr("Could not read the default ACL. Reopen Properties to retry.")
+                              : qsTr("Default ACLs are not supported here.")
                         color: Theme.mOnSurfaceVariant
                         wrapMode: Text.Wrap
                     }
@@ -1211,7 +1213,9 @@ Dialog {
                             Accessible.role: Accessible.StaticText
                             visible: (metadata.kind === 1 || metadata.kind === 2) &&
                                      !metadata.aclAvailable
-                            text: qsTr("ACL editing is not available for this object.")
+                            text: dialog.extra.aclReadFailed ? qsTr("Could not read the ACL. Check access and reopen Properties.")
+                                  : dialog.extra.aclReadFailed === false ? qsTr("This filesystem does not support ACLs.")
+                                  : qsTr("ACL editing is not available for this object.")
                             color: Theme.mOnSurfaceVariant
                             wrapMode: Text.Wrap
                         }

@@ -1,11 +1,13 @@
 #pragma once
 #include <QObject>
+#include <QVariantMap>
 #include <QtQml/qqmlregistration.h>
 #include <QDBusUnixFileDescriptor>
 namespace hics {
 class OwnershipClient : public QObject {
     Q_OBJECT
     QML_ELEMENT
+    Q_PROPERTY(QVariantMap accounts READ accounts NOTIFY accountsChanged)
     Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
     Q_PROPERTY(QString status READ status NOTIFY updated)
     Q_PROPERTY(uint changed READ changed NOTIFY updated)
@@ -15,6 +17,7 @@ class OwnershipClient : public QObject {
 public:
     using QObject::QObject;
     ~OwnershipClient() override;
+    QVariantMap accounts() const { return localAccounts; }
     bool busy() const { return !connection.isEmpty(); }
     QString status() const { return outcome; }
     uint changed() const { return successes; }
@@ -26,12 +29,16 @@ public:
     Q_INVOKABLE void cancel();
     Q_INVOKABLE void reset();
 signals:
+    void accountsChanged();
     void busyChanged();
     void updated();
 private:
 #ifdef HICS_OWNERSHIP_TEST
     friend struct WireFixture;
 #endif
+    QVariantMap localAccounts;
+    bool readingAccounts = false;
+    void refreshAccounts();
     bool stopping = false;
     void send(uint uid, uint gid, bool recursive);
     void finish(const QString &result);

@@ -64,6 +64,17 @@ def run(binary, temp, output, lang, scenario, narrow):
                    HICS_FM_TEST_OWNER_TITLE="Сменить владельца и группу" if russian else "Change owner and group",
                    HICS_FM_TEST_OWNER_RESULT=("Служба смены владельца недоступна." if russian
                                               else "The ownership service is unavailable."))
+        if not narrow and scenario == "cancel":
+            for key, path in (("UID", "/etc/passwd"), ("GID", "/etc/group")):
+                with open(path, encoding="utf-8") as accounts:
+                    for line in accounts:
+                        fields = line.split(":")
+                        if len(fields) >= 4 and fields[2].isdigit() and 0 < int(fields[2]) < 4294967295:
+                            env["HICS_TEST_" + key + "_NAME"] = fields[0]
+                            env["HICS_TEST_" + key + "_ID"] = fields[2]
+                            break
+                    else:
+                        raise ValueError(f"No non-root {key} fixture")
         if narrow:
             env["HICS_FM_SMOKE_NARROW"] = "1"
         with log.open("xb") as stream:
@@ -77,7 +88,7 @@ def run(binary, temp, output, lang, scenario, narrow):
             raise RuntimeError(f"{case} rc={status.returncode} {log}\n{text[-1600:]}")
         expect_equal(text.splitlines().count(f"PASS ownership UI {scenario}"), 1, case=case + " exact marker")
         frames = {}
-        for suffix in [".trigger.png", ".uid.png", "", ".result.png"]:
+        for suffix in [".trigger.png", ".uid.png", "", ".result.png"] + ([".accounts.png"] if "HICS_TEST_UID_NAME" in env else []):
             image = Path(str(frame) + suffix)
             data = image.read_bytes()
             expect_equal(data[:8], b"\x89PNG\r\n\x1a\n", case=case + " PNG " + suffix)

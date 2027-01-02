@@ -3898,8 +3898,24 @@ Méŕĝé ĉómƀíńéš áĺĺ ƒóĺđéŕ ṕáíŕš áńđ áđđš óńĺ
             <translation>Ĥíĉš Fíĺéš: Ńó đéƒáúĺţ ÁĈĹ íš šéţ ƒóŕ ţĥíš ƒóĺđéŕ.·············</translation>
         </message>
         <message>
+            <source>Could not read the default ACL. Reopen Properties to retry.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóúĺđ ńóţ ŕéáđ ţĥé đéƒáúĺţ ÁĈĹ. Ŕéóṕéń Ṕŕóṕéŕţíéš ţó ŕéţŕý.····················</translation>
+        </message>
+        <message>
+            <source>Default ACLs are not supported here.</source>
+            <translation>Ĥíĉš Fíĺéš: Đéƒáúĺţ ÁĈĹš áŕé ńóţ šúṕṕóŕţéđ ĥéŕé.············</translation>
+        </message>
+        <message>
             <source>Edit ACL…</source>
             <translation>Ĥíĉš Fíĺéš: Éđíţ ÁĈĹ…···</translation>
+        </message>
+        <message>
+            <source>Could not read the ACL. Check access and reopen Properties.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóúĺđ ńóţ ŕéáđ ţĥé ÁĈĹ. Ĉĥéĉķ áĉĉéšš áńđ ŕéóṕéń Ṕŕóṕéŕţíéš.····················</translation>
+        </message>
+        <message>
+            <source>This filesystem does not support ACLs.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥíš ƒíĺéšýšţém đóéš ńóţ šúṕṕóŕţ ÁĈĹš.·············</translation>
         </message>
         <message>
             <source>ACL editing is not available for this object.</source>
@@ -9112,6 +9128,26 @@ Details: %2</source>
             <translation>Ĥíĉš Fíĺéš: Éđíţ ÁĈĹ··</translation>
         </message>
         <message>
+            <source>No access</source>
+            <translation>Ĥíĉš Fíĺéš: Ńó áĉĉéšš···</translation>
+        </message>
+        <message>
+            <source>Write and execute</source>
+            <translation>Ĥíĉš Fíĺéš: Ŵŕíţé áńđ éẋéĉúţé·····</translation>
+        </message>
+        <message>
+            <source>Read and execute</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéáđ áńđ éẋéĉúţé·····</translation>
+        </message>
+        <message>
+            <source>Read and write</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéáđ áńđ ŵŕíţé····</translation>
+        </message>
+        <message>
+            <source>Read, write and execute</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéáđ, ŵŕíţé áńđ éẋéĉúţé········</translation>
+        </message>
+        <message>
             <source>Owner</source>
             <translation>Ĥíĉš Fíĺéš: Óŵńéŕ·</translation>
         </message>
@@ -9192,10 +9228,6 @@ Details: %2</source>
             <translation>Ĥíĉš Fíĺéš: Ĉŕéáţé đéƒáúĺţ ÁĈĹ······</translation>
         </message>
         <message>
-            <source>Permissions are applied through the mask. Named entries require a mask.</source>
-            <translation>Ĥíĉš Fíĺéš: Ṕéŕmíššíóńš áŕé áṕṕĺíéđ ţĥŕóúĝĥ ţĥé mášķ. Ńáméđ éńţŕíéš ŕéqúíŕé á mášķ.························</translation>
-        </message>
-        <message>
             <source>Entry</source>
             <translation>Ĥíĉš Fíĺéš: Éńţŕý·</translation>
         </message>
@@ -9222,6 +9254,10 @@ Details: %2</source>
         <message>
             <source>Execute</source>
             <translation>Ĥíĉš Fíĺéš: Éẋéĉúţé··</translation>
+        </message>
+        <message>
+            <source>The mask limits named users and all group entries. It does not limit the owner or others. Named entries require a mask.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé mášķ ĺímíţš ńáméđ úšéŕš áńđ áĺĺ ĝŕóúṕ éńţŕíéš. Íţ đóéš ńóţ ĺímíţ ţĥé óŵńéŕ óŕ óţĥéŕš. Ńáméđ éńţŕíéš ŕéqúíŕé á mášķ.·········································</translation>
         </message>
         <message>
             <source>Effective</source>
@@ -9667,6 +9703,10 @@ Details: %2</source>
             <translation>Ĥíĉš Fíĺéš: Ṕéŕmíššíóń đéńíéđ.······</translation>
         </message>
         <message>
+            <source>Action</source>
+            <translation>Ĥíĉš Fíĺéš: Áĉţíóń··</translation>
+        </message>
+        <message>
             <source>Tag</source>
             <translation>Ĥíĉš Fíĺéš: Ţáĝ·</translation>
         </message>
@@ -10014,16 +10054,24 @@ Details: %2</source>
             <translation>Ĥíĉš Fíĺéš: Ýóú máý ĺóšé áĉĉéšš. Šṕéĉíáĺ ṕéŕmíššíóńš áńđ ƒíĺé ĉáṕáƀíĺíţíéš máý ƀé ĉĺéáŕéđ. Šţóṕṕíńĝ đóéš ńóţ úńđó ĉĥáńĝéš.······································</translation>
         </message>
         <message>
-            <source>Enter existing numeric IDs from 1 to 4294967294.</source>
-            <translation>Ĥíĉš Fíĺéš: Éńţéŕ éẋíšţíńĝ ńúméŕíĉ ÍĐš ƒŕóm 1 ţó 4294967294.················</translation>
+            <source>Search local accounts by name or enter an existing ID from 1 to 4294967294.</source>
+            <translation>Ĥíĉš Fíĺéš: Šéáŕĉĥ ĺóĉáĺ áĉĉóúńţš ƀý ńámé óŕ éńţéŕ áń éẋíšţíńĝ ÍĐ ƒŕóm 1 ţó 4294967294.··························</translation>
         </message>
         <message>
             <source>New owner (UID)</source>
             <translation>Ĥíĉš Fíĺéš: Ńéŵ óŵńéŕ (ÚÍĐ)·····</translation>
         </message>
         <message>
+            <source>Choose user</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĥóóšé úšéŕ···</translation>
+        </message>
+        <message>
             <source>New group (GID)</source>
             <translation>Ĥíĉš Fíĺéš: Ńéŵ ĝŕóúṕ (ĜÍĐ)·····</translation>
+        </message>
+        <message>
+            <source>Choose group</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĥóóšé ĝŕóúṕ····</translation>
         </message>
         <message>
             <source>Include folder contents (100,000 items total)</source>
@@ -10060,6 +10108,10 @@ Changed: %2. Errors: %3.</source>
         <message>
             <source>Apply</source>
             <translation>Ĥíĉš Fíĺéš: Áṕṕĺý·</translation>
+        </message>
+        <message>
+            <source>No local matches. You can enter a numeric ID.</source>
+            <translation>Ĥíĉš Fíĺéš: Ńó ĺóĉáĺ máţĉĥéš. Ýóú ĉáń éńţéŕ á ńúméŕíĉ ÍĐ.···············</translation>
         </message>
     </context>
     <context>

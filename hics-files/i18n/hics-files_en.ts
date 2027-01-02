@@ -3870,8 +3870,24 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
             <translation>No default ACL is set for this folder.</translation>
         </message>
         <message>
+            <source>Could not read the default ACL. Reopen Properties to retry.</source>
+            <translation>Could not read the default ACL. Reopen Properties to retry.</translation>
+        </message>
+        <message>
+            <source>Default ACLs are not supported here.</source>
+            <translation>Default ACLs are not supported here.</translation>
+        </message>
+        <message>
             <source>Edit ACL…</source>
             <translation>Edit ACL…</translation>
+        </message>
+        <message>
+            <source>Could not read the ACL. Check access and reopen Properties.</source>
+            <translation>Could not read the ACL. Check access and reopen Properties.</translation>
+        </message>
+        <message>
+            <source>This filesystem does not support ACLs.</source>
+            <translation>This filesystem does not support ACLs.</translation>
         </message>
         <message>
             <source>ACL editing is not available for this object.</source>
@@ -9066,6 +9082,26 @@ Details: %2</translation>
             <translation>Edit ACL</translation>
         </message>
         <message>
+            <source>No access</source>
+            <translation>No access</translation>
+        </message>
+        <message>
+            <source>Write and execute</source>
+            <translation>Write and execute</translation>
+        </message>
+        <message>
+            <source>Read and execute</source>
+            <translation>Read and execute</translation>
+        </message>
+        <message>
+            <source>Read and write</source>
+            <translation>Read and write</translation>
+        </message>
+        <message>
+            <source>Read, write and execute</source>
+            <translation>Read, write and execute</translation>
+        </message>
+        <message>
             <source>Owner</source>
             <translation>Owner</translation>
         </message>
@@ -9146,10 +9182,6 @@ Details: %2</translation>
             <translation>Create default ACL</translation>
         </message>
         <message>
-            <source>Permissions are applied through the mask. Named entries require a mask.</source>
-            <translation>Permissions are applied through the mask. Named entries require a mask.</translation>
-        </message>
-        <message>
             <source>Entry</source>
             <translation>Entry</translation>
         </message>
@@ -9176,6 +9208,10 @@ Details: %2</translation>
         <message>
             <source>Execute</source>
             <translation>Execute</translation>
+        </message>
+        <message>
+            <source>The mask limits named users and all group entries. It does not limit the owner or others. Named entries require a mask.</source>
+            <translation>The mask limits named users and all group entries. It does not limit the owner or others. Named entries require a mask.</translation>
         </message>
         <message>
             <source>Effective</source>
@@ -9621,6 +9657,10 @@ Details: %2</translation>
             <translation>Permission denied.</translation>
         </message>
         <message>
+            <source>Action</source>
+            <translation>Action</translation>
+        </message>
+        <message>
             <source>Tag</source>
             <translation>Tag</translation>
         </message>
@@ -9967,16 +10007,24 @@ Details: %2</translation>
             <translation>You may lose access. Special permissions and file capabilities may be cleared. Stopping does not undo changes.</translation>
         </message>
         <message>
-            <source>Enter existing numeric IDs from 1 to 4294967294.</source>
-            <translation>Enter existing numeric IDs from 1 to 4294967294.</translation>
+            <source>Search local accounts by name or enter an existing ID from 1 to 4294967294.</source>
+            <translation>Search local accounts by name or enter an existing ID from 1 to 4294967294.</translation>
         </message>
         <message>
             <source>New owner (UID)</source>
             <translation>New owner (UID)</translation>
         </message>
         <message>
+            <source>Choose user</source>
+            <translation>Choose user</translation>
+        </message>
+        <message>
             <source>New group (GID)</source>
             <translation>New group (GID)</translation>
+        </message>
+        <message>
+            <source>Choose group</source>
+            <translation>Choose group</translation>
         </message>
         <message>
             <source>Include folder contents (100,000 items total)</source>
@@ -10013,6 +10061,10 @@ Changed: %2. Errors: %3.</translation>
         <message>
             <source>Apply</source>
             <translation>Apply</translation>
+        </message>
+        <message>
+            <source>No local matches. You can enter a numeric ID.</source>
+            <translation>No local matches. You can enter a numeric ID.</translation>
         </message>
     </context>
     <context>

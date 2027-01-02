@@ -92,7 +92,9 @@ static void exercise(QQuickWindow *window, QQuickItem *view, QObject *model) {
             return false;
           for (auto *child : named->parentItem()->childItems())
             if (child->isVisible() &&
-                child->property("text").toString() == effective)
+                child->property("text").toString() == effective + " · " +
+                    (expected == 5 ? "Read and execute" : expected == 1 ? "Execute" :
+                     expected == 3 ? "Write and execute" : "Write"))
               return true;
           return false;
         },

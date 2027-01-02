@@ -75,6 +75,12 @@ if (qEnvironmentVariableIsSet("HICS_FM_TEST_OWNERSHIP")) {
     auto* trigger = item("changeOwner");
     if (stage == 0) {
         QAccessible::setActive(true);
+        auto *access = item("propertiesTab1");
+        if (access && !access->property("checked").toBool()) {
+            next(0);
+            if (!click(access)) fail("access tab");
+            return;
+        }
         if (!trigger || !trigger->isEnabled()) { fail("missing action"); return; }
         next(1);
         trigger->forceActiveFocus(Qt::TabFocusReason);
@@ -104,6 +110,58 @@ if (qEnvironmentVariableIsSet("HICS_FM_TEST_OWNERSHIP")) {
         if (!visible(dismiss) || !dismiss->isEnabled()
             || editor->property("accessibleName").toString() != qEnvironmentVariable("HICS_FM_TEST_OWNER_TITLE")
             || item("ownershipRecursive")) { fail("editor state or locale"); return; }
+        static bool checkedPicker = false;
+        if (stage == 2 && !checkedPicker && qEnvironmentVariableIsSet("HICS_TEST_UID_NAME")) {
+            if (!field(uid, "New owner (UID)")) { fail("initial user focus"); return; }
+            next(8);
+            key(Qt::Key_unknown, Qt::NoModifier, qEnvironmentVariable("HICS_TEST_UID_NAME"));
+            return;
+        }
+        if (stage >= 8 && stage <= 13) {
+            const bool user = stage < 11;
+            auto *input = user ? uid : gid;
+            auto *list = item(user ? "ownershipUidOptions" : "ownershipGidOptions");
+            const auto name = qEnvironmentVariable(user ? "HICS_TEST_UID_NAME" : "HICS_TEST_GID_NAME");
+            const auto number = qEnvironmentVariable(user ? "HICS_TEST_UID_ID" : "HICS_TEST_GID_ID");
+            if (stage == 8 || stage == 11) {
+                static int attempts = 0;
+                if (!list || !list->property("count").toInt()) {
+                    if (++attempts > 20) fail("missing account suggestions");
+                    else next(stage);
+                    return;
+                }
+                if (apply->isEnabled()) { fail("name must require selection"); return; }
+                next(stage + 1);
+                key(Qt::Key_Down);
+            } else if (stage == 9 || stage == 12) {
+                if (!list || !list->hasActiveFocus()) { fail("suggestions focus"); return; }
+                next(stage + 1);
+                key(Qt::Key_Return);
+            } else {
+                auto *confirmed = item(user ? "ownershipUidConfirmation" : "ownershipGidConfirmation");
+                if (!confirmed || !input || input->property("text").toString() != number ||
+                    confirmed->property("text").toString() != name + " · " + number) {
+                    fail("account identity mismatch"); return;
+                }
+                if (user) {
+                    next(11);
+                    key(Qt::Key_Return);
+                    key(Qt::Key_unknown, Qt::NoModifier, qEnvironmentVariable("HICS_TEST_GID_NAME"));
+                } else {
+                    if (!apply->isEnabled() || !window->grabWindow().save(m_output + ".accounts.png")) {
+                        fail("account confirmation"); return;
+                    }
+                    checkedPicker = true;
+                    next(2);
+                    key(Qt::Key_A, Qt::ControlModifier);
+                    key(Qt::Key_Backspace);
+                    uid->forceActiveFocus();
+                    key(Qt::Key_A, Qt::ControlModifier);
+                    key(Qt::Key_Backspace);
+                }
+            }
+            return;
+        }
         if (stage == 2) {
             if (!field(uid, "New owner (UID)") || !visible(gid) || !visible(apply) || apply->isEnabled()) {
                 fail("UID visibility, focus, accessible name or initial validation"); return;

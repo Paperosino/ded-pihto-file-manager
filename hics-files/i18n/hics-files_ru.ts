@@ -3898,8 +3898,24 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
             <translation>Для этой папки ACL по умолчанию не задан.</translation>
         </message>
         <message>
+            <source>Could not read the default ACL. Reopen Properties to retry.</source>
+            <translation>Не удалось прочитать ACL по умолчанию. Откройте свойства заново.</translation>
+        </message>
+        <message>
+            <source>Default ACLs are not supported here.</source>
+            <translation>ACL по умолчанию здесь не поддерживаются.</translation>
+        </message>
+        <message>
             <source>Edit ACL…</source>
             <translation>Изменить ACL…</translation>
+        </message>
+        <message>
+            <source>Could not read the ACL. Check access and reopen Properties.</source>
+            <translation>Не удалось прочитать ACL. Проверьте права доступа и откройте свойства заново.</translation>
+        </message>
+        <message>
+            <source>This filesystem does not support ACLs.</source>
+            <translation>Эта файловая система не поддерживает ACL.</translation>
         </message>
         <message>
             <source>ACL editing is not available for this object.</source>
@@ -9112,6 +9128,26 @@ Details: %2</source>
             <translation>Изменить ACL</translation>
         </message>
         <message>
+            <source>No access</source>
+            <translation>Нет доступа</translation>
+        </message>
+        <message>
+            <source>Write and execute</source>
+            <translation>Запись и выполнение</translation>
+        </message>
+        <message>
+            <source>Read and execute</source>
+            <translation>Чтение и выполнение</translation>
+        </message>
+        <message>
+            <source>Read and write</source>
+            <translation>Чтение и запись</translation>
+        </message>
+        <message>
+            <source>Read, write and execute</source>
+            <translation>Чтение, запись и выполнение</translation>
+        </message>
+        <message>
             <source>Owner</source>
             <translation>Владелец</translation>
         </message>
@@ -9192,10 +9228,6 @@ Details: %2</source>
             <translation>Создать ACL по умолчанию</translation>
         </message>
         <message>
-            <source>Permissions are applied through the mask. Named entries require a mask.</source>
-            <translation>Права применяются через маску. Именованные записи требуют маски.</translation>
-        </message>
-        <message>
             <source>Entry</source>
             <translation>Запись</translation>
         </message>
@@ -9222,6 +9254,10 @@ Details: %2</source>
         <message>
             <source>Execute</source>
             <translation>Исполнение</translation>
+        </message>
+        <message>
+            <source>The mask limits named users and all group entries. It does not limit the owner or others. Named entries require a mask.</source>
+            <translation>Маска ограничивает права указанных пользователей и всех групп. На владельца и остальных она не влияет. Для именных записей маска обязательна.</translation>
         </message>
         <message>
             <source>Effective</source>
@@ -9667,6 +9703,10 @@ Details: %2</source>
             <translation>Доступ запрещён.</translation>
         </message>
         <message>
+            <source>Action</source>
+            <translation>Действие</translation>
+        </message>
+        <message>
             <source>Tag</source>
             <translation>Метка</translation>
         </message>
@@ -10014,16 +10054,24 @@ Details: %2</source>
             <translation>Вы можете потерять доступ. Особые права и возможности файла могут быть сброшены. Остановка не отменяет выполненные изменения.</translation>
         </message>
         <message>
-            <source>Enter existing numeric IDs from 1 to 4294967294.</source>
-            <translation>Введите числовые идентификаторы существующих пользователя и группы от 1 до 4294967294.</translation>
+            <source>Search local accounts by name or enter an existing ID from 1 to 4294967294.</source>
+            <translation>Найдите локальную учётную запись по имени или введите существующий ID от 1 до 4294967294.</translation>
         </message>
         <message>
             <source>New owner (UID)</source>
             <translation>Новый владелец (UID)</translation>
         </message>
         <message>
+            <source>Choose user</source>
+            <translation>Выбрать пользователя</translation>
+        </message>
+        <message>
             <source>New group (GID)</source>
             <translation>Новая группа (GID)</translation>
+        </message>
+        <message>
+            <source>Choose group</source>
+            <translation>Выбрать группу</translation>
         </message>
         <message>
             <source>Include folder contents (100,000 items total)</source>
@@ -10060,6 +10108,10 @@ Changed: %2. Errors: %3.</source>
         <message>
             <source>Apply</source>
             <translation>Применить</translation>
+        </message>
+        <message>
+            <source>No local matches. You can enter a numeric ID.</source>
+            <translation>Локальных совпадений нет. Можно ввести числовой ID.</translation>
         </message>
     </context>
     <context>

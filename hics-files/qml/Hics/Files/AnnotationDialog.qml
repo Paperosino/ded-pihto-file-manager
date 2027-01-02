@@ -175,6 +175,19 @@ Dialog {
                     }
                 }
             }
+            Rectangle {
+                Layout.fillWidth: true
+                implicitHeight: 1
+                color: Theme.outlineVariant
+            }
+            Label {
+                Layout.fillWidth: true
+                text: qsTr("Action")
+                font.pixelSize: Theme.fontSmaller
+                font.bold: true
+                color: Theme.mOnSurfaceVariant
+                wrapMode: Text.Wrap
+            }
             Flow {
                 Layout.fillWidth: true
                 spacing: Theme.spaceS

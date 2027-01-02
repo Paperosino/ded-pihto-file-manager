@@ -585,7 +585,7 @@ impl qobject::PropertiesModel {
                         result = Err(error);
                     },
                     // Metadata can be stat-able even when the file is not readable.
-                    Err(_) => {},
+                    Err(_) => inspection = serde_json::json!({"aclReadFailed":true}).to_string(),
                 }
             }
             if cancellation.is_cancelled() {
@@ -1467,6 +1467,8 @@ fn encode_inspection(
     let (capabilities, capability_issue) = encode_capabilities(&snapshot.capabilities);
     serde_json::json!({
         "attributes":names, "own":own,
+        "aclReadFailed":snapshot.acl_read_failed,
+        "defaultAclReadable":snapshot.acl_default.is_some(),
         "label":snapshot.selinux.as_deref().map(escaped_attribute),
         "capabilities":capabilities,
         "capabilityIssue":capability_issue,
