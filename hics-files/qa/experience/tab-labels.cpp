@@ -113,8 +113,7 @@ static void run(QQuickWindow *w, QAbstractItemModel *model) {
         [&] {
           return tip && tip->property("visible").toBool() &&
                  clean(tip->property("text").toString()) ==
-                     QUrl::fromLocalFile("/work/home/A/common/Фото")
-                         .toString(QUrl::FullyEncoded);
+                     "/work/home/A/common/Фото";
         },
         "tooltip");
     auto *accessible = QAccessible::queryAccessibleInterface(tab);

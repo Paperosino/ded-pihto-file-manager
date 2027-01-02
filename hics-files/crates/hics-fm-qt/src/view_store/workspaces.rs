@@ -100,7 +100,10 @@ fn change(path: &Path, name: &str, text: &str) -> io::Result<String> {
         }
         doc.publish(&bytes)?;
     }
-    serde_json::to_string(&rows.keys().collect::<Vec<_>>()).map_err(invalid)
+    serde_json::to_string(
+        &rows.iter().map(|(name, layout)| (name, layout.paths.len())).collect::<Vec<_>>(),
+    )
+    .map_err(invalid)
 }
 
 pub(crate) fn manage(name: &str, text: &str) -> io::Result<String> {
@@ -145,7 +148,7 @@ mod tests {
         let path = d.path().join("workspaces.json");
         let mut layout = serde_json::json!({"paths":["/work","/missing/nas","/work"],"active":2,
             "views":[["icons",40],null,["tree",1]],"split":"/right","secondary":true,"right":["list",0],"percent":60});
-        assert_eq!(change(&path, "Проект", &layout.to_string())?, r#"["Проект"]"#);
+        assert_eq!(change(&path, "Проект", &layout.to_string())?, r#"[["Проект",3]]"#);
         let original = std::fs::read(&path)?;
         assert!(change(&path, "Проект", &layout.to_string()).is_err(), "name collision");
         let rows = read(&Document::open(&path, false)?)?;

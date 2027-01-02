@@ -153,7 +153,8 @@ wait(
     [&] {
       return up && up->isEnabled() &&
              clean(up->property("toolTipText").toString())
-                 .endsWith("file:///work/home");
+                 .endsWith(": /work/home") &&
+             view->property("parentTarget").toString() == "file:///work/home";
     },
     "parent of slow directory");
 key(Qt::Key_Up, Qt::AltModifier);

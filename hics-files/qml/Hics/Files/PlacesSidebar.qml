@@ -929,6 +929,7 @@ Rectangle {
         }
         onOpened: {
             transferStatus = "";
+            fileDetails.checked = false;
             dismissTransfer.forceActiveFocus();
         }
         parent: Overlay.overlay
@@ -955,6 +956,20 @@ Rectangle {
                 Layout.fillWidth: true
                 color: Theme.onSurface
                 wrapMode: Text.Wrap
+                text: qsTr("Export creates bookmark-groups.toml in the hics-fm configuration folder. Import adds groups in order. A duplicate address in the same group cancels the entire import.")
+            }
+            ToolbarButton {
+                id: fileDetails
+                objectName: "transferDetails"
+                checkable: true
+                symbol: checked ? "expand_less" : "expand_more"
+                text: qsTr("File details")
+            }
+            Label {
+                Layout.fillWidth: true
+                visible: fileDetails.checked
+                color: Theme.mOnSurfaceVariant
+                wrapMode: Text.Wrap
                 text: qsTr("Use bookmark-groups.toml beside bookmarks.toml in the hics-fm configuration folder. Export creates a new file. Import appends bookmarks in order. Duplicate addresses in the same group cancel the import. Searches refer to IDs in searches.toml.")
             }
             Label {
@@ -971,11 +986,13 @@ Rectangle {
                 ToolbarButton {
                     onClicked: transfer.start(true)
                     objectName: "exportGroups"
+                    tonal: true
                     text: qsTr("Export groups")
                 }
                 ToolbarButton {
                     onClicked: transfer.start(false)
                     objectName: "importGroups"
+                    tonal: true
                     text: qsTr("Import groups")
                 }
                 ToolbarButton {
@@ -1358,6 +1375,13 @@ Rectangle {
                 symbol: "close"
                 compact: true
             }
+        }
+        Label {
+            Layout.fillWidth: true
+            visible: sidebar.filterText.trim().length > 0
+            color: Theme.mOnSurfaceVariant
+            text: qsTr("Clear the filter to reorder bookmarks")
+            wrapMode: Text.Wrap
         }
         TextPasteStatus {
             objectName: "placesPasteStatus"

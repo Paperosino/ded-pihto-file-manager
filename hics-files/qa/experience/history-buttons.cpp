@@ -83,11 +83,12 @@ static void probe(QQuickWindow *w, QQuickItem *view) {
   };
   QString home = "/work/home", a = home + "/a", b = a + "/b";
   at(home);
-  wait([&] { return up->isEnabled() && tip(up).endsWith("file:///work"); },
+  wait([&] { return up->isEnabled() && tip(up).endsWith(": /work") &&
+                    uri(view->property("parentTarget").toString()) == "file:///work"; },
        "home parent");
   go(a);
   go(b);
-  wait([&] { return back->isEnabled() && tip(back).endsWith(uri(a)); },
+  wait([&] { return back->isEnabled() && tip(back).endsWith(": " + a); },
        "back destination");
   auto opened = [&] {
     return menu->property("opened").toBool() &&
@@ -117,7 +118,7 @@ static void probe(QQuickWindow *w, QQuickItem *view) {
   wait(
       [&] {
         return !back->isEnabled() && forward->isEnabled() &&
-               tip(forward).endsWith(uri(a));
+               tip(forward).endsWith(": " + a);
       },
       "forward destination");
   click(forward);
@@ -144,7 +145,8 @@ static void probe(QQuickWindow *w, QQuickItem *view) {
   wait(
       [&] {
         return tip(up).startsWith("Leave archive") &&
-               tip(up).endsWith(uri(home));
+               tip(up).endsWith(": " + home) &&
+               uri(view->property("parentTarget").toString()) == uri(home);
       },
       "archive");
   key(Qt::Key_Up, Qt::AltModifier);

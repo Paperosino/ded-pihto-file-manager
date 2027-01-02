@@ -46,6 +46,11 @@ if (phase == "groups" || phase == "restore-groups") {
   auto action = button(phase == "groups" ? "exportGroups" : "importGroups");
   check(w->grabWindow().save("/work/" + QString::fromLatin1(phase) + ".png"),
         "capture");
+  auto details = button("transferDetails");
+  check(!details->property("checked").toBool(), "details collapsed");
+  click(details);
+  check(details->property("checked").toBool(), "details expanded");
+  click(details);
   click(action);
   wait(
       [&] {

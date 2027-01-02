@@ -150,6 +150,8 @@ static void exercise(QQuickWindow *w) {
     hit("workspaceSave");
     wait([&] { return eval("workspacePicker.names.length===1").toBool(); },
          "saved");
+    if (!eval("workspacePicker.counts[0]===3").toBool())
+      qFatal("workspace tab count");
     if (!QDir().rename("/work/nas", "/work/offline"))
       std::exit(2);
     if (!w->grabWindow().save(prefix + ".png"))

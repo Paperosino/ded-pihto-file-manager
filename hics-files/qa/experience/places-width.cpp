@@ -377,6 +377,17 @@ static void probe(QQuickWindow *w, QQmlEngine *) {
   if (selection() != selectionNow || listIdentity() != listIdentityNow ||
       fileDragging() || view->property("newFolderEditing").toBool())
     fail("split open changed the primary selection or places row");
+  // At 1100 the split view deliberately moves Places into a drawer.
+  wait([&] { return w->property("narrowPlaces").toBool() && !handle->isVisible(); },
+       "split drawer at 1100");
+  capture("resize-split-drawer");
+  w->resize(1760, 760);
+  wait([&] {
+    return !w->property("narrowPlaces").toBool() && handle->isVisible() &&
+           sidebar->isVisible() && std::abs(sidebar->width() - 480) <= 1.0;
+  }, "split restores wide Places");
+  if (listIdentity() != listIdentityNow || selection() != selectionNow)
+    fail("wide split changed selected items");
   // The active-pane selection footer changes panel height; keep its current scroll
   // position as the baseline for divider drags, but retain the same places row.
   listNow = listState();

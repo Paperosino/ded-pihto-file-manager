@@ -2619,6 +2619,11 @@ Méŕĝé ĉómƀíńéš áĺĺ ƒóĺđéŕ ṕáíŕš áńđ áđđš óńĺ
             <translation>Ĥíĉš Fíĺéš: Ţó ĉĥáńĝé á šúṕṕóŕţéđ ŽÍṔ éńţŕý, úšé Ƒíĺé → Éđíţ ŽÍṔ mémƀéŕ…·····················</translation>
         </message>
         <message>
+            <source>Reopen group (%1)</source>
+            <extracomment>%1 is the number of tabs restored together.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Ŕéóṕéń ĝŕóúṕ (%1)·····</translation>
+        </message>
+        <message>
             <source>Resize sidebar</source>
             <translation>Ĥíĉš Fíĺéš: Ŕéšížé šíđéƀáŕ····</translation>
         </message>
@@ -3438,12 +3443,20 @@ Méŕĝé ĉómƀíńéš áĺĺ ƒóĺđéŕ ṕáíŕš áńđ áđđš óńĺ
             <translation>Ĥíĉš Fíĺéš: Ṕíńńéđ áńđ ĺóĉķéđ·····</translation>
         </message>
         <message>
-            <source>Tab unavailable. Try again.</source>
-            <translation>Ĥíĉš Fíĺéš: Ţáƀ úńáṽáíĺáƀĺé. Ţŕý áĝáíń.·········</translation>
+            <source>No matching tabs or locations</source>
+            <translation>Ĥíĉš Fíĺéš: Ńó máţĉĥíńĝ ţáƀš óŕ ĺóĉáţíóńš··········</translation>
         </message>
         <message>
-            <source>No matching tabs</source>
-            <translation>Ĥíĉš Fíĺéš: Ńó máţĉĥíńĝ ţáƀš·····</translation>
+            <source>Open tabs</source>
+            <translation>Ĥíĉš Fíĺéš: Óṕéń ţáƀš···</translation>
+        </message>
+        <message>
+            <source>Recent locations</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéĉéńţ ĺóĉáţíóńš·····</translation>
+        </message>
+        <message>
+            <source>Tab unavailable. Try again.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţáƀ úńáṽáíĺáƀĺé. Ţŕý áĝáíń.·········</translation>
         </message>
         <message>
             <source>%1 · %2</source>
@@ -6584,6 +6597,14 @@ Details: %2</source>
             <source>%1 (%2)</source>
             <extracomment>%1 is the tag name, %2 is the number of matching entries.</extracomment>
             <translation>Ĥíĉš Fíĺéš: %1 (%2)··</translation>
+        </message>
+        <message>
+            <source>Export creates bookmark-groups.toml in the hics-fm configuration folder. Import adds groups in order. A duplicate address in the same group cancels the entire import.</source>
+            <translation>Ĥíĉš Fíĺéš: Éẋṕóŕţ ĉŕéáţéš ƀóóķmáŕķ-ĝŕóúṕš.ţómĺ íń ţĥé ĥíĉš-ƒm ĉóńƒíĝúŕáţíóń ƒóĺđéŕ. Ímṕóŕţ áđđš ĝŕóúṕš íń óŕđéŕ. Á đúṕĺíĉáţé áđđŕéšš íń ţĥé šámé ĝŕóúṕ ĉáńĉéĺš ţĥé éńţíŕé ímṕóŕţ.··························································</translation>
+        </message>
+        <message>
+            <source>File details</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒíĺé đéţáíĺš····</translation>
         </message>
         <message>
             <source>Could not load saved searches. Check searches.toml and refresh.</source>
@@ -10273,6 +10294,11 @@ Changed: %2. Errors: %3.</source>
             <translation>Ĥíĉš Fíĺéš: Ĉĺóšé·</translation>
         </message>
         <message>
+            <source>References: %1 · Kept until this window closes. Originals stay in place.</source>
+            <extracomment>%1 is the number of references in this window.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Ŕéƒéŕéńĉéš: %1 · Ķéṕţ úńţíĺ ţĥíš ŵíńđóŵ ĉĺóšéš. Óŕíĝíńáĺš šţáý íń ṕĺáĉé.·························</translation>
+        </message>
+        <message>
             <source>Checking files…</source>
             <translation>Ĥíĉš Fíĺéš: Ĉĥéĉķíńĝ ƒíĺéš…·····</translation>
         </message>
@@ -10355,6 +10381,11 @@ Changed: %2. Errors: %3.</source>
         <message>
             <source>Could not start a new window.</source>
             <translation>Ĥíĉš Fíĺéš: Ĉóúĺđ ńóţ šţáŕţ á ńéŵ ŵíńđóŵ.··········</translation>
+        </message>
+        <message>
+            <source>%1 · Tabs: %2 · New window</source>
+            <extracomment>%1 is the workspace name, %2 the number of tabs.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: %1 · Ţáƀš: %2 · Ńéŵ ŵíńđóŵ·········</translation>
         </message>
         <message>
             <source>Could not read or save workspaces. Check the name and current locations.</source>

@@ -169,6 +169,13 @@ Dialog {
         }
         Label {
             Layout.fillWidth: true
+            color: Theme.mOnSurfaceVariant
+            //: %1 is the number of references in this window.
+            text: qsTr("References: %1 · Kept until this window closes. Originals stay in place.").arg(basket.records.length)
+            wrapMode: Text.Wrap
+        }
+        Label {
+            Layout.fillWidth: true
             color: basket.problem || basket.broken.length ? Theme.error : Theme.mOnSurfaceVariant
             text: basket.problem || (basket.checking ? qsTr("Checking files…") :
                   basket.broken.length ? qsTr("Remove unavailable or replaced items to continue.") :

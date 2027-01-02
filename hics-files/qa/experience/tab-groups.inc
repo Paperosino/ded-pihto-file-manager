@@ -24,7 +24,7 @@
   check(3, "/work/home/50%", "50%");
   eval("window.arrangeTabs('right',1)");
   check(1, "/work/home", "Home");
-  if (count() != 2)
+  if (count() != 2 || eval("reopenGroup.visible && reopenGroup.entries===2") != "true")
     std::exit(1);
   reopen();
   check(3, "/work/home/50%", "50%");

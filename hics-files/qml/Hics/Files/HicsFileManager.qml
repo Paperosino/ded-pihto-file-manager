@@ -6515,9 +6515,20 @@ ApplicationWindow {
             Accessible.role: Accessible.StaticText
         }
         RowLayout {
-            visible: window.tabLocations.length > 1 || !!window.jumpLists[0]?.policy
+            visible: window.tabLocations.length > 1 || !!window.jumpLists[0]?.policy || reopenGroup.offered
             Layout.fillWidth: true
             spacing: Theme.spaceXS
+            ToolbarButton {
+                id: reopenGroup
+                readonly property int entries: window.closedTabGroups[window.closedTabGroups.length - 1]?.entries.length ?? 0
+                readonly property bool offered: entries > 1 && window.canReceiveTab
+                onClicked: window.restoreTab()
+                objectName: "reopenTabGroup"
+                visible: offered
+                symbol: "undo"
+                //: %1 is the number of tabs restored together.
+                text: qsTr("Reopen group (%1)").arg(entries)
+            }
             TabBar {
                 id: tabBar
                 implicitWidth: 0
@@ -8311,7 +8322,7 @@ ApplicationWindow {
             }
             return {index, path: Format.displayPath(path), key: path.toLocaleLowerCase()};
         })
-        function show() {
+        function capture() {
             pane = window.activeFileView;
             source = window.activeFolder;
             tab = window.activeTab;
@@ -8319,6 +8330,9 @@ ApplicationWindow {
             if (columns)
                 pane.recordColumnsLocation();
             visits = historyMenu.snapshot(pane);
+        }
+        function show() {
+            capture();
             visitQuery.clear();
             open();
         }
@@ -10487,6 +10501,7 @@ ApplicationWindow {
     }
     Dialog {
         id: tabFinder
+        property var recent: []
         property var results: []
         property bool waiting: false
         property string issue: ""
@@ -10557,6 +10572,11 @@ ApplicationWindow {
         function selectRow(row) {
             if (!row || waiting)
                 return;
+            if (row.visit !== undefined) {
+                close();
+                visitFinder.run(row.visit, false);
+                return;
+            }
             if (row.owner) {
                 waiting = true;
                 Format.selectWindowTab(row.owner, row.key);
@@ -10572,12 +10592,17 @@ ApplicationWindow {
             waiting = false;
             issue = "";
             query.clear();
+            visitFinder.capture();
+            const side = window.secondaryActive ? qsTr("Secondary pane") : qsTr("Primary pane");
+            recent = visitFinder.addresses.filter(row => row.index !== visitFinder.visits.at)
+                .reverse().map(row => ({visit: row.index, path: row.path, search: row.key, detail: side}));
             refresh();
             query.forceActiveFocus();
         }
         onClosed: {
             Format.scanWindows(false);
             finderPaste.invalidateScope();
+            recent = [];
             results = [];
         }
         objectName: "tabFinder"
@@ -10637,7 +10662,7 @@ ApplicationWindow {
             Label {
                 Layout.fillWidth: true
                 visible: text.length > 0
-                text: tabFinder.issue || (!matches.count ? qsTr("No matching tabs") : "")
+                text: tabFinder.issue || (!matches.count ? qsTr("No matching tabs or locations") : "")
                 color: Theme.mOnSurface
                 wrapMode: Text.Wrap
             }
@@ -10647,7 +10672,17 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 clip: true
-                model: tabFinder.results.filter(row => row.search.includes(query.text.trim().toLocaleLowerCase()))
+                model: {
+                    const needle = query.text.trim().toLocaleLowerCase();
+                    const filter = row => row.search.includes(needle);
+                    const opened = tabFinder.results.filter(filter);
+                    const recent = tabFinder.recent.filter(filter);
+                    if (opened.length)
+                        opened[0] = Object.assign({}, opened[0], {heading: qsTr("Open tabs")});
+                    if (recent.length)
+                        recent[0] = Object.assign({}, recent[0], {heading: qsTr("Recent locations")});
+                    return opened.concat(recent);
+                }
                 ScrollBar.vertical: ScrollBar {}
                 delegate: ItemDelegate {
                     id: matchRow
@@ -10659,6 +10694,14 @@ ApplicationWindow {
                     padding: Theme.spaceS
                     Accessible.name: Format.pair(qsTr("%1: %2"), modelData.detail, modelData.path)
                     contentItem: Column {
+                        Label {
+                            width: parent.width
+                            visible: text.length > 0
+                            text: matchRow.modelData.heading ?? ""
+                            font.bold: true
+                            color: Theme.primary
+                            wrapMode: Text.Wrap
+                        }
                         Label {
                             width: parent.width
                             text: matchRow.modelData.path

@@ -130,6 +130,19 @@ static void exercise(QQuickWindow *w) {
     wait([&] { return count() == 1; }, "local match");
     QTest::keyClick(w, Qt::Key_Return);
     wait([&] { return ready(left, "/work/home") && w->property("activeTab") == 0; }, "local switch");
+    go("/work/local", left);
+    eval("registry.dispatch('findWindowTab')");
+    wait([&] { return eval("tabFinder.opened && tabFinder.recent.length>0").toBool(); },
+         "local history");
+    field = find(w->contentItem(), "tabFinderQuery");
+    if (!field || !field->hasActiveFocus())
+      std::exit(5);
+    field->setProperty("text", "/work/home");
+    wait([&] { return count() == 1; }, "unique recent location");
+    QTest::keyClick(w, Qt::Key_Return);
+    wait([&] { return ready(left, "/work/home") && w->property("activeTab") == 0 &&
+                     !w->property("anyModalOpen").toBool(); }, "history in same tab");
+    fprintf(stderr, "PASS finder local history\n");
     fprintf(stderr, "PASS finder homonyms remote secondary closed local\n");
   }
   qApp->quit();

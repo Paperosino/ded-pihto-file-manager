@@ -11,6 +11,7 @@ Dialog {
     required property var bridge
     required property var snapshot
     property var names: []
+    property var counts: []
     property string issue: ""
     property bool waiting: false
     function request(name, layout) {
@@ -135,7 +136,9 @@ Dialog {
                 }
                 objectName: "workspaceOpen" + index
                 width: rows.width
-                text: modelData
+                wrapText: true
+                //: %1 is the workspace name, %2 the number of tabs.
+                text: qsTr("%1 · Tabs: %2 · New window").arg(modelData).arg(picker.counts[index] ?? 0)
                 symbol: "open_in_new"
             }
         }
@@ -152,7 +155,9 @@ Dialog {
                 picker.issue = qsTr("Could not read or save workspaces. Check the name and current locations.");
                 return;
             }
-            picker.names = JSON.parse(names);
+            const entries = JSON.parse(names);
+            picker.counts = entries.map(row => row[1]);
+            picker.names = entries.map(row => row[0]);
             entry.clear();
         }
         target: picker.model

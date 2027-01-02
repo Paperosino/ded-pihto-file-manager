@@ -2619,6 +2619,11 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
             <translation>Для изменения поддерживаемой записи ZIP выберите «Файл → Изменить файл в ZIP…»</translation>
         </message>
         <message>
+            <source>Reopen group (%1)</source>
+            <extracomment>%1 is the number of tabs restored together.</extracomment>
+            <translation>Вернуть группу (%1)</translation>
+        </message>
+        <message>
             <source>Resize sidebar</source>
             <translation>Изменить ширину боковой панели</translation>
         </message>
@@ -3438,12 +3443,20 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
             <translation>Закреплена, путь заблокирован</translation>
         </message>
         <message>
-            <source>Tab unavailable. Try again.</source>
-            <translation>Вкладка недоступна. Повторите попытку.</translation>
+            <source>No matching tabs or locations</source>
+            <translation>Вкладок и расположений не найдено</translation>
         </message>
         <message>
-            <source>No matching tabs</source>
-            <translation>Нет подходящих вкладок</translation>
+            <source>Open tabs</source>
+            <translation>Открытые вкладки</translation>
+        </message>
+        <message>
+            <source>Recent locations</source>
+            <translation>Недавние расположения</translation>
+        </message>
+        <message>
+            <source>Tab unavailable. Try again.</source>
+            <translation>Вкладка недоступна. Повторите попытку.</translation>
         </message>
         <message>
             <source>%1 · %2</source>
@@ -6584,6 +6597,14 @@ Details: %2</source>
             <source>%1 (%2)</source>
             <extracomment>%1 is the tag name, %2 is the number of matching entries.</extracomment>
             <translation>%1 (%2)</translation>
+        </message>
+        <message>
+            <source>Export creates bookmark-groups.toml in the hics-fm configuration folder. Import adds groups in order. A duplicate address in the same group cancels the entire import.</source>
+            <translation>Экспорт создаёт bookmark-groups.toml в папке настроек hics-fm. Импорт добавляет группы по порядку. Повтор адреса в той же группе отменит весь импорт.</translation>
+        </message>
+        <message>
+            <source>File details</source>
+            <translation>Сведения о файле</translation>
         </message>
         <message>
             <source>Could not load saved searches. Check searches.toml and refresh.</source>
@@ -10273,6 +10294,11 @@ Changed: %2. Errors: %3.</source>
             <translation>Закрыть</translation>
         </message>
         <message>
+            <source>References: %1 · Kept until this window closes. Originals stay in place.</source>
+            <extracomment>%1 is the number of references in this window.</extracomment>
+            <translation>Ссылок: %1 · Хранятся до закрытия окна. Оригиналы остаются на месте.</translation>
+        </message>
+        <message>
             <source>Checking files…</source>
             <translation>Проверка файлов…</translation>
         </message>
@@ -10355,6 +10381,11 @@ Changed: %2. Errors: %3.</source>
         <message>
             <source>Could not start a new window.</source>
             <translation>Не удалось открыть новое окно.</translation>
+        </message>
+        <message>
+            <source>%1 · Tabs: %2 · New window</source>
+            <extracomment>%1 is the workspace name, %2 the number of tabs.</extracomment>
+            <translation>%1 · Вкладок: %2 · Новое окно</translation>
         </message>
         <message>
             <source>Could not read or save workspaces. Check the name and current locations.</source>
