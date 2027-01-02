@@ -183,9 +183,9 @@ static void probe(QQuickWindow *window, QQuickItem *view) {
       app = current;
       go = submenu;
       wait([&] { return app->property("opened").toBool() &&
-                        app->property("count").toInt() == 5; }, "application menu");
+                        app->property("count").toInt() == 6; }, "application menu");
       key(Qt::Key_Home);
-      wait([&] { return app->property("currentIndex").toInt() == 0; }, "first submenu");
+      wait([&] { return app->property("currentIndex").toInt() == 0; }, "first command");
     };
     auto dismissed = [&] {
       return !app->property("visible").toBool() && !go->property("visible").toBool() &&
@@ -204,7 +204,7 @@ static void probe(QQuickWindow *window, QQuickItem *view) {
     // must retain the forward branch, unlike opening the parent as a new visit.
     for (bool back : {false, true}) {
       openApp(back);
-      for (int i = 1; i <= 3; ++i) {
+      for (int i = 1; i <= 4; ++i) {
         key(Qt::Key_Down);
         wait([&] { return app->property("currentIndex").toInt() == i; }, "select Go");
       }

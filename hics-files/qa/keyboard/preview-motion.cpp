@@ -86,6 +86,8 @@ static void run(QQuickWindow *w, QAbstractItemModel *model) {
                view->property("currentIndex").toInt() == 0;
       },
       "two files");
+#include "../ux-motion/inspector.inc"
+#include "../ux-motion/flight.inc"
   if (qEnvironmentVariableIsSet("HICS_RECORD_MORPH")) {
     clock.start();
     capture();

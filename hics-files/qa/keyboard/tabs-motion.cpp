@@ -62,7 +62,8 @@ static void run(QQuickWindow *w, QAbstractItemModel *) {
     wait([&] { return settled(i + 1, i); }, "open");
   }
   const auto original = keys();
-  if (!moving || original.size() != 3 ||
+  const bool reduced = qEnvironmentVariableIntValue("HICS_FM_REDUCED_MOTION") == 1;
+  if (moving == reduced || original.size() != 3 ||
       QSet<int>(original.begin(), original.end()).size() != 3)
     qFatal("motion or identity");
   for (bool cancel : {true, false}) {

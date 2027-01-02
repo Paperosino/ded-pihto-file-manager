@@ -8,13 +8,14 @@ mkdir "$base"
 mkdir "$base"/{home,run,cache,config,data,state,storage}
 chmod 1777 "$base/storage"
 export TMPDIR="$base/run"
-if [[ ${3:-} == views-motion || ${3:-} == menu-motion || ${3:-} == motion || ${3:-} == folder-motion ]]; then
+if [[ ${3:-} == views-motion || ${3:-} == menu-motion || ${3:-} == flight-timing || ${3:-} == motion || ${3:-} == folder-motion ]]; then
     python3 -B scripts/view_profile.py "$base/config" --name-order
 else
     python3 -B scripts/view_profile.py "$base/config"
 fi
 probe=qa/keyboard/preview.cpp
 options=()
+preload=/probe.so
 if [[ ${3:-} == folder-source ]]; then
     probe=qa/keyboard/folder-preview.cpp
     cp qml/Hics/Files/{QuickView,FileView}.qml "$base/"
@@ -42,9 +43,13 @@ elif [[ ${3:-} == folder-motion ]]; then
     mkdir "$base/home"/{00..59}
     touch "$base/home/A/file10.txt" "$base/home/A/B/leaf"
     cc -std=c11 -Wall -Wextra -Werror -fPIC -shared qa/listing-cancel/hold.c -o "$base/hold.so" -ldl
-    options+=(HICS_FM_DISABLE_IO_URING=1 LD_PRELOAD=/work/hold.so:/probe.so QT_FORCE_STDERR_LOGGING=1)
-elif [[ ${3:-} == motion || ${3:-} == menu-motion ]]; then
+    preload=/work/hold.so:/probe.so
+    options+=(HICS_FM_DISABLE_IO_URING=1 QT_FORCE_STDERR_LOGGING=1)
+elif [[ ${3:-} == inspector-timing || ${3:-} == flight-timing || ${3:-} == motion || ${3:-} == menu-motion ]]; then
     probe=qa/keyboard/preview-motion.cpp
+    if [[ $3 == inspector-timing ]]; then options+=(HICS_INSPECTOR_TIMING=1); fi
+    if [[ $3 == flight-timing ]]; then options+=(HICS_FLIGHT_TIMING=1); fi
+    if [[ -n ${HICS_UX_FRAMES:-} ]]; then options+=(QT_FORCE_STDERR_LOGGING=1); fi
     if [[ $3 == motion && ${HICS_RECORD_MORPH:-0} == 1 ]]; then
         options+=(HICS_RECORD_MORPH=1 QT_FORCE_STDERR_LOGGING=1)
     fi
@@ -81,14 +86,27 @@ else
     printf %s "Keyboard preview fixture" >"$base/home/sample.txt"
 fi
 g++ -shared -fPIC -o "$base/probe.so" "$probe" $(pkg-config --cflags --libs Qt6Quick Qt6Test)
+display=()
+platform=(QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software)
+if [[ -n ${HICS_UX_FRAMES:-} ]]; then
+    [[ -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" ]]
+    display+=(--ro-bind "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" /work/run/display
+              --ro-bind "$HICS_UX_FRAMES" /frames.so --ro-bind /sys /sys --dev-bind /dev/dri /dev/dri)
+    for node in /dev/nvidia[0-9]* /dev/nvidiactl /dev/nvidia-modeset /dev/nvidia-uvm; do
+        if [[ -c $node ]]; then display+=(--dev-bind "$node" "$node"); fi
+    done
+    platform=(QT_QPA_PLATFORM=wayland QT_FORCE_STDERR_LOGGING=1 WAYLAND_DISPLAY=display QSG_RHI_BACKEND=opengl
+              HICS_FM_REDUCED_MOTION="${HICS_FM_REDUCED_MOTION:-0}")
+    preload="/frames.so:$preload"
+fi
 timeout 90 bwrap --die-with-parent --unshare-all --new-session --ro-bind /usr /usr --ro-bind-try /var/cache/fontconfig /var/cache/fontconfig \
     --symlink usr/lib /lib --symlink usr/lib /lib64 --ro-bind /etc /etc --proc /proc --dev /dev \
     --ro-bind "$app" /app --ro-bind "$(dirname "$app")/hics-fm-preview" /hics-fm-preview \
     --ro-bind "$base/probe.so" /probe.so --bind "$base" /work \
-    --bind "$base/storage" /var/tmp --bind "$base/storage" /tmp --chdir /work/home \
+    --bind "$base/storage" /var/tmp --bind "$base/storage" /tmp "${display[@]}" --chdir /work/home \
     /usr/bin/env -i HOME=/work/home XDG_STATE_HOME=/work/state \
     XDG_CACHE_HOME=/work/cache XDG_CONFIG_HOME=/work/config XDG_DATA_HOME=/work/data XDG_RUNTIME_DIR=/work/run TMPDIR=/work/run \
-    PATH=/usr/bin LANG=en_US.UTF-8 QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software LD_PRELOAD=/probe.so "${options[@]}" /app \
+    PATH=/usr/bin LANG=en_US.UTF-8 "${platform[@]}" LD_PRELOAD="$preload" "${options[@]}" /app \
     >"$base/preview.log" 2>&1 || { tail -30 "$base/preview.log" >&2; exit 1; }
 if grep -E 'hics-fm-qml:|Ambiguous shortcut' "$base/preview.log" >&2; then
     exit 1
